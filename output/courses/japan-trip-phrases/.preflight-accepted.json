@@ -2,6 +2,41 @@
   "version": 1,
   "accepted": {
     "untaught-words": {
+      "lesson-0/any-bars-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめのバーはありますか\" (Are there any bars you'd recommend?, addition trip-recommend-2026-12) uses \"おすすめのバーはあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/any-clubs-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめのクラブはありますか\" (Are there any clubs you'd recommend?, addition trip-recommend-2026-12) uses \"おすすめのクラブはあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/any-izakaya-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめの居酒屋はありますか\" (Are there any izakaya you'd recommend?, addition trip-recommend-2026-12) uses \"おすすめの居酒屋はあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/any-karaoke-places-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめのカラオケはありますか\" (Are there any karaoke places you'd recommend?, addition trip-recommend-2026-12) uses \"おすすめのカラオケはあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/any-restaurants-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめのレストランはありますか\" (Are there any restaurants you'd recommend?, addition trip-recommend-2026-12) uses \"おすすめのレストランはあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/any-shops-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめのお店はありますか\" (Are there any shops you'd recommend?, addition trip-recommend-2026-12) uses \"おすすめのお店はあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/any-towns-youd-recommend": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"おすすめの町はありますか\" (Are there any towns you'd recommend visiting?, addition trip-recommend-2026-12) uses \"おすすめの町はあり\", \"あります\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
       "lesson-0/do-you-have-seats-free": {
         "at": "2026-11-19T00:09:49.722Z",
         "message": "lesson-0: \"席は空いていますか\" (Are there any seats free?, addition trip-hungry-size-2026-11) uses \"席は空いてい\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
@@ -27,6 +62,16 @@
         "message": "lesson-0: \"この機械の使い方がわかりません\" (I don't understand how to use this machine., addition trip-wanting-2026-11) uses \"この機械の使い方がわかり\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
         "note": "Trip-wanting batch 2026-11-04: the flagged strings are segmentation fragments (これを買い, っと安いの); every content word (買います, 安い, 行きます, 食べます, 探しています, わかりません, 使い方, 教えて) is glossed in the card's note. Phrase deck, each card stands alone."
       },
+      "lesson-0/i-love-japanese-culture-and-food": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"日本の文化と食べ物が大好きで、何度も日本に来たいです\" (I love Japanese culture and food, and I want to come back to Japan often., addition trip-recommend-2026-12) uses \"日本の文化と食べ物が大好き\", \"何度も日本に来たい\", \"来たいです\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
+      "lesson-0/i-only-speak-english": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"英語しか話せないので、ほかの言語を勉強するのは面白いと思います\" (I only speak English, and I think learning another language is interesting., addition trip-recommend-2026-12) uses \"英語しか話せないの\", \"ほかの言語を勉強するのは面白いと思い\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
       "lesson-0/i-want-a-cheaper-one": {
         "at": "2026-11-04T00:37:04.475Z",
         "message": "lesson-0: \"もっと安いのが欲しいです\" (I want a cheaper one., addition trip-wanting-2026-11) uses \"っと安いの\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
@@ -47,6 +92,11 @@
         "message": "lesson-0: \"ここに行きたいんですが、どうやって行きますか\" (I want to go here, but how do I get there?, addition trip-wanting-2026-11) uses \"ここに行き\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
         "note": "Trip-wanting batch 2026-11-04: the flagged strings are segmentation fragments (これを買い, っと安いの); every content word (買います, 安い, 行きます, 食べます, 探しています, わかりません, 使い方, 教えて) is glossed in the card's note. Phrase deck, each card stands alone."
       },
+      "lesson-0/i-was-bored-in-the-uk": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"イギリスで退屈していたので、何か新しいことを勉強したかったんです\" (I was bored in the UK, so I wanted to learn something new., addition trip-recommend-2026-12) uses \"イギリスで退屈していたの\", \"何か新しいことを勉強した\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
+      },
       "lesson-0/im-looking-for-this": {
         "at": "2026-11-04T00:37:04.475Z",
         "message": "lesson-0: \"これを探しています\" (I'm looking for this., addition trip-wanting-2026-11) uses \"これを探してい\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
@@ -56,6 +106,11 @@
         "at": "2026-11-18T18:47:56.483Z",
         "message": "lesson-0: \"おまかせでお願いします\" (I'll leave it up to you, please., addition trip-omakase-2026-11) uses \"おまかせでお願いし\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
         "note": "trip-omakase-2026-11: おまかせ (omakase) is the one new word and the note glosses it; the rest is お願いします, which the deck uses throughout."
+      },
+      "lesson-0/please-have-a-drink-on-me": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"よかったら、一杯おごらせてください\" (If you'd like, please have a drink on me., addition trip-recommend-2026-12) uses \"一杯おごらせて\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
       },
       "lesson-0/please-show-me-how-to-buy-a-ticket": {
         "at": "2026-11-04T00:45:06.482Z",
@@ -81,6 +136,11 @@
         "at": "2026-11-04T00:47:02.595Z",
         "message": "lesson-0: \"どこで買えますか\" (Where can I buy it?, addition trip-wanting-2026-11) uses \"どこで買え\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
         "note": "Trip-wanting batch: どこで買えますか. 買えます and で are glossed in its note; どこ (where) is carried by the English."
+      },
+      "lesson-0/why-are-you-learning-japanese": {
+        "at": "2026-12-14T21:02:08.808Z",
+        "message": "lesson-0: \"どうして日本語を勉強しているんですか\" (Why are you learning Japanese?, addition trip-recommend-2026-12) uses \"どうして日本語を勉強しているん\", which no card the book has taught by this unit carries. Gloss it in the note, swap it for a word the learner has met, or cut the card if the grammar is untaught (ruling 5). It can also be a false match: a name, or a form the containment test could not see.",
+        "note": "Owner-requested trip phrases (2026-12-14); every new word is glossed in the card's note, and あります is a segmentation fragment of the おすすめの〜はありますか frame. Ad hoc course with no teaching order."
       }
     }
   }

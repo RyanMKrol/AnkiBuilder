@@ -1095,7 +1095,14 @@
       "note": "どうして (dōshite) is 'why', and 勉強しています (benkyō shite imasu) is 'am studying'. The ん (n) before ですか (desu ka) asks for the story behind something. A more casual why is なんで (nande).",
       "reviewNote": "Owner request 2026-12-14, from the trip: the question, asked of the owner.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "1cc110cb73f5a510.mp3",
+      "audioOriginal": "1cc110cb73f5a510.orig.mp3",
+      "audioAuto": "1cc110cb73f5a510.mp3",
+      "audioMarked": true,
+      "audioTextHash": "1cc110cb73f5a510",
+      "additionDone": true
     },
     {
       "id": "i-love-japanese-culture-and-food",
@@ -1108,7 +1115,14 @@
       "note": "文化 (bunka) is 'culture', 大好き (daisuki) is 'love, really like', and 何度も (nando mo) is 'many times'. 来たい (kitai, 'want to come') is right while you're in Japan; back home you'd say 行きたい (ikitai, 'want to go'). The で (de) after 大好き joins the two halves like 'and'.",
       "reviewNote": "Owner request 2026-12-14, from the trip: an answer to 'Why are you learning Japanese?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "46d6aaafe9ad02f1.mp3",
+      "audioOriginal": "46d6aaafe9ad02f1.orig.mp3",
+      "audioAuto": "46d6aaafe9ad02f1.mp3",
+      "audioMarked": true,
+      "audioTextHash": "46d6aaafe9ad02f1",
+      "additionDone": true
     },
     {
       "id": "i-was-bored-in-the-uk",
@@ -1121,7 +1135,14 @@
       "note": "イギリス (igirisu) is the everyday word for the UK. 退屈していた (taikutsu shite ita) is 'was bored', ので (node) is 'so, because', and 何か新しいこと (nanika atarashii koto) is 'something new'. 勉強したかった (benkyō shitakatta) is 'wanted to study', the past of 勉強したい (benkyō shitai).",
       "reviewNote": "Owner request 2026-12-14, from the trip: an answer to 'Why are you learning Japanese?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "469b8098f984cd0e.mp3",
+      "audioOriginal": "469b8098f984cd0e.orig.mp3",
+      "audioAuto": "469b8098f984cd0e.mp3",
+      "audioMarked": true,
+      "audioTextHash": "469b8098f984cd0e",
+      "additionDone": true
     },
     {
       "id": "i-only-speak-english",
@@ -1134,7 +1155,14 @@
       "note": "しか (shika) is 'only' and always takes a negative verb: 英語しか話せない (eigo shika hanasenai) is literally 'can't speak anything but English'. ほかの言語 (hoka no gengo) is 'another language', 面白い (omoshiroi) is 'interesting', and と思います (to omoimasu) is 'I think'. The の (no) in するのは (suru no wa) turns 'study' into 'studying'.",
       "reviewNote": "Owner request 2026-12-14, from the trip: an answer to 'Why are you learning Japanese?'. The owner's 'and' is said with ので (so), which is how the two halves connect.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "2276ac3a3fc23a8f.mp3",
+      "audioOriginal": "2276ac3a3fc23a8f.orig.mp3",
+      "audioAuto": "2276ac3a3fc23a8f.mp3",
+      "audioMarked": true,
+      "audioTextHash": "2276ac3a3fc23a8f",
+      "additionDone": true
     },
     {
       "id": "any-shops-youd-recommend",
@@ -1147,7 +1175,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめのお店 (osusume no omise) is 'a shop you'd recommend'. お店 (omise) is 'shop', though it covers restaurants and bars too, so add 買い物の (kaimono no, 'for shopping') before it if you mean shopping only. Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any shops you'd recommend?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "91a0b004443ecfc7.mp3",
+      "audioOriginal": "91a0b004443ecfc7.orig.mp3",
+      "audioAuto": "91a0b004443ecfc7.mp3",
+      "audioMarked": true,
+      "audioTextHash": "91a0b004443ecfc7",
+      "additionDone": true
     },
     {
       "id": "any-restaurants-youd-recommend",
@@ -1160,7 +1195,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめのレストラン (osusume no resutoran) is 'a restaurant you'd recommend'. For somewhere casual, ご飯屋さん (gohan'ya-san, 'eatery') sounds friendlier than レストラン (resutoran). Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any restaurants you'd recommend?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "a8d56697222c5879.mp3",
+      "audioOriginal": "a8d56697222c5879.orig.mp3",
+      "audioAuto": "a8d56697222c5879.mp3",
+      "audioMarked": true,
+      "audioTextHash": "a8d56697222c5879",
+      "additionDone": true
     },
     {
       "id": "any-towns-youd-recommend",
@@ -1173,7 +1215,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめの町 (osusume no machi) is 'a town you'd recommend'. 'Visiting' is understood, so it needs no word of its own. Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any towns you'd recommend visiting?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "01c5571433d06376.mp3",
+      "audioOriginal": "01c5571433d06376.orig.mp3",
+      "audioAuto": "01c5571433d06376.mp3",
+      "audioMarked": true,
+      "audioTextHash": "01c5571433d06376",
+      "additionDone": true
     },
     {
       "id": "any-bars-youd-recommend",
@@ -1186,7 +1235,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめのバー (osusume no bā) is 'a bar you'd recommend'. A バー (bā) is usually a small place with a counter. Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any bars you'd recommend?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "38936f9bcd14b2af.mp3",
+      "audioOriginal": "38936f9bcd14b2af.orig.mp3",
+      "audioAuto": "38936f9bcd14b2af.mp3",
+      "audioMarked": true,
+      "audioTextHash": "38936f9bcd14b2af",
+      "additionDone": true
     },
     {
       "id": "any-izakaya-youd-recommend",
@@ -1199,7 +1255,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめの居酒屋 (osusume no izakaya) is 'an izakaya you'd recommend'. 居酒屋 (izakaya) is a Japanese pub that serves food with the drinks. Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any izakaya you'd recommend?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "daf3d357cb6b3413.mp3",
+      "audioOriginal": "daf3d357cb6b3413.orig.mp3",
+      "audioAuto": "daf3d357cb6b3413.mp3",
+      "audioMarked": true,
+      "audioTextHash": "daf3d357cb6b3413",
+      "additionDone": true
     },
     {
       "id": "any-karaoke-places-youd-recommend",
@@ -1212,7 +1275,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめのカラオケ (osusume no karaoke) is 'a karaoke place you'd recommend'. カラオケ (karaoke) on its own means the karaoke place, as in カラオケに行きましょう (karaoke ni ikimashō, 'Let's go to karaoke'). Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any karaoke places you'd recommend?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "de2e3ee6f932d39a.mp3",
+      "audioOriginal": "de2e3ee6f932d39a.orig.mp3",
+      "audioAuto": "de2e3ee6f932d39a.mp3",
+      "audioMarked": true,
+      "audioTextHash": "de2e3ee6f932d39a",
+      "additionDone": true
     },
     {
       "id": "any-clubs-youd-recommend",
@@ -1225,7 +1295,14 @@
       "note": "おすすめ (osusume) is 'recommendation', so おすすめのクラブ (osusume no kurabu) is 'a club you'd recommend'. クラブ (kurabu) here is a nightclub. Said with the stress on ク (ku) it can also mean a school or sports club, so the context does the work. Swap the word in the middle to ask about anything: おすすめの料理 (osusume no ryōri, 'a dish you'd recommend').",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'Are there any clubs you'd recommend?'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "c7103dbbcae06bd2.mp3",
+      "audioOriginal": "c7103dbbcae06bd2.orig.mp3",
+      "audioAuto": "c7103dbbcae06bd2.mp3",
+      "audioMarked": true,
+      "audioTextHash": "c7103dbbcae06bd2",
+      "additionDone": true
     },
     {
       "id": "please-have-a-drink-on-me",
@@ -1238,7 +1315,14 @@
       "note": "よかったら (yokattara) is 'if you'd like', 一杯 (ippai) is 'one drink', and おごる (ogoru) is 'to treat someone'. おごらせてください (ogorasete kudasai) is literally 'please let me treat you'. To bar staff, a simple よかったら一杯どうぞ (yokattara ippai dōzo, 'Have one if you like') is also common.",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'If you'd like, please have a drink on me'.",
       "aiSuggested": true,
-      "addition": "trip-recommend-2026-12"
+      "addition": "trip-recommend-2026-12",
+      "additionReviewed": true,
+      "audio": "88c715a7094d15df.mp3",
+      "audioOriginal": "88c715a7094d15df.orig.mp3",
+      "audioAuto": "88c715a7094d15df.mp3",
+      "audioMarked": true,
+      "audioTextHash": "88c715a7094d15df",
+      "additionDone": true
     }
   ]
 }

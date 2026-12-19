@@ -572,7 +572,10 @@
       "scene": "small talk, when someone hears you speaking Japanese",
       "note": "どうして (dōshite) is 'why', and 勉強しています (benkyō shite imasu) is 'am studying'. The ん (n) before ですか (desu ka) asks for the story behind something. A more casual why is なんで (nande).",
       "reviewNote": "Owner request 2026-12-14, from the trip: the question, asked of the owner.",
-      "aiSuggested": true
+      "aiSuggested": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "i-love-japanese-culture-and-food",
@@ -583,7 +586,10 @@
       "scene": "answering why you're learning Japanese",
       "note": "文化 (bunka) is 'culture', 大好き (daisuki) is 'love, really like', and 何度も (nando mo) is 'many times'. 来たい (kitai, 'want to come') is right while you're in Japan; back home you'd say 行きたい (ikitai, 'want to go'). The で (de) after 大好き joins the two halves like 'and'.",
       "reviewNote": "Owner request 2026-12-14, from the trip: an answer to 'Why are you learning Japanese?'.",
-      "aiSuggested": true
+      "aiSuggested": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "i-was-bored-in-the-uk",
@@ -594,7 +600,10 @@
       "scene": "answering why you're learning Japanese",
       "note": "イギリス (igirisu) is the everyday word for the UK. 退屈していた (taikutsu shite ita) is 'was bored', ので (node) is 'so, because', and 何か新しいこと (nanika atarashii koto) is 'something new'. 勉強したかった (benkyō shitakatta) is 'wanted to study', the past of 勉強したい (benkyō shitai).",
       "reviewNote": "Owner request 2026-12-14, from the trip: an answer to 'Why are you learning Japanese?'.",
-      "aiSuggested": true
+      "aiSuggested": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "i-only-speak-english",
@@ -605,7 +614,10 @@
       "scene": "answering why you're learning Japanese",
       "note": "しか (shika) is 'only' and always takes a negative verb: 英語しか話せない (eigo shika hanasenai) is literally 'can't speak anything but English'. ほかの言語 (hoka no gengo) is 'another language', 面白い (omoshiroi) is 'interesting', and と思います (to omoimasu) is 'I think'. The の (no) in するのは (suru no wa) turns 'study' into 'studying'.",
       "reviewNote": "Owner request 2026-12-14, from the trip: an answer to 'Why are you learning Japanese?'. The owner's 'and' is said with ので (so), which is how the two halves connect.",
-      "aiSuggested": true
+      "aiSuggested": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "any-shops-youd-recommend",
@@ -693,7 +705,10 @@
       "scene": "offering to buy a drink for a new friend or the bartender",
       "note": "よかったら (yokattara) is 'if you'd like', 一杯 (ippai) is 'one drink', and おごる (ogoru) is 'to treat someone'. おごらせてください (ogorasete kudasai) is literally 'please let me treat you'. To bar staff, a simple よかったら一杯どうぞ (yokattara ippai dōzo, 'Have one if you like') is also common.",
       "reviewNote": "Owner request 2026-12-14, from the trip: 'If you'd like, please have a drink on me'.",
-      "aiSuggested": true
+      "aiSuggested": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     }
   ]
 }

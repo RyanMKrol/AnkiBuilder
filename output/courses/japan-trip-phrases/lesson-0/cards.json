@@ -1102,7 +1102,10 @@
       "audioAuto": "1cc110cb73f5a510.mp3",
       "audioMarked": true,
       "audioTextHash": "1cc110cb73f5a510",
-      "additionDone": true
+      "additionDone": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "i-love-japanese-culture-and-food",
@@ -1122,7 +1125,10 @@
       "audioAuto": "46d6aaafe9ad02f1.mp3",
       "audioMarked": true,
       "audioTextHash": "46d6aaafe9ad02f1",
-      "additionDone": true
+      "additionDone": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "i-was-bored-in-the-uk",
@@ -1142,7 +1148,10 @@
       "audioAuto": "469b8098f984cd0e.mp3",
       "audioMarked": true,
       "audioTextHash": "469b8098f984cd0e",
-      "additionDone": true
+      "additionDone": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "i-only-speak-english",
@@ -1162,7 +1171,10 @@
       "audioAuto": "2276ac3a3fc23a8f.mp3",
       "audioMarked": true,
       "audioTextHash": "2276ac3a3fc23a8f",
-      "additionDone": true
+      "additionDone": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     },
     {
       "id": "any-shops-youd-recommend",
@@ -1322,7 +1334,10 @@
       "audioAuto": "88c715a7094d15df.mp3",
       "audioMarked": true,
       "audioTextHash": "88c715a7094d15df",
-      "additionDone": true
+      "additionDone": true,
+      "excluded": true,
+      "excludedBy": "human",
+      "excludedReason": "Owner asked to drop it (2026-12-19): the longer trip phrases were not worth learning"
     }
   ]
 }

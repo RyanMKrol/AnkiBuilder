@@ -576,7 +576,8 @@ What is built, newest last:
       runs only the last of those still gets a ledger. A FAIL-tier preflight check refuses to let a
       unit with an incomplete pass reach a review gate, and `anki-builder resume --run <dir>` reads that ledger back and re-runs exactly
       what failed — `--dry` first for the plan. A refusal from the usage limit is recognised, never
-      retried, and trips a breaker so the passes queued behind it don't spawn at all. The whole-book
+      retried, and trips a breaker so the passes queued behind it don't spawn at all. Any other
+      failed call is retried once, five seconds later (it used to be retried at once). The whole-book
       taught index is its own command (`anki-builder epub taught-index <hash>`) rather than something
       a lesson build fires unannounced
 - [x] Translation stage (Claude — one Sonnet-medium call per group, no batching)

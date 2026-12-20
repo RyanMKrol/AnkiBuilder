@@ -24,6 +24,7 @@ import { spawnSync } from "child_process";
 import { lstatSync, readFileSync, readdirSync } from "fs";
 import { dirname, join, relative, resolve } from "path";
 import { fileURLToPath } from "url";
+import { guardedGitConfig } from "../src/util/gitConfigGuard.js";
 
 const REPO_ROOT = resolve(join(dirname(fileURLToPath(import.meta.url)), ".."));
 
@@ -110,7 +111,9 @@ const suiteEnv = Object.fromEntries(
 );
 
 // The repository's own config is durable state too, and the failure above is invisible until a
-// commit lands under the wrong name, so compare it the same way as the guarded trees.
+// commit lands under the wrong name, so compare it the same way as the guarded trees. Branch
+// sections are left out: another worktree pushing a branch mid-run edits them, and that is not a
+// test misbehaving (see src/util/gitConfigGuard.js).
 function gitConfig() {
   const dir = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
     cwd: REPO_ROOT,
@@ -119,7 +122,7 @@ function gitConfig() {
   });
   if (dir.status !== 0) return null;
   try {
-    return readFileSync(join(dir.stdout.trim(), "config"), "utf-8");
+    return guardedGitConfig(readFileSync(join(dir.stdout.trim(), "config"), "utf-8"));
   } catch {
     return null;
   }

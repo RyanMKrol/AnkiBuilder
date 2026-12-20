@@ -764,6 +764,13 @@ What is built, newest last:
       meets "May I sit here?" and "A watch" meets "Watch". Round-bracketed cues such as "(casual)"
       still separate two cards. Target groups are compared exactly as before
       (`englishCollisionKey`, `src/cards/extrasTools.js`)
+- [x] The exercise miner says when it did not run (2026-12-20). With no numbered blocks it makes no
+      model call, and that step is now recorded as `skipped` with the reason instead of `ok` with
+      nothing in and nothing out. If the chapter prints exercise headings the book config does not
+      describe, the reason is a `NOTE:` that counts them, in the run report and in the notes
+      `build-extras.mjs` prints. A book that heads its exercises with printed text can now describe
+      them: a `numberedBlockMarkers` entry takes `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
+      as well as the image form (`parseNumberedBlocks`, `src/corpus/chapterOutline.js`).
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

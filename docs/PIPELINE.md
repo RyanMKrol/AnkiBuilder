@@ -2191,6 +2191,15 @@ list teaches must be skipped, and naming which and why is how a reviewer tells "
 in it" apart from "this role quietly lowered its standards". A block may be accounted for by either
 list, so skipping is never indistinguishable from never arriving.
 
+Its blocks come only from the book's `numberedBlockMarkers`, and with no blocks it makes no model
+call. That step is recorded as `skipped` with the reason, never as `ok` with zero in and zero out,
+which is how it read for a chapter with no exercises and for a book whose exercises the config did
+not describe. When the chapter has no blocks but prints exercise headings anyway
+(`findExerciseHeadings`), the reason opens with `NOTE:` and says how many, and that the miner did not
+run. It is a note in the run report and in the notes `build-extras.mjs` prints, not a problem that
+fails the phase. On the eight Book 1 units built this way the exercise miner alone supplied 121 of
+669 extras cards, so the note is worth acting on: add a marker to the book's `book.json` and rebuild.
+
 ### Alternate readings are split in code, before the merge
 
 A cell like `ゼロ ／ れい` teaches two readings. The first live shadow run showed both ways of
@@ -2338,6 +2347,14 @@ any hole in them, because a gap is a block nobody read. Those markers used to be
 `(enum|wnum)` regex mapped to two hardcoded labels. They now come from `book.json`'s
 `hints.numberedBlockMarkers`, so a publisher that numbers its blocks differently is describable
 rather than unsupported.
+
+A marker takes one of two forms. `{ "filenamePrefix": "enum", "label": "EXERCISES" }` is a block
+headed by a roman-numeral image (`enum-VII.jpg`). `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
+is a block headed by printed words and a number (`EXERCISE 3`, `PRACTICE IV`). The text form matches
+any element whose whole text is those words and a number, heading tag or not, because Japanese for
+Busy People Book 2 prints 36 of its 63 lesson exercise headings as `<h3>` and the other 27 as a
+styled `<div><p>`. The words are matched as the book prints them, case included. A run numbered in
+digits has its holes reported in digits.
 
 **A book with no markers gets no checklist, and the script says so in words.** That distinction is
 the whole reason this signal was demoted to a bonus in the first place: an empty result must read as

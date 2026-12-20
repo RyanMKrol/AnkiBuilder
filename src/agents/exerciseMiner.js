@@ -21,6 +21,7 @@ import { CATEGORIES } from "../model/categories.js";
 import { teachableVocabulary, findUnteachable, vocabularyForPrompt } from "./extrasVocabulary.js";
 import { runRole } from "./runRole.js";
 import { renderFiguresBlock } from "./figureTranscriptions.js";
+import { findExerciseHeadings } from "../corpus/chapterOutline.js";
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 export const EXERCISE_MINER_PROMPT_PATH = resolve(
@@ -95,6 +96,35 @@ export function assertBlocksAccountedFor(blocks, { blocks: reported = [], skippe
 }
 
 /**
+ * Why the miner did not run on a chapter with no numbered blocks, as one sentence for the run report.
+ *
+ * Blocks come only from the markers the book's `book.json` names (`hints.numberedBlockMarkers`), so
+ * "no blocks" has two very different causes and they must not read the same. A chapter with no
+ * exercises is a normal outcome. A chapter whose exercises the markers do not describe is a loss:
+ * on the eight Busy People Book 1 units built this way, 121 of 669 extras cards came from this miner
+ * alone, and the fill-in-the-blank prompt leaves `e.g.` lines to it. So when the chapter's own
+ * headings look like exercises, the reason opens with NOTE and says what to add.
+ */
+export function describeUnminedExercises(chapterHtml, markers = []) {
+  const named = markers.length
+    ? `none of the book config's ${markers.length} block marker(s) matched in this chapter`
+    : `the book config names no block markers`;
+  const headings = findExerciseHeadings(chapterHtml ?? "");
+  if (!headings.length) {
+    return `no numbered blocks (${named}), so the exercise miner made no model call`;
+  }
+  const titles = headings.map((h) => h.title);
+  const shown = titles.length > 6 ? [...titles.slice(0, 6), "..."] : titles;
+  return (
+    `NOTE: this chapter appears to have ${headings.length} exercise section(s) ` +
+    `(${shown.join(", ")}) and ${named}, so the exercise miner did NOT run and their drills were ` +
+    `not mined. To mine them, add a numberedBlockMarkers entry to the book's book.json that ` +
+    `describes how this book heads its exercises (filenamePrefix for a numbered image, ` +
+    `headingText for printed text) and rebuild the extras unit`
+  );
+}
+
+/**
  * Mines one chapter's exercises. Returns `{ items, blocks, skipped, unteachable }`.
  *
  * `unteachable` is a REPORT, never a filter. Substring containment over a space-free script cannot be
@@ -114,7 +144,10 @@ export function mineExercises({
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`exercise miner needs a chapter file that exists: ${chapterFilePath}`);
   }
-  if (!blocks.length) return { items: [], blocks: [], skipped: [], unteachable: [] };
+  // No blocks, no call: there is nothing to hold the model accountable for. `notRun` says so, because
+  // an empty answer and no answer are the same four empty lists otherwise, and the extras phase
+  // records this step as skipped rather than as a run that found nothing.
+  if (!blocks.length) return { items: [], blocks: [], skipped: [], unteachable: [], notRun: true };
 
   const prompt = renderExerciseMinerPrompt({
     chapterFilePath,

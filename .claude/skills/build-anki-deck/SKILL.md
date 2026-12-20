@@ -953,7 +953,7 @@ decoration.
 | --- | --- | --- |
 | blocks | script | the chapter's numbered blocks, dumped |
 | figures | script | the base unit's picture transcriptions (`image-verdicts.json`), handed to the three miners so a picture-cued drill is answerable. `figures: skipped` in the notes means the base unit had none and the miners read the pictures blind: check the picture-cued drills by hand at gate 2 |
-| exercise miner | agent | **unbounded**: complete sentences from drills and worked examples |
+| exercise miner | agent | **unbounded**: complete sentences from drills and worked examples. It only runs on the numbered blocks the book's `numberedBlockMarkers` describe. `exercise-miner: skipped` in the notes means there were none; if the note opens with `NOTE:` the chapter prints exercise headings the book config does not describe and their drills were not mined. Stop, have the owner add a marker to the book's `book.json` (the note names the two forms), and rebuild the extras unit |
 | fill-in-the-blank miner | agent | resolved drill sentences, no blank left; at most three per frame |
 | example-sentence miner | agent | **unbounded**: Key Sentences, model sentences, dialogue lines |
 | gaps | script | `taughtNeverUsed` over the base unit's cards (a miner's sentence is a use, never a gap), the paradigm grid, particle example counts |

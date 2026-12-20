@@ -11,6 +11,7 @@ import {
 } from "../../src/agents/extrasPhase.js";
 import { readSnapshot } from "../../src/agents/snapshot.js";
 import { writeVerdicts } from "../../src/agents/imageVerdicts.js";
+import { gapHandles } from "../../src/agents/gapAuthor.js";
 
 const HTML = `<h2>KEY SENTENCES</h2><img src="e-I.jpg"/><h2>EXERCISES</h2><img src="e-II.jpg"/>`;
 const BASE = [
@@ -300,6 +301,129 @@ test("no transcriptions file: the phase runs as before and the run report says s
       assert.match(prompts[role], /no figure transcriptions were available/);
     }
     assert.equal(result.items.length, 3, "the miners' output is untouched");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The exercise miner's no-op. With no numbered blocks it makes no call, and that used to be recorded
+// as `ok`, 0 in, 0 out, 0 ms: the same line a chapter with no exercises and a book whose exercises
+// the config does not describe both produce.
+// ---------------------------------------------------------------------------------------------
+
+// Busy People Book 2's shape: exercises headed by text, one as <h3> and one as a styled <div><p>.
+const TEXT_HEADED_HTML =
+  `<h3>VOCABULARY</h3><p>これ</p>` +
+  `<h3 class="heading_s1kh"><span class="class_s21">EXERCISE 1</span></h3><p>これはペンです</p>` +
+  `<div class="heading_s1kh1"><p class="class_sy"><span class="class_s25">EXERCISE 2</span></p></div>`;
+
+// The REAL exercise miner, so "no call was made" is a fact about it; everything after it is faked.
+// The gap author declines every gap, because with one miner silent the gap list is not empty.
+const runExerciseMinerOnly = (ctx, { chapterHtml, meta }) => {
+  const calls = [];
+  const result = runExtrasPhase({
+    unitDir: ctx.unitDir,
+    chapterFilePath: ctx.chapterFile,
+    chapterHtml,
+    baseItems: BASE,
+    targetLanguage: "ja",
+    meta,
+    agents: {
+      mineFillInBlanks: agents.mineFillInBlanks,
+      mineExampleSentences: agents.mineExampleSentences,
+      authorInventedPractice: agents.authorInventedPractice,
+      runClaude: (prompt) => {
+        calls.push(prompt);
+        return JSON.stringify({
+          items: [{ id: "e1", target: "これはペンです", english: "This is a pen." }],
+          blocks: [
+            { block: "EXERCISE 1", mined: 1 },
+            { block: "EXERCISE 2", mined: 0 },
+          ],
+          skipped: [],
+        });
+      },
+      authorGapFills: ({ gaps }) => ({
+        items: [],
+        unfillable: gapHandles(gaps).map((gap) => ({ gap, reason: "declined by the test" })),
+        notes: null,
+        unteachable: [],
+      }),
+      deduplicateCorpus: () => ({
+        groups: [],
+        skipped: null,
+        excluded: [],
+        distinct: [],
+        unaccounted: [],
+      }),
+      deduplicateAgainstEarlier: () => ({
+        candidates: [],
+        skipped: null,
+        flagged: [],
+        cleared: [],
+        unaccounted: [],
+      }),
+    },
+  });
+  return { result, calls };
+};
+
+test("no blocks: the exercise miner is recorded as skipped, with the reason, not as ok", () => {
+  withUnit((ctx) => {
+    const { result, calls } = runExerciseMinerOnly(ctx, {
+      chapterHtml: `<h2>KEY SENTENCES</h2><p>これはペンです</p>`,
+      meta: { hints: {} },
+    });
+
+    assert.deepEqual(calls, [], "no model call was made");
+    const step = result.run.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(step.status, "skipped");
+    assert.match(step.reason, /no numbered blocks/);
+    assert.doesNotMatch(step.reason, /NOTE/, "a chapter with no exercises is not a warning");
+    assert.equal(result.verdict.ok, true, result.verdict.problems.join("; "));
+    assert.ok(result.verdict.notes.some((n) => /^exercise-miner: skipped/.test(n)));
+  });
+});
+
+test("no blocks but the chapter prints exercise headings: a NOTE in the report and the verdict", () => {
+  withUnit((ctx) => {
+    const { result, calls } = runExerciseMinerOnly(ctx, {
+      chapterHtml: TEXT_HEADED_HTML,
+      meta: { hints: {} },
+    });
+
+    assert.deepEqual(calls, [], "no model call was made");
+    const step = result.run.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(step.status, "skipped");
+    assert.match(step.reason, /^NOTE: this chapter appears to have 2 exercise section\(s\)/);
+    assert.match(step.reason, /the book config names no block markers/);
+
+    // A note, never a problem: the phase still hands over a reviewable unit.
+    assert.equal(result.verdict.ok, true, result.verdict.problems.join("; "));
+    const note = result.verdict.notes.find((n) => /^exercise-miner: skipped/.test(n));
+    assert.match(note, /NOTE: this chapter appears to have 2 exercise section\(s\)/);
+
+    // And it is in the report on disk, which is what a later reader has.
+    const onDisk = JSON.parse(readFileSync(join(ctx.unitDir, "run-report.json"), "utf-8"));
+    const saved = onDisk.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(saved.status, "skipped");
+    assert.match(saved.reason, /EXERCISE 1, EXERCISE 2/);
+  });
+});
+
+test("a headingText marker gives the miner its blocks, so it runs and is recorded ok", () => {
+  withUnit((ctx) => {
+    const { result, calls } = runExerciseMinerOnly(ctx, {
+      chapterHtml: TEXT_HEADED_HTML,
+      meta: { hints: { numberedBlockMarkers: [{ headingText: "EXERCISE", label: "EXERCISE" }] } },
+    });
+
+    assert.equal(calls.length, 1, "the miner was called once");
+    assert.match(calls[0], /"EXERCISE 1"/);
+    assert.match(calls[0], /"EXERCISE 2"/);
+    const step = result.run.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(step.status, "ok");
+    assert.deepEqual(step.counts, { in: 2, out: 1 });
+    assert.equal(result.verdict.ok, true, result.verdict.problems.join("; "));
   });
 });
 

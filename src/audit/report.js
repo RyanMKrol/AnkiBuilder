@@ -11,7 +11,7 @@
 
 const TIER_MARK = { FAIL: "✗", ACK: "!", INFO: "·" };
 
-export function formatReport({ coverage, results }, { verbose = false } = {}) {
+export function formatReport({ coverage, results, staleAccepted = [] }, { verbose = false } = {}) {
   const lines = [];
   lines.push(...coverageLines(coverage));
 
@@ -20,14 +20,20 @@ export function formatReport({ coverage, results }, { verbose = false } = {}) {
     if (!byTarget.has(result.target)) byTarget.set(result.target, []);
     byTarget.get(result.target).push(result);
   }
+  // A collection's leftover acceptances are printed in that collection's own section, which has to
+  // exist for that even when none of its checks has anything to say.
+  const staleByTarget = new Map(staleAccepted.map((stale) => [stale.label, stale]));
+  for (const label of staleByTarget.keys()) if (!byTarget.has(label)) byTarget.set(label, []);
 
   for (const [target, group] of byTarget) {
     const interesting = group.filter(
       (r) => r.findings.length || r.notes.length || r.skipped || verbose,
     );
-    if (!interesting.length) continue;
+    const stale = staleByTarget.get(target);
+    if (!interesting.length && !stale) continue;
     lines.push("", `── ${target} ${"─".repeat(Math.max(0, 56 - target.length))}`);
     for (const result of interesting) lines.push(...resultLines(result, { verbose }));
+    if (stale) lines.push(...staleAcceptedLines(stale, { verbose }));
   }
 
   lines.push(
@@ -105,6 +111,27 @@ function resultLines(result, { verbose }) {
   }
 
   for (const note of result.notes) lines.push(`  · ${label}${note}`);
+  return lines;
+}
+
+/**
+ * The NOTE for one acknowledgement file's leftover acceptances: a count always, the list under
+ * `--verbose`. It is printed with the note mark and is not a finding, so it is in no tier, in no
+ * count in the verdict, and cannot block. It names what is there and prescribes nothing: whether to
+ * remove a leftover acceptance is a human's decision, and nothing here edits the file.
+ */
+function staleAcceptedLines({ entries }, { verbose }) {
+  const label = "accepted findings".padEnd(22);
+  const lines = [
+    `  · ${label}${entries.length} accepted finding(s) no longer match anything` +
+      (verbose ? "" : " (--verbose lists them)"),
+  ];
+  if (!verbose) return lines;
+  for (const { checkId, key, at, message, why } of entries) {
+    const when = typeof at === "string" ? `  (accepted ${at.slice(0, 10)})` : "";
+    lines.push(`      ${checkId}  ${key}${when}: ${why}`);
+    if (message) lines.push(`          was: ${message}`);
+  }
   return lines;
 }
 

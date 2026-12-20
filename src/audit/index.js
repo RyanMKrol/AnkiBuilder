@@ -2,6 +2,7 @@ import { ALL_CHECKS, SCHEMA_ONLY_CHECKS } from "./checks/index.js";
 import { loadWorkspace, runChecks, selectionProblems, SCOPES, TIERS } from "./registry.js";
 import { formatReport } from "./report.js";
 import { writeAccepted } from "./accepted.js";
+import { findStaleAcceptances } from "./staleAccepted.js";
 
 /**
  * `src/audit/` — the deterministic gate, as a library.
@@ -37,6 +38,7 @@ export { ACCEPTED_FILENAME, acceptedPath, readAccepted } from "./accepted.js";
  * Loads the workspace and runs the selected checks over it.
  *
  * `exitCode` is 1 when anything blocks: a FAIL finding, or an ACK finding nobody has acknowledged.
+ * `staleAccepted` lists the acknowledgements that match no finding any more (see staleAccepted.js).
  * An empty output root is exit 0 with a coverage line saying so — a fresh clone has no decks, and a
  * command that cannot find any deck state must not be indistinguishable from one that found broken
  * decks.
@@ -52,8 +54,23 @@ export function audit({
   const workspace = loadWorkspace({ outputRoot, collectionDir });
   if (libraryHomeDir) workspace.libraryHomeDir = libraryHomeDir;
   const run = runChecks(checks, workspace, { scopes, only });
+  // Acceptances that match no finding any more, per acknowledgement file. A note in the report and
+  // nothing else: it is not a finding, it never affects the exit code, and nothing is rewritten.
+  const staleAccepted = findStaleAcceptances({
+    acceptScopes: [
+      ...workspace.collections.map(({ dir, label, accepted }) => ({ dir, label, accepted })),
+      { dir: workspace.root, label: "workspace", accepted: workspace.accepted },
+    ],
+    results: run.results,
+    selectedIds: checks
+      .filter((check) => scopes.includes(check.scope) && (!only || only.includes(check.id)))
+      .map((check) => check.id),
+    // Every id that exists, whichever subset this run was handed (validate-decks passes one check).
+    knownIds: [...ALL_CHECKS, ...checks].map((check) => check.id),
+  });
   return {
     ...run,
+    staleAccepted,
     workspace,
     exitCode: run.failCount > 0 || run.unreviewedCount > 0 ? 1 : 0,
   };

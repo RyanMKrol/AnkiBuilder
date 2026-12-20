@@ -459,18 +459,42 @@ unglossed instances and 5 glossed ones. Verbs are also found a second way, by th
 ます entry the deck would card, which catches a verb whose kana happen to sit inside an unrelated
 word (おきます inside おおきい, missed for weeks until 2026-10-30).
 
+A second ACK check reads each Japanese card's kana against its own romaji. `small-kana`
+(`src/audit/checks/romanization.js`) is for books converted from page images, where the scan can
+turn a small kana into a large one: しょくじ (`shokuji`, "meal") arrives as しよくじ. The romaji is
+made from the word that was meant, so the two disagree. A large や, ゆ or よ after an i-column kana
+is two syllables, and the check flags the card when the romaji does not spell both (`shiyo`,
+`kiya`). びよういん (`biyōin`) and おみやげ (`omiyage`) pass. It cannot see a wrong kana whose romaji
+agrees with it, or a lost small っ. On the live decks the pattern occurs 77 times and none is
+flagged; on Lesson 16 of Busy People as first built it flags the eight cards that had the damage.
+
+One FAIL check is about git and not about cards. `reviewed-untracked`
+(`src/audit/checks/tracked.js`) names any `cards.json` or `corpus.json` of a reviewed or done unit
+that git does not track. Git is the only backup the reviewed JSON has, and a new unit's files stay
+untracked until somebody adds them, which nothing used to notice. An unreviewed unit is not
+reported, an ignored file is not reported, and a folder that is not inside a git work tree (or a
+machine with no git) gets a skip with the reason. It asks git once per collection, about that
+collection's own unit files only.
+
 Every run opens with a coverage line (collections by kind, units by shape, directories nobody could
 place, checks skipped for want of input), so "clean" can never mean "I did not look".
 
 Some of what it prints is deliberately not a finding at all. A handful of INFO checks exist to make
 legitimate but invisible states legible: which done units carry no record of the pre-review passes
-(a permanent carve-out — waiving it retroactively would unreview finished work), which units' own
-provenance disagrees with their collection's marker, where `corpus.json` and `cards.json` have
+(a permanent carve-out — waiving it retroactively would unreview finished work), where a course's
+lesson numbers have a gap, where `corpus.json` and `cards.json` have
 drifted apart, whether a collection's package writes namespaced or bare note guids, and the
 collection's own state line — `authored / reviewed / done / packaged / delivered`. That last one is
 computed by `src/audit/state.js`, which is also what every mutating tool now asks before it writes:
 `--force` covers a unit a human signed off, and a separate `--force-delivered` covers a collection
 whose cards are already in Anki with real scheduling.
+
+One of those states blocks. A unit whose `epubHash` or `courseSlug` names a different source than
+the `book.json` or `course.json` of the collection it sits in is a FAIL of the `unit-marker` check.
+A chapter in that state dedups against another book's library and saves its reviewed corpus into
+it. It was a note until 2026-12, and no scanned collection has an instance. The retired
+`nihongo-101-course-n5` has one (`lesson-0`), which shows only when preflight is pointed at that
+folder directly.
 
 Four INFO checks come from the 2026-10 QA learner pass. They tell whoever fixes cards where to look,
 and never block:
@@ -503,6 +527,13 @@ rarely what was judged. The report prints the scoped command under each unreview
 unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used to run nothing and
 print `preflight clean`), and a run that selects no checks says so instead of saying clean. A long
 report piped to `tail` or `grep` now arrives whole; it used to be cut off before the verdict.
+
+An acceptance is never removed, so one can outlive its finding: the card was fixed or cut and the
+entry in `.preflight-accepted.json` now matches nothing. Each collection's section ends with a note
+counting those (`N accepted finding(s) no longer match anything`), and `--verbose` lists them with
+the message that was accepted. It is a note and not a finding, it never blocks, and nothing edits
+the file. An acceptance is only judged when its check ran and looked, so `--only` and a skipped
+check leave it out (`src/audit/staleAccepted.js`). The first run counted 17 of 138.
 
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
 commands can no longer disagree about which directories are units. Both schemas require `meta`,
@@ -595,6 +626,11 @@ What is built, newest last:
       taught index is its own command (`anki-builder epub taught-index <hash>`) rather than something
       a lesson build fires unannounced
 - [x] Translation stage (Claude — one Sonnet-medium call per group, no batching)
+- [x] Every corpus item field has a recorded decision about whether `translate` copies it onto the
+      card (`test/model/corpusFieldCarry.test.js`). The test fails when the corpus schema gains a
+      field the table does not mention, when a field declared carried does not arrive, and when it
+      is not in the cards schema. `fillInBlank`, `alternateOf` and `repeatOf` are recorded as not
+      carried and undecided
 - [x] One pinned romanization spec per language (`src/translate/romajiStyle.js`): each rule is the
       prose injected into all three romanizing prompts AND the detector `preflight`'s `romaji-style`
       check runs, in the same object, so neither can drift from the other. Rules no regex can decide

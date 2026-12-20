@@ -193,6 +193,144 @@ export const romajiConsistencyCheck = defineCheck({
   },
 });
 
+// A small kana the scan turned into a large one. A book converted from page images can read ょ as
+// よ, so しょくじ (shokuji, "meal") arrives as しよくじ, which is not a word. The extraction is right
+// to copy what it sees, and the romanization pass reads the word that was meant, so the card ends up
+// with a damaged target beside a correct romaji: しよくじ / `shokuji`. That disagreement is the whole
+// test. A large や, ゆ or よ after an i-column kana is two syllables (びよういん is `biyōin`, "hair
+// salon"), so the romaji has to spell both: `shiyo`, `kiya`, `chiyu`. Where it does not, the kana
+// has probably lost a small one.
+//
+// WHAT THIS CANNOT SEE: a wrong kana whose romaji agrees with it. Lesson 16 of Busy People had つき
+// for つぎ (tsugi, "next") romanized `tsuki`, and ゆさ for ゆき (yuki, "snow") romanized `yusa`. The
+// romaji was produced from the damage, so nothing disagrees. A lost small っ is not looked for either.
+// Those still need a reader.
+//
+// Japanese only, and one card at a time against its own romaji (golden rule 7).
+const I_COLUMN = {
+  き: "ki",
+  し: "shi",
+  ち: "chi",
+  に: "ni",
+  ひ: "hi",
+  み: "mi",
+  り: "ri",
+  ぎ: "gi",
+  じ: "ji",
+  ぢ: "ji",
+  び: "bi",
+  ぴ: "pi",
+  キ: "ki",
+  シ: "shi",
+  チ: "chi",
+  ニ: "ni",
+  ヒ: "hi",
+  ミ: "mi",
+  リ: "ri",
+  ギ: "gi",
+  ジ: "ji",
+  ヂ: "ji",
+  ビ: "bi",
+  ピ: "pi",
+};
+const LARGE_Y = {
+  や: ["ya", "ゃ"],
+  ゆ: ["yu", "ゅ"],
+  よ: ["yo", "ょ"],
+  ヤ: ["ya", "ャ"],
+  ユ: ["yu", "ュ"],
+  ヨ: ["yo", "ョ"],
+};
+const LARGE_Y_PAIR = new RegExp(
+  `([${Object.keys(I_COLUMN).join("")}])([${Object.keys(LARGE_Y).join("")}])`,
+  "g",
+);
+
+// Romaji reduced to its letters: case, macrons, spaces, hyphens and apostrophes all gone. A pair can
+// straddle two words (にちようびに よこはま is `nichiyōbi ni Yokohama`), and removing the spaces is what
+// lets `niyo` be found there.
+const romajiLetters = (text) =>
+  String(text)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[^a-z]/g, "");
+
+const countOf = (haystack, needle) => haystack.split(needle).length - 1;
+
+/**
+ * The large-kana pairs in `kana` that `romaji` does not spell out, as
+ * `[{ pair, want, repaired }]`: `pair` is the two kana, `want` the romaji they would need, and
+ * `repaired` the pair with a small kana in place of the large one.
+ *
+ * Counted, not just looked for. A sentence can hold one damaged しよ and one real one, and a romaji
+ * that spells `shiyo` once accounts for one of them.
+ */
+export function unspelledLargeKana(kana, romaji) {
+  const letters = romajiLetters(romaji);
+  const wanted = new Map();
+  for (const [pair, consonantKana, yKana] of String(kana).matchAll(LARGE_Y_PAIR)) {
+    const [ySound, small] = LARGE_Y[yKana];
+    const want = I_COLUMN[consonantKana] + ySound;
+    if (!wanted.has(pair)) wanted.set(pair, { pair, want, repaired: consonantKana + small, n: 0 });
+    wanted.get(pair).n++;
+  }
+  // Two pairs can want the same letters (しよ and シヨ), so the romaji is spent per spelling.
+  const spent = new Map();
+  const missing = [];
+  for (const entry of wanted.values()) {
+    const available = countOf(letters, entry.want) - (spent.get(entry.want) ?? 0);
+    spent.set(entry.want, (spent.get(entry.want) ?? 0) + entry.n);
+    if (available < entry.n)
+      missing.push({ pair: entry.pair, want: entry.want, repaired: entry.repaired });
+  }
+  return missing;
+}
+
+export const smallKanaCheck = defineCheck({
+  id: "small-kana",
+  title: "kana vs its romaji",
+  scope: "unit",
+  // ACK: a human looks, and can accept a false positive (a romaji that abbreviates, a name spelled
+  // some other way). It can afford to block because it is quiet: on 2026-12-20 the 5,819 cards on
+  // disk held the pattern 77 times and the romaji accounted for every one.
+  tier: "ACK",
+  run({ unit }) {
+    const language = langOf(unit);
+    if (language !== "ja" || !ROMAJI_STYLES[language]) {
+      return { findings: [], summary: `${language}: only Japanese kana is checked` };
+    }
+
+    const findings = [];
+    let checked = 0;
+    for (const item of shipped(unit)) {
+      if (typeof item.pronunciation !== "string" || !item.pronunciation.trim()) continue;
+      checked++;
+      // The spoken form is what the romaji was made from, and the target is what the learner reads.
+      // Both are kana a scan can have damaged, so both are held to the same romaji.
+      const texts = [...new Set([item.ttsText, item.target].filter((t) => typeof t === "string"))];
+      const seen = new Set();
+      for (const text of texts) {
+        for (const { pair, want, repaired } of unspelledLargeKana(text, item.pronunciation)) {
+          if (seen.has(pair)) continue;
+          seen.add(pair);
+          findings.push({
+            // Card and pair: accepting one large kana as right must not accept another on that card.
+            key: `${item.id}::${pair}`,
+            message:
+              `${item.id}  "${text}" writes ${pair}, and its romaji "${item.pronunciation}" has ` +
+              `no "${want}". The kana has probably lost a small one in the scan (${repaired}). ` +
+              `Correct the target, or accept this if ${pair} is what the book means.`,
+          });
+        }
+      }
+    }
+    return {
+      findings,
+      summary: `${checked} card(s): every large や/ゆ/よ is spelled out in the romaji`,
+    };
+  },
+});
+
 // A parenthetical romanization inside a learner-facing note: `はじめまして (hajimemashite)`. The
 // extraction prompt MANDATES one whenever a note quotes non-Roman script, and none of them passes
 // through the romanization pipeline — only the `pronunciation` FIELD does. So the deck carries two

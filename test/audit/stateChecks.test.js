@@ -6,9 +6,10 @@ import { makeOutputRoot, writeUnit, writeMarker, card } from "./fixture.js";
 /**
  * The report-only state checks.
  *
- * All four are INFO: they report through `notes`, never `findings`, so none of them can block a
- * review link. That is the whole point — the states they describe are legitimate, and what was
- * missing was any way to see them.
+ * They report through `notes`, never `findings`, so they cannot block a review link. That is the
+ * whole point — the states they describe are legitimate, and what was missing was any way to see
+ * them. The one exception is tested here too: a unit whose provenance names another source than its
+ * own collection's marker is a FAIL finding of the unit/marker check.
  */
 
 function runOnly(root, id) {
@@ -55,7 +56,7 @@ test("readiness exemptions: prepareDegraded is called out separately", () => {
   }
 });
 
-test("unit vs marker: a unit whose provenance names another source is reported", () => {
+test("unit vs marker: a lesson whose courseSlug names another course is a FAIL", () => {
   const { root, cleanup } = makeOutputRoot();
   try {
     writeMarker(root, "courses/course", "course.json", { name: "Course", slug: "course" });
@@ -63,7 +64,47 @@ test("unit vs marker: a unit whose provenance names another source is reported",
       meta: { courseSlug: "some-other-course", chapterNumber: 1 },
       items: [card("a")],
     });
-    assert.match(notes(runOnly(root, "unit-marker"))[0], /some-other-course/);
+    const run = audit({ outputRoot: root, checks: ALL_CHECKS, only: ["unit-marker"] });
+    const [result] = run.results;
+    assert.equal(result.tier, "FAIL");
+    assert.deepEqual(
+      result.findings.map((f) => f.key),
+      ["lesson-1/courseSlug"],
+    );
+    assert.match(result.findings[0].message, /some-other-course/);
+    assert.equal(run.exitCode, 1, "a unit pointing at another collection blocks");
+  } finally {
+    cleanup();
+  }
+});
+
+test("unit vs marker: a chapter whose epubHash names another book is a FAIL, its siblings are not", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeMarker(root, "epubs/book", "book.json", { slug: "book", epubHash: "h1" });
+    writeUnit(root, "epubs/book/chapter-1", { meta: { epubHash: "h1" }, items: [card("a")] });
+    writeUnit(root, "epubs/book/chapter-2", { meta: { epubHash: "h2" }, items: [card("b")] });
+    const run = audit({ outputRoot: root, checks: ALL_CHECKS, only: ["unit-marker"] });
+    const found = run.results.flatMap((r) => r.findings);
+    assert.deepEqual(
+      found.map((f) => f.key),
+      ["chapter-2/epubHash"],
+    );
+    assert.match(found[0].message, /dedup against that other book's library/);
+    assert.equal(run.failCount, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test("unit vs marker: provenance that agrees with the marker is clean", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeMarker(root, "epubs/book", "book.json", { slug: "book", epubHash: "h1" });
+    writeUnit(root, "epubs/book/chapter-1", { meta: { epubHash: "h1" }, items: [card("a")] });
+    const run = audit({ outputRoot: root, checks: ALL_CHECKS, only: ["unit-marker"] });
+    assert.deepEqual(findings(run.results), []);
+    assert.equal(run.exitCode, 0);
   } finally {
     cleanup();
   }
@@ -75,6 +116,7 @@ test("unit vs marker: a missing provenance field is absence, not disagreement", 
     writeMarker(root, "epubs/book", "book.json", { slug: "book", epubHash: "h1" });
     writeUnit(root, "epubs/book/chapter-1-extras", { meta: {}, items: [card("a")] });
     assert.deepEqual(notes(runOnly(root, "unit-marker")), []);
+    assert.deepEqual(findings(runOnly(root, "unit-marker")), []);
   } finally {
     cleanup();
   }
@@ -101,6 +143,7 @@ test("unit vs marker: a book's spine-index gaps are NOT reported, a course's les
     const course = reported.find((r) => r.target === "course");
     assert.deepEqual(book.notes, [], "spine indexes skip; that is the normal shape of a book");
     assert.match(course.notes.join(" "), /lesson number\(s\) 2 are missing/);
+    assert.deepEqual(course.findings, [], "a gap in the sequence is a note and does not block");
   } finally {
     cleanup();
   }

@@ -1439,8 +1439,10 @@ skipped as **retired**), so "clean" can never mean "I did not look", and it repo
   dedup-library entry, a reviewed chapter missing from that library, a foreign `.apkg` in a
   collection folder, a package not built from a done unit's current `cards.json` (compared by
   content through the package's `.inputs.json` record, or by file time for a package older than it),
-  and a reviewed or done unit whose `cards.json` or `corpus.json` git does not track
-  (`reviewed-untracked`: commit the file it names, since git is the only backup it has).
+  a reviewed or done unit whose `cards.json` or `corpus.json` git does not track
+  (`reviewed-untracked`: commit the file it names, since git is the only backup it has), and a unit
+  whose `epubHash` or `courseSlug` names a different source than its own collection's `book.json` or
+  `course.json` (`unit-marker`: it would dedup against, and save its corpus into, the wrong book).
 - **ACK** blocks only while instances are unreviewed. Marker-audible clips: a clip shipping with the
   TTS end marker still on the end of it. Fix it (re-trim it in the audio review, or run
   `node scripts/audit-marker-stuck.mjs --apply` if the flag is describing a take the card no longer

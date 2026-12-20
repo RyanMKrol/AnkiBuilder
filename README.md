@@ -459,13 +459,20 @@ place, checks skipped for want of input), so "clean" can never mean "I did not l
 
 Some of what it prints is deliberately not a finding at all. A handful of INFO checks exist to make
 legitimate but invisible states legible: which done units carry no record of the pre-review passes
-(a permanent carve-out — waiving it retroactively would unreview finished work), which units' own
-provenance disagrees with their collection's marker, where `corpus.json` and `cards.json` have
+(a permanent carve-out — waiving it retroactively would unreview finished work), where a course's
+lesson numbers have a gap, where `corpus.json` and `cards.json` have
 drifted apart, whether a collection's package writes namespaced or bare note guids, and the
 collection's own state line — `authored / reviewed / done / packaged / delivered`. That last one is
 computed by `src/audit/state.js`, which is also what every mutating tool now asks before it writes:
 `--force` covers a unit a human signed off, and a separate `--force-delivered` covers a collection
 whose cards are already in Anki with real scheduling.
+
+One of those states blocks. A unit whose `epubHash` or `courseSlug` names a different source than
+the `book.json` or `course.json` of the collection it sits in is a FAIL of the `unit-marker` check.
+A chapter in that state dedups against another book's library and saves its reviewed corpus into
+it. It was a note until 2026-12, and no scanned collection has an instance. The retired
+`nihongo-101-course-n5` has one (`lesson-0`), which shows only when preflight is pointed at that
+folder directly.
 
 Four INFO checks come from the 2026-10 QA learner pass. They tell whoever fixes cards where to look,
 and never block:

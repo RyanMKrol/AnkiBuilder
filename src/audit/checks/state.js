@@ -18,8 +18,10 @@ import { drillPassExpected } from "../../cards/readiness.js";
  *   3. `corpus.json` and `cards.json` can drift apart — an id in one and not the other, a different
  *      relative order, an exclusion applied to one and not mirrored into the other.
  *
- * All three are INFO. None of them is a reason to refuse to hand over a review link; every one of
- * them is something the operator should be able to see without going and looking.
+ * These report through notes, which never block. None of them is a reason to refuse to hand over a
+ * review link; every one of them is something the operator should be able to see without going and
+ * looking. The one exception is a unit whose provenance names ANOTHER source than its own
+ * collection's marker, which is a FAIL finding: see the unit/marker check.
  *
  * ⚠️ ISOLATION (CLAUDE.md golden rule 7). The unit/marker check compares a unit's own metadata to
  * ITS OWN collection's marker — the `book.json` / `course.json` sitting in the directory above it —
@@ -103,7 +105,10 @@ export const unitMarkerCheck = defineCheck({
   id: "unit-marker",
   title: "unit vs marker",
   scope: "collection",
-  tier: "INFO",
+  // FAIL for exactly one outcome, a unit that declares a different source than its collection's
+  // marker. Everything else this check says (an unreadable marker, a gap in a course's lesson
+  // numbers) is a note, and a note never blocks whatever the tier.
+  tier: "FAIL",
   /**
    * A unit's `epubHash` / `courseSlug` against the marker of the collection it is IN.
    *
@@ -113,8 +118,12 @@ export const unitMarkerCheck = defineCheck({
    * hand-copied unit, and either way the dedup library and chapter cache it reads are not this
    * collection's.
    *
-   * Live instance at the time this landed: `lesson-0` of `nihongo-101-course-n5` carries
-   * `courseSlug: "intensive-japanese-1"`.
+   * That is why a contradiction blocks. A book unit with another book's `epubHash` dedups against
+   * that book's library and, at Mark reviewed, saves its corpus into it, so one sign-off damages two
+   * collections. It was reported as a note until 2026-12, when it had no instance in any collection
+   * a whole-root run scans. The one known instance is `lesson-0` of the RETIRED course
+   * `nihongo-101-course-n5` (`courseSlug: "intensive-japanese-1"`), which is frozen and only checked
+   * when preflight is pointed straight at it.
    *
    * Absence is not disagreement. An `-extras` unit legitimately carries no `epubHash` (it is
    * hand-authored drills, not extracted material), and only a value that CONTRADICTS the marker is
@@ -136,15 +145,24 @@ export const unitMarkerCheck = defineCheck({
         ? { field: "epubHash", value: marker.data.epubHash }
         : { field: "courseSlug", value: marker.data.slug ?? collection.slug };
     const notes = [];
+    const findings = [];
     for (const unit of units) {
       const declared = unit.meta?.[expected.field];
       if (declared === undefined || declared === null) continue;
       if (expected.value && declared !== expected.value) {
-        notes.push(
-          `${unit.name} declares ${expected.field} "${declared}" but sits in a collection whose ` +
-            `${marker.name} says "${expected.value}" — its cached artifacts are another ` +
-            `collection's`,
-        );
+        findings.push({
+          key: `${unit.name}/${expected.field}`,
+          message:
+            `${unit.name} declares ${expected.field} "${declared}" but sits in a collection whose ` +
+            `${marker.name} says "${expected.value}". ` +
+            (collection.kind === "epub"
+              ? `It will dedup against that other book's library and save its reviewed corpus ` +
+                `into it. `
+              : `The lesson tools find a lesson by this field, so they will not find this one ` +
+                `here. `) +
+            `Correct meta.${expected.field} in the unit's cards.json and corpus.json, or move the ` +
+            `unit to the collection it belongs to`,
+        });
       }
     }
 
@@ -169,8 +187,11 @@ export const unitMarkerCheck = defineCheck({
     }
 
     return {
+      findings,
       notes,
-      summary: notes.length ? `${notes.length} disagreement(s)` : "provenance agrees",
+      summary: findings.length
+        ? `${findings.length} unit(s) declare another source`
+        : "provenance agrees",
     };
   },
 });

@@ -13,9 +13,17 @@
 //   node scripts/preflight.mjs --all --scope unit        only the per-unit checks
 //   node scripts/preflight.mjs --all --only card-ids     one check by id
 //   node scripts/preflight.mjs --all --verbose           print passing checks too
-//   node scripts/preflight.mjs --all --accept [--note …] record the unreviewed ACK findings
+//   node scripts/preflight.mjs <collection-dir> --only <check-id> --accept --note "why"
+//                                                        record that check's unreviewed ACK
+//                                                        findings for that one collection
+//
+// --accept records whatever the run reported, so the run's scope is the acceptance's scope. Name
+// the collection and the check: `--all --accept` records every unreviewed ACK finding in every
+// collection under one note, including ones nobody has looked at.
 //
 // Exit 0 when nothing blocks. Exit 1 on any FAIL finding, or any ACK finding nobody has accepted.
+// Exit 2 when the command itself is wrong: an unknown flag, scope or check id, or no target. Each
+// of those used to run nothing, print "preflight clean" and exit 0.
 import {
   ALL_CHECKS,
   SCHEMA_ONLY_CHECKS,
@@ -23,7 +31,9 @@ import {
   acceptFindings,
   audit,
   formatReport,
+  selectionProblems,
 } from "../src/audit/index.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);
@@ -31,11 +41,8 @@ const valueOf = (flag) => {
   const index = args.indexOf(flag);
   return index >= 0 ? args[index + 1] : null;
 };
-// A flag's VALUE is not a positional argument.
-const flagValues = new Set(
-  ["--scope", "--only", "--note"].map((flag) => valueOf(flag)).filter(Boolean),
-);
-const positional = args.filter((arg) => !arg.startsWith("--") && !flagValues.has(arg));
+
+const USAGE = "usage: preflight.mjs --all [output-root] | <collection-dir>  (--help for more)";
 
 if (has("--help")) {
   console.log(
@@ -45,28 +52,48 @@ if (has("--help")) {
       "  --scope <s>         one of: " + SCOPES.join(", "),
       "  --only <id>         a single check id (comma-separated for several)",
       "  --verbose           print passing checks as well as findings",
-      "  --accept [--note]   record every unreviewed ACK finding in .preflight-accepted.json",
+      "  --accept [--note]   record the unreviewed ACK findings THIS run reports, in",
+      "                      .preflight-accepted.json. Scope it: <collection-dir> --only <id>",
     ].join("\n"),
   );
   process.exit(0);
 }
 
+// An unknown flag is refused, and a value flag needs its value. The positionals are what is left
+// once the flags and their values are taken out.
+const { positional } = checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--all", "--schema-only", "--verbose", "--accept"],
+  valueFlags: ["--scope", "--only", "--note"],
+  exitCode: 2,
+});
+
 const all = has("--all");
 const scope = valueOf("--scope");
 const only = valueOf("--only");
+const checks = has("--schema-only") ? SCHEMA_ONLY_CHECKS : ALL_CHECKS;
+const selection = { scopes: scope ? [scope] : SCOPES, only: only ? only.split(",") : null };
+
+if (!all && !positional[0]) {
+  console.error(USAGE);
+  process.exit(2);
+}
+
+// A scope or check id that selects nothing is refused before anything is loaded. It used to run
+// zero checks and report clean.
+const problems = selectionProblems(checks, selection);
+if (problems.length) {
+  for (const problem of problems) console.error(problem);
+  console.error("Nothing was checked.");
+  process.exit(2);
+}
 
 const result = audit({
   outputRoot: all ? positional[0] || "output" : "output",
   collectionDir: all ? null : positional[0],
-  checks: has("--schema-only") ? SCHEMA_ONLY_CHECKS : ALL_CHECKS,
-  scopes: scope ? [scope] : SCOPES,
-  only: only ? only.split(",") : null,
+  checks,
+  ...selection,
 });
-
-if (!all && !positional[0]) {
-  console.error("usage: preflight.mjs --all [output-root] | <collection-dir>  (--help for more)");
-  process.exit(1);
-}
 
 // An empty output root is not a failure. A fresh clone has no deck state at all, and a command that
 // found nothing must never be indistinguishable from one that found something broken.

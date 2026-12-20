@@ -30,7 +30,10 @@ export function formatReport({ coverage, results }, { verbose = false } = {}) {
     for (const result of interesting) lines.push(...resultLines(result, { verbose }));
   }
 
-  lines.push("", ...verdictLines(results, { verbose }));
+  lines.push(
+    "",
+    ...verdictLines(results, { verbose, checksDeclared: coverage.checksDeclared ?? null }),
+  );
   return lines;
 }
 
@@ -85,9 +88,7 @@ function resultLines(result, { verbose }) {
         `  ${mark} ${label}${result.unreviewed.length} UNREVIEWED of ${result.findings.length} [ACK]`,
       );
       for (const finding of result.unreviewed) lines.push(`      ${finding.message}`);
-      lines.push(
-        `      accept these with:  node scripts/preflight.mjs --accept --only ${result.id}`,
-      );
+      lines.push(`      accept these with:  ${acceptCommand(result)}`);
     } else if (result.findings.length) {
       lines.push(`  ✓ ${label}${result.findings.length} finding(s), all acknowledged [ACK]`);
     } else if (verbose) {
@@ -107,7 +108,28 @@ function resultLines(result, { verbose }) {
   return lines;
 }
 
-function verdictLines(results, { verbose = false } = {}) {
+/**
+ * The command that accepts one result's unreviewed findings, runnable exactly as printed.
+ *
+ * It names the directory and the check, so it accepts these findings and no others. The hint used
+ * to be `preflight.mjs --accept --only <id>`, which names no target and exits with the usage
+ * message, and the obvious repair (`--all --accept`) records every unreviewed finding in every
+ * collection under one note. The note text is a placeholder that is safe to run but should be
+ * replaced with the actual reason.
+ */
+function acceptCommand(result) {
+  const dir = /^[\w@%+=:,./-]+$/.test(result.acceptDir)
+    ? result.acceptDir
+    : `'${result.acceptDir.replaceAll("'", `'\\''`)}'`;
+  // A workspace-scope acknowledgement lives at the output root, which only --all addresses.
+  const target = result.scope === "workspace" ? `--all ${dir}` : dir;
+  return (
+    `node scripts/preflight.mjs ${target} --only ${result.id} ` +
+    `--accept --note "why these are fine"`
+  );
+}
+
+function verdictLines(results, { verbose = false, checksDeclared = null } = {}) {
   const failures = results.filter((r) => r.tier === "FAIL" && r.findings.length);
   const unreviewed = results.filter((r) => r.tier === "ACK" && r.unreviewed.length);
   const failCount = failures.reduce((n, r) => n + r.findings.length, 0);
@@ -120,6 +142,9 @@ function verdictLines(results, { verbose = false } = {}) {
       ? [`${infoCount} INFO finding(s) not listed — re-run with --verbose. INFO never blocks.`]
       : [];
 
+  // Zero checks selected is not a pass. `--scope workspace` selects none today, and "clean" there
+  // would say something was looked at.
+  if (checksDeclared === 0) return ["no checks were selected, so nothing was checked"];
   if (!failCount && !ackCount) return ["preflight clean", ...infoLine];
   const parts = [];
   if (failCount) parts.push(`${failCount} FAIL finding(s) in ${failures.length} check run(s)`);

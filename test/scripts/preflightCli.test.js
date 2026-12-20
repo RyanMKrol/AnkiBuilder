@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "child_process";
+import { existsSync, readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { makeOutputRoot, writeUnit, writeRaw, card } from "../audit/fixture.js";
@@ -116,6 +117,9 @@ test("preflight --scope runs only that scope's checks", () => {
     const workspace = run("preflight.mjs", ["--all", root, "--scope", "workspace", "--verbose"]);
     assert.match(workspace.stdout, /0 check\(s\) declared/);
     assert.equal(workspace.status, 0);
+    // Nothing ran, so it must not say clean.
+    assert.match(workspace.stdout, /no checks were selected, so nothing was checked/);
+    assert.doesNotMatch(workspace.stdout, /preflight clean/);
   } finally {
     cleanup();
   }
@@ -223,6 +227,128 @@ test("extras-duplicate-check --apply refuses a group whose glosses disagree", ()
     assert.match(stdout, /two senses, not a duplicate/);
     assert.match(stdout, /excluded 0 duplicate/);
     assert.doesNotMatch(stdout, /wrote /);
+  } finally {
+    cleanup();
+  }
+});
+
+/**
+ * A filter that selects nothing is a usage error, exit 2. Each of these used to run zero checks,
+ * print "preflight clean" and exit 0, which is the one thing a gate must never do.
+ */
+test("an unknown check id exits 2 and lists the valid ids", () => {
+  const { root, cleanup } = fixtureRoot();
+  try {
+    const { status, stdout, stderr } = run("preflight.mjs", ["--all", root, "--only", "card-idz"]);
+    assert.equal(status, 2);
+    assert.match(stderr, /unknown check id: card-idz\. Valid ids: .*\bcard-ids\b/);
+    assert.match(stderr, /Nothing was checked\./);
+    assert.doesNotMatch(stdout, /preflight clean/);
+
+    // One typo among several ids is still refused, and so is a real id under --schema-only.
+    const mixed = run("preflight.mjs", ["--all", root, "--only", "card-ids,spacng"]);
+    assert.equal(mixed.status, 2);
+    assert.match(mixed.stderr, /unknown check id: spacng\./);
+    const narrowed = run("preflight.mjs", ["--all", root, "--schema-only", "--only", "card-ids"]);
+    assert.equal(narrowed.status, 2);
+    assert.match(narrowed.stderr, /unknown check id: card-ids\. Valid ids: schema$/m);
+  } finally {
+    cleanup();
+  }
+});
+
+test("an unknown scope exits 2 and lists the valid scopes", () => {
+  const { root, cleanup } = fixtureRoot();
+  try {
+    const { status, stdout, stderr } = run("preflight.mjs", ["--all", root, "--scope", "unti"]);
+    assert.equal(status, 2);
+    assert.match(stderr, /unknown scope: unti\. Valid scopes: unit, collection, workspace/);
+    assert.doesNotMatch(stdout, /preflight clean/);
+
+    // A real check in a scope the run left out selects nothing either.
+    const crossed = run("preflight.mjs", ["--all", root, "--scope", "unit", "--only", "card-ids"]);
+    assert.equal(crossed.status, 2);
+    assert.match(
+      crossed.stderr,
+      /check card-ids is collection scope, which --scope unit leaves out/,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
+test("an unknown flag exits 2 and lists the known flags, and a value flag needs its value", () => {
+  const { root, cleanup } = fixtureRoot();
+  try {
+    const { status, stdout, stderr } = run("preflight.mjs", ["--all", root, "--verbsoe"]);
+    assert.equal(status, 2);
+    assert.match(stderr, /unknown flag --verbsoe\. Nothing was done\./);
+    assert.match(stderr, /known flags: --all, --schema-only, --verbose, --accept, --scope <value>/);
+    assert.equal(stdout, "");
+
+    const noValue = run("preflight.mjs", ["--all", root, "--only"]);
+    assert.equal(noValue.status, 2);
+    assert.match(noValue.stderr, /--only needs a value/);
+
+    // No target at all is the same kind of mistake, so it is the same exit code.
+    const noTarget = run("preflight.mjs", ["--verbose"]);
+    assert.equal(noTarget.status, 2);
+    assert.match(noTarget.stderr, /usage: preflight\.mjs/);
+  } finally {
+    cleanup();
+  }
+});
+
+/**
+ * The scoped accept, end to end, with the command taken from the report itself.
+ *
+ * The hint used to read `preflight.mjs --accept --only <id>`, which names no target and exits with
+ * the usage message. This runs what the report prints, as printed, and checks that it accepted the
+ * one collection it named and left the other collection's identical finding unreviewed.
+ */
+test("the accept command the report prints runs as written and accepts only what it names", () => {
+  const { root, cleanup } = fixtureRoot();
+  try {
+    const stuck = (id) => card(id, { audioMarkerStuck: true });
+    writeUnit(root, "epubs/book/chapter-3", { items: [stuck("book-clip")] });
+    writeUnit(root, "courses/course/lesson-3", { items: [stuck("course-clip")] });
+    const book = join(root, "epubs/book");
+    const course = join(root, "courses/course");
+    const only = ["--only", "audio-markers"];
+
+    const before = run("preflight.mjs", [book, ...only]);
+    assert.equal(before.status, 1, before.stdout);
+    const hint = before.stdout.match(/accept these with: {2}(node scripts\/preflight\.mjs .*)$/m);
+    assert.ok(hint, before.stdout);
+    assert.equal(
+      hint[1],
+      `node scripts/preflight.mjs ${book} --only audio-markers --accept --note "why these are fine"`,
+    );
+
+    // Split the printed command the way a shell would. The fixture path has no spaces, so the only
+    // quoted argument is the note.
+    const [, script, ...printed] = hint[1]
+      .match(/"[^"]*"|\S+/g)
+      .map((a) => a.replace(/^"|"$/g, ""));
+    assert.equal(script, "scripts/preflight.mjs");
+    const accepted = run("preflight.mjs", printed);
+    assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
+    assert.match(accepted.stdout, /accepted 1 finding\(s\) into 1 acknowledgement file\(s\)/);
+
+    const record = JSON.parse(readFileSync(join(book, ".preflight-accepted.json"), "utf-8"));
+    assert.deepEqual(Object.keys(record.accepted), ["audio-markers"]);
+    assert.deepEqual(Object.keys(record.accepted["audio-markers"]), ["chapter-3/book-clip"]);
+    assert.equal(
+      record.accepted["audio-markers"]["chapter-3/book-clip"].note,
+      "why these are fine",
+    );
+
+    // The book is clear; the course's finding was never looked at and still blocks.
+    assert.equal(run("preflight.mjs", [book, ...only]).status, 0);
+    assert.equal(existsSync(join(course, ".preflight-accepted.json")), false);
+    const courseRun = run("preflight.mjs", [course, ...only]);
+    assert.equal(courseRun.status, 1);
+    assert.match(courseRun.stdout, /lesson-3\/course-clip ships a clip with the TTS end marker/);
   } finally {
     cleanup();
   }

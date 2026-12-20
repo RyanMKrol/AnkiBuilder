@@ -190,10 +190,17 @@ One more thing to do before you hand the link over, which is not the watcher's j
 
   **Read the three tiers, don't just read the exit code.** `FAIL` blocks: fix it. `ACK` is a real
   finding whose resolution is a judgement, and it blocks only while instances are _unreviewed_ —
-  decide each one, then record the decision with `node scripts/preflight.mjs --all --accept --note
-  "<why>"`, which writes the collection's `.preflight-accepted.json`. `INFO` never blocks. Never
-  accept a finding you have not actually looked at: the whole point of the tier is that the number
-  it prints is instances nobody has judged yet.
+  decide each one, then record the decision with `node scripts/preflight.mjs <collection-dir>
+  --only <check-id> --accept --note "<why>"`, which writes that collection's
+  `.preflight-accepted.json`. The report prints this command, filled in, under each unreviewed
+  finding. `--accept` records whatever the run reported, so name the collection and the check:
+  `--all --accept` records every unreviewed ACK finding in every collection under one note,
+  including checks you never looked at. `INFO` never blocks. Never accept a finding you have not
+  actually looked at: the whole point of the tier is that the number it prints is instances nobody
+  has judged yet.
+
+  A check id, scope or flag preflight does not know exits 2 and lists the valid ones. It used to
+  run nothing and print `preflight clean`.
 
 - **Do not run a build or a test suite while someone is editing in the dashboard.** The pre-push
   hook snapshots `output/`, `.anki-builder/` and `anki-backups/` around the test run to catch a test
@@ -1385,7 +1392,9 @@ anki-builder deck --book-dir output/courses/<course-slug>   # merge a course
 npm run preflight                                    # every collection under output/
 node scripts/preflight.mjs <collection-dir>          # just one (book, course, or templates/<n>/<lang>)
 node scripts/preflight.mjs --all --verbose           # print the checks that passed too
-node scripts/preflight.mjs --all --accept --note "…" # record the ACK findings you have judged
+node scripts/preflight.mjs <collection-dir> --only <check-id> --accept --note "…"
+                                                     # record the ACK findings you have judged:
+                                                     # that check, in that collection, no others
 npm run check                                        # ci + validate:decks + preflight, before a deliver
 ```
 

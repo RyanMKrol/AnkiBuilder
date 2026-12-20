@@ -481,8 +481,14 @@ npm run preflight                      # every collection under output/
 node scripts/preflight.mjs <dir>       # one book / course / template deck
 node scripts/preflight.mjs --all --verbose        # print passing checks too
 node scripts/preflight.mjs --all --scope unit     # one scope
-node scripts/preflight.mjs --all --accept --note "why this instance is fine"
+node scripts/preflight.mjs <dir> --only <check-id> --accept --note "why this instance is fine"
 ```
+
+`--accept` records what the run reported, so the last form accepts one check's findings in one
+collection. `--all --accept` still works and accepts everything unreviewed everywhere, which is
+rarely what was judged. The report prints the scoped command under each unreviewed finding. An
+unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used to run nothing and
+print `preflight clean`), and a run that selects no checks says so instead of saying clean.
 
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
 commands can no longer disagree about which directories are units. Both schemas require `meta`,

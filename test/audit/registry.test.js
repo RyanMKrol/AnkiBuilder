@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
-import { acceptFindings, audit, defineCheck } from "../../src/audit/index.js";
+import { acceptFindings, audit, defineCheck, selectionProblems } from "../../src/audit/index.js";
 import { acceptedPath } from "../../src/audit/accepted.js";
 import { makeOutputRoot, writeUnit, card } from "./fixture.js";
 
@@ -246,4 +246,69 @@ test("defineCheck refuses an unknown scope or tier", () => {
     () => defineCheck({ id: "x", title: "x", scope: "unit", tier: "MAYBE", run: () => ({}) }),
     /unknown tier/,
   );
+});
+
+test("a check id or a scope that selects nothing is an error naming the valid ones", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    threeShapes(root);
+    const checks = [countingCheck("unit", "FAIL"), countingCheck("collection", "INFO")];
+
+    // `--only card-idz` used to run nothing and report clean.
+    assert.throws(
+      () => audit({ outputRoot: root, checks, only: ["probe-unit-fal"] }),
+      /unknown check id: probe-unit-fal\. Valid ids: probe-collection-info, probe-unit-fail/,
+    );
+    assert.throws(
+      () => audit({ outputRoot: root, checks, scopes: ["unti"] }),
+      /unknown scope: unti\. Valid scopes: unit, collection, workspace/,
+    );
+    // A real id, filtered out by a real scope, also selects nothing.
+    assert.throws(
+      () => audit({ outputRoot: root, checks, scopes: ["unit"], only: ["probe-collection-info"] }),
+      /check probe-collection-info is collection scope, which --scope unit leaves out/,
+    );
+
+    assert.deepEqual(selectionProblems(checks, { only: ["probe-unit-fail"] }), []);
+    assert.deepEqual(selectionProblems(checks, { scopes: ["unit"] }), []);
+    assert.deepEqual(selectionProblems(checks), []);
+    // One good id beside a bad one is still an error: half a typo is not a selection.
+    assert.equal(selectionProblems(checks, { only: ["probe-unit-fail", "nope"] }).length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test("accepting after a one-collection, one-check run records that collection and that check only", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    threeShapes(root);
+    const ack = (id) =>
+      defineCheck({
+        id,
+        title: id,
+        scope: "collection",
+        tier: "ACK",
+        run: () => ({ findings: [{ key: "k", message: `${id} finding` }] }),
+      });
+    const checks = [ack("wanted"), ack("unlooked-at")];
+    const book = join(root, "epubs", "book");
+
+    // What `preflight.mjs <collection-dir> --only wanted --accept` does.
+    const scoped = audit({ outputRoot: root, collectionDir: book, checks, only: ["wanted"] });
+    const written = acceptFindings(scoped.results, { note: "looked at it" });
+    assert.deepEqual(
+      written.map((w) => [w.path, w.added]),
+      [[acceptedPath(book), 1]],
+    );
+    const record = JSON.parse(readFileSync(acceptedPath(book), "utf-8"));
+    assert.deepEqual(Object.keys(record.accepted), ["wanted"], "the other check was not accepted");
+
+    // Everything else is still unreviewed: the book's other check, and both checks elsewhere.
+    const after = audit({ outputRoot: root, checks });
+    assert.equal(after.unreviewedCount, 5);
+    assert.equal(existsSync(acceptedPath(join(root, "courses", "course"))), false);
+  } finally {
+    cleanup();
+  }
 });

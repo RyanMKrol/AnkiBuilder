@@ -229,3 +229,54 @@ test("a block it WAS given and never mentioned still throws", () => {
     /did not account for block\(s\): EXERCISES II/,
   );
 });
+
+test("a block label that comes back spelled slightly differently is the same block", () => {
+  const blocks = [
+    { kind: "EXERCISES", numeral: "I", at: 10 },
+    { kind: "EXERCISE", numeral: "2", at: 20 },
+  ];
+  const { unaskedFor } = assertBlocksAccountedFor(blocks, {
+    blocks: [{ block: "Exercises  I" }, { block: "“TARGET DIALOGUE”" }],
+    skipped: [{ block: "EXERCISE 2.", reason: "listening drill" }],
+  });
+  assert.deepEqual(
+    unaskedFor,
+    ["“TARGET DIALOGUE”"],
+    "only the block it was not given is reported",
+  );
+  // Close is not the same: EXERCISES II is another block, and still missing.
+  assert.throws(
+    () =>
+      assertBlocksAccountedFor([{ kind: "EXERCISES", numeral: "II" }], {
+        blocks: [{ block: "EXERCISES I" }],
+      }),
+    /did not account for block\(s\): EXERCISES II/,
+  );
+});
+
+test("a block the chapter marks twice is listed once and accounted for once", () => {
+  const twice = [
+    { kind: "EXERCISES", numeral: "I", at: 10 },
+    { kind: "EXERCISES", numeral: "I", at: 90 },
+    { kind: "EXERCISES", numeral: "II", at: 120 },
+  ];
+  withChapter((file) => {
+    const prompt = renderExerciseMinerPrompt({
+      chapterFilePath: file,
+      blocks: twice,
+      baseItems: BASE,
+      targetLanguage: "ja",
+    });
+    const listed = JSON.parse(prompt.slice(prompt.lastIndexOf("\n[")));
+    assert.deepEqual(listed, ["EXERCISES I", "EXERCISES II"]);
+  });
+  assert.doesNotThrow(() =>
+    assertBlocksAccountedFor(twice, {
+      blocks: [{ block: "EXERCISES I" }, { block: "EXERCISES II" }],
+    }),
+  );
+  assert.throws(
+    () => assertBlocksAccountedFor(twice, { blocks: [{ block: "EXERCISES II" }] }),
+    /did not account for block\(s\): EXERCISES I\./,
+  );
+});

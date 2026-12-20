@@ -116,7 +116,8 @@ Respond with ONLY a single JSON object, no markdown fences and no prose around i
 
 `source` is `key-sentence`, `grammar-example` or `dialogue`. **Every section listed below must appear
 exactly once**, in `sections` or in `skipped`. A section nobody read and a section that held nothing
-produce the same empty output otherwise.
+produce the same empty output otherwise. A heading the chapter prints more than once is listed once:
+its one entry accounts for every place it appears, so read them all before you write it.
 
 ## The approved base vocabulary
 

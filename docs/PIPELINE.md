@@ -2200,6 +2200,22 @@ run. It is a note in the run report and in the notes `build-extras.mjs` prints, 
 fails the phase. On the eight Book 1 units built this way the exercise miner alone supplied 121 of
 669 extras cards, so the note is worth acting on: add a marker to the book's `book.json` and rebuild.
 
+#### How the two miners match the names they account for
+
+The exercise miner accounts for block labels and the example-sentence miner for section titles, and
+both compare what came back on `sectionTitleKey` (`src/corpus/chapterOutline.js`), as the chapter
+reader and the reading agents do. A title round-trips through a model with differences that say
+nothing about whether it was read: the parser leaves a space where each furigana reading was, and
+curly quotes come back straight. Busy People Book 2 has headings like
+`“Going somewhere to do something” 「 ~ に 行 きます」` (ni ikimasu, "go to do"), which has both, and
+an exact match refused the example-sentence miner's whole reply over it.
+
+A name the chapter repeats is listed once and accounted for once (`distinctTitles`). Book 2 prints
+"VOCABULARY" seven to nine times a chapter, and a list that repeats a title under the rule "every
+listed section appears exactly once" has no honest answer. Collapsing is the right reading for these
+two roles because the headings a chapter repeats are boxes they take nothing from. The chapter
+reader is different and still counts occurrences.
+
 ### Alternate readings are split in code, before the merge
 
 A cell like `ゼロ ／ れい` teaches two readings. The first live shadow run showed both ways of

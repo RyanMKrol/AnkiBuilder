@@ -269,3 +269,25 @@ export function sectionTitleKey(title) {
     .replace(/\s+/g, "")
     .toLowerCase();
 }
+
+/**
+ * The titles with each one listed once, in order, in the first spelling it appeared in. Two titles
+ * are the same title when `sectionTitleKey` says so.
+ *
+ * For a role that accounts for a list of names by NAME, such as the two extras miners. A chapter can
+ * print one heading many times (Busy People Book 2 prints "VOCABULARY" seven to nine times a
+ * chapter), and a list that repeats a name while asking for each entry "exactly once" cannot be
+ * answered honestly: the reply either repeats the name, which says nothing about which occurrence it
+ * means, or breaks the rule it was given.
+ */
+export function distinctTitles(titles) {
+  const seen = new Set();
+  const out = [];
+  for (const title of titles ?? []) {
+    const key = sectionTitleKey(title);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(title);
+  }
+  return out;
+}

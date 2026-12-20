@@ -155,6 +155,102 @@ test("a section nobody accounted for is rejected", () => {
   );
 });
 
+// ---------------------------------------------------------------------------------------------
+// Titles round-trip through a model with small differences that are not about whether the section
+// was read. These are Busy People Book 2's real headings, as `parseHeadings` returns them.
+// ---------------------------------------------------------------------------------------------
+
+// Curly quotes, and a space wherever a furigana reading was dropped (行 きます).
+const BOOK_2_HEADING = "“Going somewhere to do something” 「 ~ に 行 きます」";
+
+test("a title that comes back with straight quotes and no ruby-gap spaces is the same section", () => {
+  assert.doesNotThrow(() =>
+    assertSectionsAccountedFor([BOOK_2_HEADING, "KEY SENTENCES"], {
+      sections: [
+        { section: '"Going somewhere to do something" 「~に行きます」', mined: 2 },
+        { section: "Key Sentences", mined: 1 },
+      ],
+    }),
+  );
+  // And a title that really is missing is still named, in the book's own spelling.
+  assert.throws(
+    () =>
+      assertSectionsAccountedFor([BOOK_2_HEADING, "KEY SENTENCES"], {
+        sections: [{ section: "KEY SENTENCES", mined: 1 }],
+      }),
+    /did not account for section\(s\): “Going somewhere to do something” 「 ~ に 行 きます」/,
+  );
+});
+
+test("a heading the chapter repeats is listed once in the prompt and accounted for once", () => {
+  // Book 2 prints VOCABULARY seven to nine times a chapter. Listed nine times under a rule that
+  // every listed section appears exactly once, it could not be answered honestly.
+  const sections = [
+    "VOCABULARY",
+    "NOTES",
+    BOOK_2_HEADING,
+    "VOCABULARY",
+    "Vocabulary",
+    "NOTES",
+    "VOCABULARY",
+  ];
+  withChapter((file) => {
+    let prompt = null;
+    const result = mineExampleSentences({
+      chapterFilePath: file,
+      sections,
+      baseItems: BASE,
+      targetLanguage: "ja",
+      runClaude: (text) => {
+        prompt = text;
+        return JSON.stringify({
+          items: [],
+          sections: [
+            { section: "VOCABULARY", mined: 0 },
+            { section: '"Going somewhere to do something" 「~に行きます」', mined: 0 },
+          ],
+          skipped: [{ section: "NOTES", reason: "prose, no model sentences" }],
+        });
+      },
+    });
+    const listed = JSON.parse(prompt.slice(prompt.lastIndexOf("\n[")));
+    assert.deepEqual(listed, ["VOCABULARY", "NOTES", BOOK_2_HEADING]);
+    assert.match(prompt, /A heading the chapter prints more than once is listed once/);
+    assert.equal(result.sections.length, 2, "the reply's own accounting is returned untouched");
+  });
+});
+
+test("naming a repeated heading more than once is not refused", () => {
+  assert.doesNotThrow(() =>
+    assertSectionsAccountedFor(["VOCABULARY", "VOCABULARY"], {
+      sections: [
+        { section: "VOCABULARY", mined: 0 },
+        { section: "VOCABULARY", mined: 0 },
+      ],
+    }),
+  );
+  assert.throws(
+    () => assertSectionsAccountedFor(["VOCABULARY", "VOCABULARY"], { sections: [] }),
+    /did not account for section\(s\): VOCABULARY\./,
+    "and a repeated heading nobody named is reported once, not once per occurrence",
+  );
+});
+
+test("one dialogue named two ways is one dialogue, with one cap", () => {
+  const five = [
+    ...Array.from({ length: 3 }, (_, i) =>
+      dialogueLine({ id: `a${i}`, fromSection: "“Dialogue”" }),
+    ),
+    ...Array.from({ length: 2 }, (_, i) =>
+      dialogueLine({ id: `b${i}`, fromSection: '"Dialogue"' }),
+    ),
+  ];
+  assert.throws(
+    () => assertDialogueEarnsItsPlace(five),
+    /dialogue cap of 4 exceeded: “Dialogue” \(5\)/,
+  );
+});
+
 test("a sentence using an untaught word is reported, not dropped", () => {
   withChapter((file) => {
     const { items, unteachable } = mineExampleSentences({

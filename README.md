@@ -771,6 +771,11 @@ What is built, newest last:
       `build-extras.mjs` prints. A book that heads its exercises with printed text can now describe
       them: a `numberedBlockMarkers` entry takes `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
       as well as the image form (`parseNumberedBlocks`, `src/corpus/chapterOutline.js`).
+- [x] The extras miners match section and block names loosely (2026-12-20). The example-sentence
+      miner and the exercise miner compare the names in a reply on `sectionTitleKey`, so curly
+      quotes that came back straight or a furigana-gap space no longer refuse a finished reply, and
+      a heading the chapter repeats is listed once in the prompt and accounted for once
+      (`distinctTitles`, `src/corpus/chapterOutline.js`).
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

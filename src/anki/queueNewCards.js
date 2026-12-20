@@ -20,8 +20,8 @@
 // Every write goes through `withSafetyNet`: sync, back up, write, sync. The owner's rule is that this
 // is never a one-way door, so a failed first sync or a failed backup stops it before any card moves.
 import { appendFileSync, mkdirSync } from "fs";
-import { join, resolve } from "path";
-import { backupManagedDecks, pruneBackups, TEST_PROFILES } from "./deliver.js";
+import { join } from "path";
+import { backupManagedDecks, defaultBackupRoot, pruneBackups, TEST_PROFILES } from "./deliver.js";
 
 // A chapter's deck is the first segment under the parent: "Chapter 06: Lesson 4: The First Date" for
 // a reading deck, "Lesson 06" for a speaking deck (see unitDeckSegments in src/deck/deckPath.js).
@@ -211,7 +211,7 @@ export async function withSafetyNet({
   parent,
   action,
   change,
-  backupRoot = resolve("anki-backups"),
+  backupRoot = defaultBackupRoot("withSafetyNet"),
   allowTestProfile = false,
   now = () => Date.now(),
   log = () => {},

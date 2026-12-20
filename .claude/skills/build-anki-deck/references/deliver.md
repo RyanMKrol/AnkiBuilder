@@ -247,7 +247,8 @@ AnkiConnect is unaffected either way: it is scoped to the collection's own deck 
 notes by their `abid:` tag, never by guid.
 
 The retrofit stays deferred until `scripts/verify-apkg-import.mjs` has shown what a guid change
-actually does to the restore path — that is the trigger recorded in LIMITATIONS.
+actually does to the restore path. That is the trigger recorded in `DECISIONS.md` ("The two
+delivered collections keep bare note guids, and are not being retrofitted").
 
 ## Moving notes between collections: why `--refile` is not the tool
 

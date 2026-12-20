@@ -4,6 +4,7 @@ import { tmpdir } from "os";
 import { dirname, join, resolve } from "path";
 import { CATEGORIES } from "./categories.js";
 import { deckPathForDir } from "../deck/deckFileName.js";
+import { underTestRunner } from "../util/testEnv.js";
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url)); // src/model/
 const REPO_ROOT = resolve(join(MODULE_DIR, "..", ".."));
@@ -671,12 +672,13 @@ function scratchLibraryHomeDir() {
 // every future test author remembering to inject a stub, which is exactly the assumption
 // assertExternalCallAllowed already exists to reject.
 //
-// The trigger is NODE_TEST_CONTEXT and ONLY that. isTestEnv() also returns true for
-// NODE_ENV === "test", and a real deck build run from a shell that exports NODE_ENV=test would
-// silently write its library into /tmp and look like it had lost the dedup registry — a worse and
+// The trigger is underTestRunner() (src/util/testEnv.js): `node --test`, or a test file run directly
+// as `node test/foo.test.js`. It is deliberately NOT isTestEnv(), which also returns true for
+// NODE_ENV === "test": a real deck build run from a shell that exports NODE_ENV=test would
+// silently write its library into /tmp and look like it had lost the dedup registry, a worse and
 // far more confusing failure than the one being fixed here.
 export function libraryHome() {
-  if (process.env.NODE_TEST_CONTEXT && !process.env.ANKI_BUILDER_ALLOW_REAL_LIBRARY_IN_TESTS) {
+  if (underTestRunner() && !process.env.ANKI_BUILDER_ALLOW_REAL_LIBRARY_IN_TESTS) {
     return scratchLibraryHomeDir();
   }
   return resolve(join(REPO_ROOT, ".anki-builder"));

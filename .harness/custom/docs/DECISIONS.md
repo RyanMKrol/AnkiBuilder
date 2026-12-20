@@ -1,17 +1,18 @@
 # DECISIONS.md — settled choices, and what would reopen them
 
 **These are not limitations.** Each one is a choice that was made deliberately, for a reason that
-still holds. They live here so nobody re-litigates them, and so
-[`LIMITATIONS.md`](./LIMITATIONS.md) can stay a queue of things someone might actually act on.
+still holds. They live here so nobody re-litigates them.
 
 The distinction is whether there is work waiting. "The delivery add ceiling is a fixed 200, not a
 proportion" is settled: the number is arbitrary on purpose and a proportion would be worse. "The
-template path has never been built end to end" is not settled, it is a gap, and it belongs in
-LIMITATIONS.
+template path has never been built end to end" is not settled, it is a gap, and it does not belong
+here. There is no limitations log to put it in either (see "This project keeps no limitations log"
+below): a gap is fixed where it is enforced, per golden rule 5 in `CLAUDE.md`.
 
 **An entry here can still be wrong.** If the reason a decision was made stops holding, reopen it:
-move it back to LIMITATIONS with what changed. That is a normal thing to do, and it is why each
-entry says what its reasoning rests on rather than just what was decided.
+tell the owner what changed and take the entry out once the question is open again. That is a normal
+thing to do, and it is why each entry says what its reasoning rests on rather than just what was
+decided.
 
 Several of these were ruled on directly by the owner and should not be reopened without asking:
 collections are isolated (2026-08-14), the `Reading` note-type field is never rendered (2026-08-14),

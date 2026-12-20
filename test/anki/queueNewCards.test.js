@@ -264,3 +264,24 @@ test("withSafetyNet refuses the probe profiles", async () => {
   );
   assert.ok(!calls.includes("sync"));
 });
+
+// The default backup root is the working directory's anki-backups/, which from the repo root is the
+// owner's real snapshot folder, and withSafetyNet prunes there after it backs up. A test that
+// forgets `backupRoot` is refused before the profile check, the sync or the change.
+test("withSafetyNet with no backupRoot is refused before anything runs", async () => {
+  const { client, calls } = fakeAnki([newCard(1, CH0, 1)]);
+  let changed = false;
+  await assert.rejects(
+    withSafetyNet({
+      client,
+      parent: PARENT,
+      action: "queue",
+      change: async () => {
+        changed = true;
+      },
+    }),
+    /withSafetyNet was given no backupRoot under the test runner.*Pass backupRoot/,
+  );
+  assert.deepEqual(calls, []);
+  assert.equal(changed, false);
+});

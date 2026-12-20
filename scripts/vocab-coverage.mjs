@@ -14,8 +14,8 @@
 //   node scripts/vocab-coverage.mjs <chapterFile> <unitDir>
 //   node scripts/vocab-coverage.mjs <chapterFile> <unitDir> --no-sub-rows
 //
-// <chapterFile> is the cached chapter XHTML (.anki-builder/epubs/<hash>/chapters/<n>.xhtml — the
-// same file the extraction model read). <unitDir> is the unit folder holding cards.json.
+// <chapterFile> is the cached chapter XHTML (.anki-builder/epubs/<hash>/cache-v2/chapters/<n>.xhtml,
+// the same file the extraction model read). <unitDir> is the unit folder holding cards.json.
 //
 // Exit 0 when every headword is covered, 1 when any is not — so it can gate a build step later.
 import { existsSync, readFileSync } from "fs";

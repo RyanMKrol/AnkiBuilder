@@ -268,7 +268,7 @@ recording.
 ## Re-clean every clip already on disk
 
 ```sh
-node scripts/clean-audio.mjs --dry      # always first
+node scripts/clean-audio.mjs            # dry by default, always run this first
 node scripts/clean-audio.mjs --apply
 ```
 
@@ -277,8 +277,9 @@ filter changes. **Entirely local: ffmpeg only, no ElevenLabs calls, no credits, 
 already approved is never re-rolled** -- only the processing applied to it changes.
 
 A card with an `audioOriginal` simply has its `audioAuto` re-derived from the untouched take. A card
-without one (generated before originals were kept) cannot be improved this way, because the only copy
-on disk is already processed, and the script says so rather than cleaning a clip twice.
+without one (a picked variant, or a Replace upload from before originals were kept) has its current
+clip cleaned and not trimmed again, since it was already trimmed once, and the pre-clean file is kept
+as its `audioOriginal`.
 
 This is the repair path for the whole collection. Dropping the audio cache does NOT do it: the cache
 holds fetches, and these clips are already fetched.

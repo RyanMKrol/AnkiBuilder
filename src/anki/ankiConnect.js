@@ -4,18 +4,47 @@
 // actions the deliverer needs. `fetchImpl` is injectable so tests can drive it with a fake (mirrors the
 // `fetchTts` injection in src/audio/index.js) — no network, no running Anki.
 
+import { isTestEnv } from "../util/testEnv.js";
+
 const DEFAULT_ENDPOINT = "http://127.0.0.1:8765";
 const API_VERSION = 6;
+
+// Golden rule 6, in the code. A client built without a `fetchImpl` talks to whatever is listening on
+// port 8765, which on the owner's machine is the collection they study from every day. Every test
+// injects a fake today, but forgetting to is silent: with Anki open the test would simply pass,
+// having written to the live collection. So the un-injected client refuses under a test context,
+// the same way an un-stubbed `claude` or ElevenLabs call does (src/util/testEnv.js).
+//
+// It refuses at invoke time, not at construction: createDeckServer builds its default client
+// factory in every dashboard test, and making a client that is never used is harmless. A caller
+// that passes `fetchImpl` is never refused.
+//
+// Set ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS=1 for a deliberate check against a running Anki. It
+// is its own variable, not ANKI_BUILDER_ALLOW_LLM_IN_TESTS: agreeing to a model call is not
+// agreeing to a write to the collection.
+function assertLiveAnkiAllowed(action, endpoint) {
+  if (isTestEnv() && !process.env.ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS) {
+    throw new Error(
+      `refusing to send AnkiConnect "${action}" to ${endpoint} under the test runner: that is the ` +
+        `live Anki collection. Pass a fake fetchImpl to createAnkiConnect, or a fake client to ` +
+        `whatever built this one (or set ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS=1 if you really ` +
+        `mean to reach a running Anki)`,
+    );
+  }
+}
 
 export function createAnkiConnect({
   endpoint = DEFAULT_ENDPOINT,
   version = API_VERSION,
-  fetchImpl = fetch,
+  fetchImpl,
 } = {}) {
   async function invoke(action, params = {}) {
+    if (!fetchImpl) assertLiveAnkiAllowed(action, endpoint);
+    // Read the global at call time, so the refusal above always runs before any real fetch does.
+    const send = fetchImpl ?? globalThis.fetch;
     let res;
     try {
-      res = await fetchImpl(endpoint, {
+      res = await send(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, version, params }),

@@ -34,6 +34,7 @@ import { loadBookMeta } from "../corpus/epubLibrary.js";
 import { isRetiredCollection, loadCourseMeta } from "../cli/outputPaths.js";
 import { collectionDeckKind } from "../model/deckKind.js";
 import { silentCardPredicate } from "../reading/readingSchemes.js";
+import { underTestRunner } from "../util/testEnv.js";
 
 const ABID = "abid:";
 const sanitizeSeg = (s) => String(s).replace(/::/g, "-");
@@ -157,6 +158,29 @@ export function resolveDecks(outputRoot, selectors, adapters) {
 }
 
 /**
+ * Where snapshots go when a caller names no `backupRoot`: `anki-backups/` under the working
+ * directory, which from the repo root is the owner's real snapshot folder.
+ *
+ * Golden rule 6, in the code. Under a test context the default REFUSES, naming the entry point. A
+ * delivery prunes old snapshots after it backs up, so a test that forgot `backupRoot` and ran from
+ * the repo root would write stub .apkg files beside the real snapshots and then delete real ones to
+ * make room. It is a refusal and not a redirect to a tmpdir on purpose: a redirect would let the
+ * test pass with the argument still missing. An explicit `backupRoot` is always honoured.
+ *
+ * It asks underTestRunner() and not isTestEnv(): there is no opt-out here, so a real delivery from
+ * a shell that happens to export NODE_ENV=test must not be turned away.
+ */
+export function defaultBackupRoot(caller) {
+  if (underTestRunner()) {
+    throw new Error(
+      `${caller} was given no backupRoot under the test runner, and the default is the real ` +
+        `anki-backups/ folder, which a delivery also prunes. Pass backupRoot (a tmpdir).`,
+    );
+  }
+  return resolve("anki-backups");
+}
+
+/**
  * Prune old backup snapshots under `backupRoot`, keeping the newest `keepRecent` plus the newest
  * snapshot of each older ISO-ish week. Every deliver adds a full-scheduling `.apkg` per deck (the
  * backup dir had grown to ~780 MB across 41 runs with nothing ever removed); recent history is
@@ -257,7 +281,7 @@ export async function backupManagedDecks(
   client,
   parents,
   {
-    backupRoot = resolve("anki-backups"),
+    backupRoot = defaultBackupRoot("backupManagedDecks"),
     modelNames = [],
     mustExist = new Set(parents),
     label = null,
@@ -373,7 +397,7 @@ export async function backupAllManagedDecks(
   outputRoot,
   {
     client,
-    backupRoot = resolve("anki-backups"),
+    backupRoot = defaultBackupRoot("backupAllManagedDecks"),
     label = null,
     allowTestProfile = false,
     adapters = ADAPTERS,
@@ -1517,11 +1541,16 @@ export async function deliverToAnki(
     sync = true,
     now = () => Date.now(),
     adapters = ADAPTERS,
-    backupRoot = resolve("anki-backups"),
+    // Only a real run backs up, so only a real run needs this. Left undefined, it resolves below.
+    backupRoot: backupRootOption,
     log = () => {},
   } = {},
 ) {
   if (!client) throw new Error("deliverToAnki requires an AnkiConnect client");
+  // Resolved first, before a gate can throw or the client is used, so that a test which forgot
+  // backupRoot hears about it even when something earlier would have stopped the run anyway. A dry
+  // run writes no backup and prunes nothing, so it is never asked for one.
+  const backupRoot = dry ? null : (backupRootOption ?? defaultBackupRoot("deliverToAnki"));
 
   // The probe gates, before the AnkiWeb sync, the backup, the note-type sync and deck creation.
   // syncDeckContent checks them too, but only once it reaches a deck, and by then all four have

@@ -17,6 +17,8 @@ import {
   backupAllManagedDecks,
   backupManagedDecks,
   backupStamp,
+  defaultBackupRoot,
+  deliverToAnki,
   pruneBackups,
   resolveBackupTargets,
 } from "../../src/anki/deliver.js";
@@ -250,4 +252,105 @@ test("the script refuses an unknown flag and a flag missing its value, before re
   const help = spawnSync(process.execPath, [script, "--help"], { encoding: "utf-8" });
   assert.equal(help.status, 0);
   assert.match(help.stdout, /--allow-test-profile/);
+});
+
+// ---------------------------------------------------------------------------
+// The default backup root. It resolves against the working directory, which from the repo root is
+// the owner's real anki-backups/, and a delivery prunes old snapshots there after it writes. So
+// under a test context a missing `backupRoot` is refused at every entry point that takes the
+// default, before the client is used and before anything is written.
+// ---------------------------------------------------------------------------
+
+// Any use of this client fails the test: the refusal has to come first.
+function untouchableClient() {
+  const calls = [];
+  const client = new Proxy(
+    {},
+    {
+      get: (_, name) => async () => {
+        calls.push(name);
+        return name === "version" ? 6 : null;
+      },
+    },
+  );
+  return { client, calls };
+}
+
+// Run `fn` and assert it left the working directory's anki-backups/ exactly as it found it.
+async function leavingRealBackupsAlone(fn) {
+  const real = resolve("anki-backups");
+  const before = existsSync(real) ? readdirSync(real).sort() : null;
+  await fn();
+  const after = existsSync(real) ? readdirSync(real).sort() : null;
+  assert.deepEqual(after, before, "the default anki-backups/ must not be touched by a test");
+}
+
+test("defaultBackupRoot refuses under the test runner, naming who asked and what to pass", () => {
+  assert.throws(
+    () => defaultBackupRoot("someEntryPoint"),
+    /someEntryPoint was given no backupRoot under the test runner.*Pass backupRoot/,
+  );
+});
+
+test("backupManagedDecks with no backupRoot is refused before it exports anything", async () => {
+  await leavingRealBackupsAlone(async () => {
+    const { client, calls } = untouchableClient();
+    await assert.rejects(
+      () => backupManagedDecks(client, ["Alpha Course"]),
+      /backupManagedDecks was given no backupRoot/,
+    );
+    await assert.rejects(
+      () => backupManagedDecks(client, ["Alpha Course"], { label: "x" }),
+      /backupManagedDecks was given no backupRoot/,
+    );
+    assert.deepEqual(calls, []);
+  });
+});
+
+test("backupAllManagedDecks with no backupRoot is refused before it asks Anki anything", async () => {
+  const { root, backupRoot } = fixture();
+  try {
+    await leavingRealBackupsAlone(async () => {
+      const { client, calls } = untouchableClient();
+      await assert.rejects(
+        () => backupAllManagedDecks(root, { client }),
+        /backupAllManagedDecks was given no backupRoot/,
+      );
+      assert.deepEqual(calls, []);
+    });
+  } finally {
+    cleanup(root, backupRoot);
+  }
+});
+
+test("a real deliverToAnki with no backupRoot is refused before the client is used", async () => {
+  await leavingRealBackupsAlone(async () => {
+    const { client, calls } = untouchableClient();
+    await assert.rejects(
+      () => deliverToAnki("/nonexistent", "all", { client, sync: true }),
+      /deliverToAnki was given no backupRoot/,
+    );
+    // The refusal outranks a guard that would also have stopped the run. Otherwise the missing
+    // argument stays hidden until the day that guard is lifted.
+    await assert.rejects(
+      () => deliverToAnki("/nonexistent", "all", { client, refile: true }),
+      /deliverToAnki was given no backupRoot/,
+    );
+    assert.deepEqual(calls, []);
+  });
+});
+
+test("a DRY deliverToAnki needs no backupRoot: it writes no backup and prunes nothing", async () => {
+  const root = mkdtempSync(join(tmpdir(), "backup-decks-dry-"));
+  try {
+    await leavingRealBackupsAlone(async () => {
+      const { client, calls } = untouchableClient();
+      const report = await deliverToAnki(root, "all", { client, dry: true });
+      assert.equal(report.dry, true);
+      assert.equal(report.backupDir, null);
+      assert.ok(!calls.includes("exportPackage"));
+    });
+  } finally {
+    cleanup(root);
+  }
 });

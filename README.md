@@ -202,7 +202,10 @@ same snapshot layout, written to `anki-backups/<stamp>-<label>/`, refused on the
 never pruned, since labelled snapshots are exempt from pruning. To roll a
 deck back, use `node scripts/restore-anki-backup.mjs --list` then
 `... <stamp> [deckName] --yes` — it deletes the live deck first and imports the snapshot, because a
-plain re-import does not overwrite existing scheduling and silently restores nothing. It refuses outright if two cards in a deck share an `id`,
+plain re-import does not overwrite existing scheduling and silently restores nothing. Before the
+first delete it checks that every backup file is a readable package with notes in it, refuses a
+probe profile, and backs up the live decks into `anki-backups/<now>-pre-restore/`; if an import then
+fails it names the deleted deck and the file that holds it (`src/anki/restoreBackup.js`). Deliver refuses outright if two cards in a deck share an `id`,
 because the note key is `abid:<card.id>` deck-wide: two such cards would resolve to one Anki note and
 the later one would quietly overwrite the earlier. It also refuses a card it would add or update
 whose `audio` names a clip that is not on disk, listing each one. Both refusals, and the one for a
@@ -713,6 +716,10 @@ What is built, newest last:
 - [x] Deliver refuses from disk first: duplicate ids, a card with no audio, and a card to be added
       or updated whose named clip file is missing are all refused before the sync, the backup and
       any write, on the preview too (`assertDeliverableFromDisk` in `src/anki/deliver.js`)
+- [x] Restore checks before it deletes: `scripts/restore-anki-backup.mjs` reads every backup file,
+      refuses a probe profile, and snapshots the live decks into `<now>-pre-restore/` before the
+      first delete; a failed import names the deleted deck and the file holding it
+      (`src/anki/restoreBackup.js`)
 - [x] `prepare` — translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson notes as
       ONE stage, chained automatically from `assemble` (`--no-prepare` opts out), so a lesson has no
       resting state between "assembled" and "reviewable". Idempotent and fail-open per step; keeps its

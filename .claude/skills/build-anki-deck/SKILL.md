@@ -1342,7 +1342,8 @@ re-import.** `node scripts/deliver-to-anki.mjs --dry` to preview, then without `
 backs up every managed deck (with scheduling), syncs the note type, updates note fields in place by
 GUID (scheduling preserved), adds new cards, reports orphans, syncs AnkiWeb, and exits non-zero if
 any cards were skipped as ambiguous. Backups are pruned (newest 10 plus one per older week) and
-restorable with `scripts/restore-anki-backup.mjs`. The dashboard's Deliver button also commits and pushes the
+restorable with `scripts/restore-anki-backup.mjs`, which checks the backup files, backs up the live
+decks into a `-pre-restore` snapshot, and only then deletes and imports. The dashboard's Deliver button also commits and pushes the
 files the dashboard wrote, and refuses while the checkout holds any other uncommitted tracked change,
 so never leave a session edit uncommitted in the checkout the dashboard runs from, and do not edit
 there while a delivery is running: the delivery still lands in Anki, but its commit is held back

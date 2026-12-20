@@ -447,6 +447,30 @@ nothing. That non-obvious two-step is exactly why this script exists; use it rat
 backup by hand. Anki must be open with AnkiConnect. After a restore, do NOT sync blindly: if the bad
 state already reached AnkiWeb, choose **Upload to AnkiWeb** so the restored local copy wins.
 
+The delete is the dangerous half, so `--yes` does three things before the first one, and stops with
+nothing deleted if any of them fails:
+
+1. It reads every backup file in the plan and requires a whole package with at least one note in
+   it. Until 2026-12-20 the only check was that the file existed, so a truncated `.apkg` deleted the
+   live deck and then failed to import. The preview runs the same check and prints the note count
+   or the problem beside each deck, so read the preview first.
+2. It refuses when Anki is open on a probe profile (`Testing` or `Claude Test Profile`).
+3. It backs up the live decks it is about to delete, with scheduling, into
+   `anki-backups/<now>-pre-restore/`, and prints the path. The label keeps a later delivery from
+   pruning it. A deck in the plan that is not in Anki at all (the usual reason to restore) has
+   nothing to copy and is skipped.
+
+Then it deletes and imports one deck at a time. If an import fails, it stops there and prints which
+deck is now deleted, the file under `<now>-pre-restore/` that holds it, which decks were already
+restored and which were not touched. That file imports cleanly through File > Import, because the
+deck it belongs to is gone. The pre-restore folder is an ordinary snapshot, so
+`restore-anki-backup.mjs <now>-pre-restore --yes` undoes a restore you regret.
+
+A restore brings back notes, cards and scheduling. It does not bring back the note type:
+`models.json` is written into every snapshot and nothing reads it. The card templates and CSS come
+from the code on every delivery, so the way back to an older card face is the older code, delivered
+with `--allow-model-change`.
+
 ## Live-AnkiConnect behaviour probes (a SEPARATE profile, never yours)
 
 Three questions about delivery cannot be answered without a live collection, and until they are

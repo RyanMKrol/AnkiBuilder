@@ -268,7 +268,8 @@ export function backupStamp(nowMs, label = null) {
  *     .apkg re-import cannot restore over an existing note type;
  *   - `manifest.json`, `{decks: [{deck, path}]}`, the real deck name behind each file.
  *
- * scripts/restore-anki-backup.mjs reads exactly this layout, so change the two together.
+ * src/anki/restoreBackup.js reads exactly this layout (for scripts/restore-anki-backup.mjs), and
+ * calls this function itself before it deletes anything, so change the two together.
  *
  * Fail-closed. A parent in `mustExist` that exports nothing stops the backup with an error, because
  * the caller is about to rely on a copy that does not exist. A parent NOT in `mustExist` that exports

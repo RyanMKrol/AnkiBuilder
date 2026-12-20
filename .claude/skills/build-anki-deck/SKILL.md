@@ -20,9 +20,12 @@ implemented. If SKILL.md disagrees with the CODE, the code wins: fix the doc in 
 
 ## Reference files
 
-- [references/card-authoring-rules.md](references/card-authoring-rules.md): every rule about card
+- [references/card-authoring-rules.md](references/card-authoring-rules.md): rules about card
   content and card-set shape (glosses, scenes/hints/notes, collisions, number readings, verb citation
-  forms, ordering, the cross-lesson note pass). Load it whenever you author, edit, or audit cards.
+  forms, ordering, the cross-lesson note pass). Load it whenever you author, edit, or audit cards,
+  together with [docs/card-rules-shared.md](../../../docs/card-rules-shared.md). The shared file is
+  what every model pass is given, and it holds rules the reference does not restate (a proper name
+  is not a card, for one), so a session writing cards by hand has to open it itself.
 - [references/augment-pathway.md](references/augment-pathway.md): the whole of pathway 2, retrofitting
   notes into units that are already finished. Routing, the duplicate traps, the merge, the additions
   gates. Load it whenever the work is a retrofit rather than a build.
@@ -116,23 +119,30 @@ Don't ping me optimistically for no reason." The heartbeat still goes to the log
 useful if you need to check the watcher is alive. Give it a long `--timeout` (a review can take
 hours), and if it does time out, re-arm it silently.
 
-```sh
-node scripts/await-review.mjs <runDir> --gate 1     # wait for Mark reviewed
-node scripts/await-review.mjs <runDir> --gate 2     # wait for Mark done AND its rebuild
-#   --timeout 30m   how long to wait before giving up (default 30m; pass something like 12h)
-#   --interval 15s  how often to poll (default 15s)
-```
+| Chapter gate | Watcher | When it exits 0 |
+| --- | --- | --- |
+| 1. Base corpus | `node scripts/await-review.mjs <baseUnitDir> --gate 1` | the learning pass, then build the extras unit (Step 3b) |
+| 2. Extras corpus | `node scripts/await-review.mjs <extrasUnitDir> --gate 1` | the learning pass, the chapter run of the final review (Step 3c), then the audio (Step 4) |
+| 3. Audio | `node scripts/await-review.mjs <baseUnitDir> --gate 3` | Step 4c, then the deliver (Step 7) |
 
-Exit codes, so you know what happened without reading the log: **0** signed off (at gate 2, and the
-collection package really did rebuild), **1** timed out with no sign-off, **2** the unit could not be
-read — a bug, this watch could never have fired, **3** gate 2 only: marked done but the package is
-missing or was not built from the current `cards.json`, and still is after two minutes. The wait is
-there because Mark done writes the flag before it rebuilds: on Lesson 20 the watcher polled inside that
-six-second gap and reported a rebuild that had worked as failed. Missing means the rebuild failed. Not
-built from the current cards has two causes the check cannot tell apart: a failed rebuild, or a
-successful one followed by an edit (an exclusion or a trim made after Mark done). Rebuild with `deck --book-dir`: if it succeeds, it was the edit, and nothing
-was wrong. On Lesson 19 it was the edit. To run the next stage the instant the flag
-flips, chain it: `node scripts/await-review.mjs "$RUN" --gate 1 && anki-builder audio --run "$RUN"`.
+**`--gate` counts per UNIT, not per chapter.** `--gate 1` waits for Mark reviewed; `--gate 2` waits
+for Mark done and its rebuild, and `--gate 3` is another name for it. So the chapter's second gate is
+`--gate 1` on the extras directory, never `--gate 2`. A single-unit lesson (pathway 3) takes
+`--gate 1` and then `--gate 2` on its one directory, with the audio stage between them. Pass a long
+`--timeout` (default 30m, so something like `12h`); `--interval` sets how often it polls (default
+15s). To run the next stage the instant the flag flips, chain it after `&&`: the watcher exits 0
+only on a sign-off.
+
+Exit codes, so you know what happened without reading the log: **0** signed off (for Mark done, the
+collection package really did rebuild too), **1** timed out with no sign-off, **2** the unit could
+not be read, which is a bug: this watch could never have fired, **3** Mark done only: marked done
+but the package is missing or was not built from the current `cards.json`, and still is after two
+minutes. The wait is there because Mark done writes the flag before it rebuilds: on Lesson 20 the
+watcher polled inside that six-second gap and reported a rebuild that had worked as failed. Missing
+means the rebuild failed. Not built from the current cards has two causes the check cannot tell
+apart: a failed rebuild, or a successful one followed by an edit (an exclusion or a trim made after
+Mark done). Rebuild with `deck --book-dir`: if it succeeds, it was the edit, and nothing was wrong.
+On Lesson 19 it was the edit.
 
 Use the script; do not hand-roll a poll loop. It encodes four rules, each of which was learned by
 getting it wrong in a real build:
@@ -146,7 +156,7 @@ getting it wrong in a real build:
   the path to an absolute one and prints it on its first line (a wrong path is visible immediately,
   not never), and it treats unreadable as its own state, exiting 2 rather than polling a path that
   can never resolve. Pass an absolute `<runDir>` anyway, since the shell's cwd drifts.
-- **After gate 2, the flag is not the outcome — CHECK THE REBUILD.** `Mark done` does two things:
+- **After Mark done, the flag is not the outcome: CHECK THE REBUILD.** `Mark done` does two things:
   it sets `meta.done`, and it rebuilds the collection package. A watcher polling only `meta.done`
   reports success on the first even when the second FAILED, because the flag really did flip. That
   has happened: a duplicate card id made the package build refuse, the dashboard showed
@@ -497,7 +507,7 @@ complete lesson. This is enforced by the CLI, not by discipline: those steps use
 commands, which is exactly why they got skipped. The dashboard enforces it too — a lesson missing a
 pass shows no **Mark reviewed** button and sits under **Not finished** with the command that finishes
 it (`anki-builder prepare --run <dir>`). Templates are exempt from the drill/notes passes (nothing to
-mine, no siblings).
+mine, no siblings), and a phase-built chapter from the drill passes (phase 2 owns its sentences).
 
 **FIRST, read the WHOLE chapter, start to end.** This is a required step of every EPUB build, and it
 comes before the image sweep because it is what tells you how much there is.
@@ -596,8 +606,8 @@ the file is a deliberate choice you make, not something the build does for you.
 **A paradigm you find in an image is BASE-lesson work, and gate 1 is your only chance at it.** Audit
 it cell by cell against the built cards now, before you hand the link over, and add whatever is
 missing: a chapter's own grammar table belongs in the lesson that teaches it, and nothing may be added
-after the reviewer signs off. Sending it to the Step 3b brief instead is too late by two gates. Step 3b
-is for drilling what the lesson already teaches, not for the teaching the extraction dropped.
+after the reviewer signs off. Leaving it for Step 3b is too late: Step 3b is for drilling what the
+lesson already teaches, not for the teaching the extraction dropped.
 
 This is not hypothetical. Lesson 15's ます→dictionary-form chart (the whole grammar point of the
 chapter) reached gate 1 with seven of its ten cells uncarded, including both irregular verbs, because
@@ -606,8 +616,7 @@ the extraction applied its paradigm-table restraint rule to a group the chart it
 overrides an irregular cell.
 
 **Report what you find WITH the review link**, so the reviewer signs off gate 1 knowing whether the
-chapter taught anything the cards cannot have covered. Transcribe any load-bearing figure into the
-Step 3b brief as well, so the drill pass can build on it. Full procedure for the cell-by-cell method:
+chapter taught anything the cards cannot have covered. Full procedure for the cell-by-cell method:
 [extras-pass](references/extras-pass.md).
 
 **Check the target against its own romaji, because a scanned book's kana can be WRONG.** This book's
@@ -654,7 +663,8 @@ whose chapter is not cached), so a whole-book answer comes free with the gate. R
 you want one unit's answer while the chapter is in front of you.
 
 `<chapterFile>` is the cached chapter XHTML the extraction model itself read
-(`.anki-builder/epubs/<hash>/chapters/<n>.xhtml`); `<unitDir>` is the folder holding `cards.json`.
+(`.anki-builder/epubs/<hash>/cache-v2/chapters/<n>.xhtml`); `<unitDir>` is the folder holding
+`cards.json`.
 It pulls every headword + gloss out of the chapter's `<table class="voca">` blocks, sub-rows
 included, and reports the ones no card's `target` contains.
 
@@ -688,11 +698,13 @@ What `prepare` runs, in order (details and prompts per pass are in
    (`src/translate/romanizationEval.js`), so garbled romaji should be rare. Failed items are recorded
    in `meta.translateErrors` and block the review; a `translate` re-run retries exactly the failed
    subset and merges the successes back in at their corpus positions.
-2. **Fill-in-the-blank enrichment** (`src/cards/fillInBlank.js`): mines the chapter's drills into
+2. **Fill-in-the-blank enrichment** (`src/cards/fillInBlank.js`): mines the source's drills into
    practice sentence cards, marked `"fillInBlank": true`, appended as a contiguous block at the end
-   of the lesson. Skipped for templates.
+   of the lesson. Skipped for templates, and for a phase-built unit (an EPUB chapter's base and
+   extras), where phase 2's miners do this job. It still runs on a dictated lesson and on a v1 unit.
 3. **Semantic de-dup** (`src/cards/semanticDedup.js`): keeps at most ~2 examples per sentence
    pattern; redundant FIB cards are excluded (not deleted) with a `reviewNote`, restorable at gate 1.
+   Skipped wherever step 2 is.
 4. **Cross-lesson notes** (`src/cards/crossLessonNotes.js`): one pass per lesson, fed only earlier
    lessons, writing backward cross-references, usage notes, and collision cues.
 5. **Number readings** (`src/cards/numberReadings.js`): the only pass that runs on demand rather than
@@ -745,7 +757,9 @@ The script counts and clusters; it never decides. Read three things:
 **Then surface it to the owner with the review link, and let them decide.** Say what the cluster was,
 what rule you think is missing, and what it would cost to leave it. Do not quietly edit a prompt: a
 prompt change alters every future chapter of every book, which is a bigger blast radius than the
-lesson in front of you, and the owner may know the cluster is just what this chapter looks like.
+lesson in front of you, and the owner may know the cluster is just what this chapter looks like. If
+the owner does want the edit, check it afterwards with `node scripts/shadow-run.mjs` on a reviewed
+unit (`--dry` first: it spends agent calls).
 
 **The worked example, because this convention exists because of it.** On Lesson 17 the adversary
 reported 84 gaps and the gap filler carded 25. Nineteen of those 25 were cells of one conjugation
@@ -803,11 +817,13 @@ Open the lesson's **Review** view on the dashboard (distinct from the read-only 
 /faces/<type>/<collection-slug>/<unit>       the card-face preview, read-only
 ```
 
-`<n>` in the chapter view is the lesson number, the same one the unit view and every script use
-(`/chapter/book/my-book-slug/17` is Lesson 17 and its extras). It is never the book's internal file
-number (`meta.chapterNumber`, 47 for Busy People's Lesson 21). Until 2026-10-11 the page filtered on
-that file number while its Mark done posted the lesson number, so the page loaded only at the file
-number and Mark done then reported "no units found for this chapter".
+`<n>` in the chapter view is the unit FOLDER number, the `N` in `chapter-N`, the same one the unit
+view and every script use (`/chapter/book/my-book-slug/17` is `chapter-17` and `chapter-17-extras`).
+It is never the book's internal file number (`meta.chapterNumber`, 47 for Busy People's Lesson 21).
+It is not the book's lesson number either: folders are numbered from 0 in the order they were built,
+and the two agree in Busy People Book 1 only because `chapter-0` holds its front matter. Until
+2026-10-11 the page filtered on that file number while its Mark done posted the folder number, so the
+page loaded only at the file number and Mark done then reported "no units found for this chapter".
 
 **`<type>` is the ADAPTER name — `book`, `course` or `template` — not the folder under `output/`.**
 The directories are `output/epubs/…`, `output/courses/…`, `output/templates/…`, and guessing `epubs`
@@ -880,7 +896,7 @@ because a word re-taught in a new role is a legitimate card and only someone rea
 
 Run `npm run preflight` before you hand over the link. Its INFO checks name what the columns cannot:
 `answerable-alone` (a reply-shaped English with no scene), `production-length` (a Production face
-over 60 characters), `near-siblings` (one sentence frame drilled three times with a swapped name),
+of 60 characters or more), `near-siblings` (one sentence frame drilled three times with a swapped name),
 `romaji-style`, `inline-romaji` and `place-name-card` (a word card like えびすえき, a name plus a
 place noun, which should be excluded in favour of the common noun). Each names a shape and leaves the verdict to you; re-run with
 `--verbose` to see the actual cards.
@@ -921,6 +937,10 @@ wrong. On Lesson 19 both happened in one sweep:
 
 The rule underneath both: before excluding, ask which card is left teaching that headword, and say
 so in the `excludedReason`. If the answer is "none", it is not a redundant card.
+
+**Run the final review's base run now, before the base corpus is signed off** (Step 3c, which sits
+after Step 3b in this file but has its first run here). It runs in base mode only while no extras
+unit exists, and once the reviewer signs off nothing it finds can be added.
 
 When it looks right, click **Mark reviewed**. That sets `cards.meta.reviewed: true` and, for an
 EPUB source, saves the reviewed (excluded-filtered) corpus to the dedup library for later chapters'
@@ -1015,14 +1035,17 @@ check, the collision audit, a re-order with a fresh seed, validate, preflight. I
 the ordering and gives no audit `--apply`, so exit 2 means a report is waiting for your judgement
 rather than that something is broken.
 
-Mark the extras unit reviewed, then run the learning pass on it too, then go to Step 4. Build both of
-chapter N's units before starting chapter N+1.
+Once the reviewer marks the extras unit reviewed, run the learning pass on it too, then the chapter
+run of the final review (Step 3c), then go to Step 4. Build both of chapter N's units before starting
+chapter N+1.
 
 ## Step 3c: The final review, run once at each corpus gate
 
-**Run it at gate 1 on the base unit, and again after gate 2 on the whole chapter.** It is the one
-step that reads the CHAPTER against the built cards, which is the question none of the other loops
-asks.
+**It runs twice per chapter. The base run belongs to Step 3: on the base unit, before the base
+corpus is signed off, which is also before the extras unit exists. The chapter run belongs here: on
+both units, after the extras corpus is signed off (gate 2) and before any audio is bought.** It is
+the one step that reads the CHAPTER against the built cards, which is the question none of the other
+loops asks.
 
 ```sh
 node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang> --dry   # always first
@@ -1098,8 +1121,9 @@ node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <lang> --dry
 node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <lang>
 ```
 
-**`<chapterNumber>` here is the UNIT number, not the spine number.** `chapter-16` is 16, even though
-its `meta.chapterNumber` is spine file 38 and that is the number `assemble --lesson` resolved. Pass
+**`<chapterNumber>` here is the unit FOLDER number, not the spine number and not the book's lesson
+number.** `chapter-16` is 16, even though its `meta.chapterNumber` is spine file 38 and that is the
+number `assemble --lesson` resolved. Pass
 the spine number and it now tells you which unit you meant and what to type instead, rather than
 reporting `no units found for this chapter` and leaving you to work out that a chapter has two
 numbers.
@@ -1214,7 +1238,8 @@ a field on it needs no ceremony at all. What no button offers is the reverse of 
 unit back out of the shipping deck, run `node scripts/undone-unit.mjs <runDir>` (backs up
 `cards.json`, clears `meta.done`, rebuilds the collection without it). That is the whole recovery
 path for a mis-clicked Mark done, and it stops at the package: cards already delivered to Anki stay
-in the live collection, so the script asks for `--force` on a delivered collection.
+in the live collection, so the script asks for `--force-delivered` on a delivered collection (a
+bare `--force` is refused).
 
 **The exception: a FIELD-ONLY fix across many done units, edited on disk.** A deck-wide correction
 (adding disambiguation cues to a dozen colliding cards, excluding a duplicate that breaks the build)
@@ -1314,7 +1339,7 @@ check worth doing. The per-card listing only shows ADDS, so counting its lines r
 even when field edits are about to be pushed. On Lesson 19 that nearly hid seven collision cues
 written onto earlier chapters' cards. An update is in place by GUID and keeps scheduling.
 
-A deliver can stop on one of four guardsA deliver can stop on one of four guards, and none of them is a reason to reach for a flag without
+A deliver can stop on one of four guards, and none of them is a reason to reach for a flag without
 reading: the parent deck was renamed (the lookup found no notes where the marker says a delivery
 happened); more than 10% of the previously-delivered cards no longer resolve; more than 200 notes
 would be ADDED at once (`--allow-bulk-add` after reading the dry run); or the pre-delivery backup did
@@ -1348,7 +1373,7 @@ anki-builder prepare --run <dir>
 ```
 
 Translate → FIB enrichment → semantic de-dup → cross-lesson notes → number readings, under one
-build claim. `assemble`
+build claim. The two drill steps are skipped on a template and on a phase-built unit. `assemble`
 runs this for you; invoke it directly only to finish an interrupted build or after
 `assemble --no-prepare`. Idempotent; a lesson already marked reviewed is left alone. On failure it
 keeps its claim, so a crash shows as *interrupted* rather than finished.
@@ -1441,8 +1466,8 @@ node scripts/finalize-extras.mjs <extras-run-dir> [--seed <text>] [--dry]
 ```
 
 The tail of the extras pass as one command, in the order the steps depend on: `prepare` (which grows
-the unit, so it goes first) → duplicate check → collision audit → re-order with a fresh seed →
-validate → preflight. Every report is printed for you to read; nothing but the ordering is applied,
+a hand-authored unit, so it goes first; on a phase-built unit it adds no cards) → duplicate check →
+collision audit → re-order with a fresh seed → validate → preflight. Every report is printed for you to read; nothing but the ordering is applied,
 and no audit is given `--apply`. Exit 2 means a report is waiting for your judgment, not that
 something is broken. ⚠️ `prepare` spends model credits. Full reasoning:
 [extras-pass](references/extras-pass.md).
@@ -1471,7 +1496,7 @@ node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang> [--d
 ⚠️ Spends one Opus call. Runs the deterministic checks, gathers the agent transcripts, and hands
 both plus the chapter itself to a role pinned above every role that produced it. Six fixed
 questions, all of which must be answered. Exit 1 on a blocker. Step 3c is where it belongs in the
-flow, after gate 2 and before any audio is bought.
+flow: once at each corpus gate, and before any audio is bought.
 
 ### Read what the adversary taught you about the other passes
 
@@ -1565,8 +1590,9 @@ Checks every `corpus.json`/`cards.json` under `output/` against `src/model/index
 non-zero on the first invalid file, listing them all. Worth running after any hand-edit and before
 handing over a review link — a hand-authored unit (an extras unit above all) skips the stages that
 would normally shape its fields, and the dashboard only reports the breakage one field at a time when
-the reviewer clicks a gate. Deliberately NOT part of `npm run ci`: `/output` is gitignored, so CI has
-no deck data to check.
+the reviewer clicks a gate. Deliberately NOT part of `npm run ci`: the deck JSON is tracked, but the
+audio, images and chapter cache are gitignored, so a fresh clone has too little deck data for the
+check to mean anything there.
 
 ### Restyle a deck's font
 

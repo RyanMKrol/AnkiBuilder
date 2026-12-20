@@ -1,7 +1,9 @@
 # Step 3b: The extras pass — build the lesson's drill unit (EVERY chapter, always)
 
-This is the full operating procedure for the extras pass summarized in
-[SKILL.md](../SKILL.md) Step 3b. Load it whenever you are about to build an extras unit.
+This is the reference for the extras unit described in [SKILL.md](../SKILL.md) Step 3b. On a book
+chapter the unit is built by `node scripts/build-extras.mjs` (phase 2), not by hand. Load this file
+before you review that unit at gate 2: it says what the unit is for, what its cards must not break,
+and how to read the audits. A section that covers hand-authoring says so at its top.
 
 **Run this for every chapter of a book (and every lesson of a course), once the base unit is marked
 reviewed (gate 1).** The audits below diff the new cards against the base unit's card set, and an
@@ -105,27 +107,22 @@ Everything else works unchanged: the dashboard lists it as its own reviewable un
 content gate (gate 2), it shares the chapter's audio gate with the base, and `deck --book-dir` merges
 it only once it is `done`.
 
-## How to run the pass
+## What the unit has to cover
 
-Give **one subagent per chapter**, and run **two waves**. Wave 2 must receive wave 1's output so the
-two do not collide.
+**You do not author this by hand on a book chapter.** `node scripts/build-extras.mjs` does both
+halves below: its three miners do the first, and its gap author and inventive author do the second.
+This section is what you judge their output against at gate 2.
 
-**Wave 1 — what the book prints and the deck missed.** Read the chapter text and propose the
-sentences and questions the book itself contains that never became a card. Prefer the book's wording
-verbatim. The Target Dialogue and Speaking Practice sections are where the misses concentrate: check
-them first, every time.
+**What the book prints and the deck missed.** The sentences and questions the book itself contains
+that never became a card, in the book's wording. The Target Dialogue and Speaking Practice sections
+are where the misses concentrate: check them first, every time. Lesson 16's hand-built extras shipped
+39 cards from a read that stopped at EXERCISES V of VIII, and the two unread exercises held a
+four-turn dialogue and the only use of `みなみぐち` and `しんじゅく` in the whole chapter.
+`node scripts/chapter-outline.mjs <baseRunDir>` prints the chapter start to end if you need to check
+a unit against it (pass the BASE unit's run dir: an extras unit carries no `epubHash` by design).
 
-**Read the whole chapter first.** `node scripts/chapter-outline.mjs <baseRunDir>` prints it start to
-end with an END OF CHAPTER marker, plus the book's own numbered runs where it has them
-(`EXERCISES: 8 block(s) — I … VIII`). Wave 1 is a sweep over the whole file, not over as much of the
-chapter as you happen to read — and where the numbered runs exist, over all of them. Lesson 16's extras
-shipped 39 cards on a first pass that had read to EXERCISES V of VIII — the two unread exercises held
-a four-turn dialogue and the only use of `みなみぐち` and `しんじゅく` in the whole chapter, and the unit
-came in at 33 hand-authored cards against a median of 57. Pass the BASE unit's run dir: an extras unit
-carries no `epubHash` by design, so it cannot resolve its own chapter.
-
-**Wave 2 — systematic coverage.** This wave constructs sentences, which is expected and sanctioned.
-Three jobs, and let the counts decide the size:
+**Systematic coverage.** These sentences are constructed, which is expected and sanctioned. Three
+jobs, and let the counts decide the size:
 
 1. **Particles.** For every particle the chapter uses, aim for at least three genuinely different
    examples (different slot, different vocabulary, at least one in question form). Where a particle
@@ -144,23 +141,20 @@ Three jobs, and let the counts decide the size:
 
    Don't count by eye — `preflight` computes it. The **`taught, never used`** check (INFO tier,
    `src/audit/checks/taughtNeverUsed.js`) lists every card in a lesson whose target appears inside no
-   other card of that lesson, judging the base unit and its extras together as one product. Run
-   preflight before wave 2 and let its list for this lesson drive the vocabulary and forms briefs.
-   Expect some legitimate standalones in it — an exclamation, a greeting, a fixed reply — and dismiss
-   those; the rest are the cards to write.
+   other card of that lesson, judging the base unit and its extras together as one product.
+   `build-extras` computes the same list over the base unit and hands it to the gap author. Run
+   preflight at gate 2 and read what is still on it. Expect some legitimate standalones (an
+   exclamation, a greeting, a fixed reply) and dismiss those; the rest are cards the unit is missing.
 3. **Forms.** Whatever the chapter teaches (です/じゃありません/ですか, ます/ません/ました/ませんでした,
    〜から〜まで). Supply a contrast set **on fixed vocabulary** so the transformation is visible rather
    than three unrelated sentences.
-
-Extraction of the chapter text: `extractChapterToFile(epubPath, n, dest)` in `src/corpus/epubArchive.js`.
-Strip the XHTML to plain text before handing it to an agent, or it burns context on markup.
 
 ## First, look at the chapter's IMAGES (nothing records whether extraction did)
 
 This sweep is a **required step of the BUILD** ([SKILL.md](../SKILL.md) Step 2), run while
 `assemble` is still working so the finding reaches the reviewer with the gate-1 link. It is repeated
 here because this is the pass that acts on it: if you arrive at an extras unit and no image sweep was
-reported for the chapter, do it now before either wave.
+reported for the chapter, do it now, before you review the unit.
 
 **Find the chapter's images and LOOK at anything that isn't decoration.** The extraction pass is
 given them (the images are written beside the cached chapter file, and its prompt tells it to open
@@ -184,8 +178,8 @@ three miners every transcription phase 1's image specialist wrote into the base 
 answerable. If its notes say `figures: skipped`, the base unit had no verdicts file and the miners
 read the pictures blind, so check every picture-cued drill yourself.
 
-Then **read the files that matter** (the Read tool renders images) and transcribe what they teach into
-the Wave 2 brief. Two cheap signals that an image is load-bearing rather than decorative: it sits
+Then **read the files that matter** (the Read tool renders images) and check the unit against what
+they teach. Two cheap signals that an image is load-bearing rather than decorative: it sits
 directly under an exercise or grammar heading whose text then runs out (a heading followed by nothing
 is the giveaway), and it is referenced by prose that has no visible referent. Judge by position, not
 by filename.
@@ -234,8 +228,8 @@ record a confusable once and nobody rediscovers it. So **read the matching cards
 believing the result. If a cell's only hit is a word you did not expect, it is a false positive: add
 it to that cell's `notForms` and re-run.
 
-Report the result as a grid before authoring anything, and let the misses drive the Wave 2 forms
-brief. Expect real holes: the passes that built earlier lessons never saw the paradigm as a paradigm,
+Report the result as a grid with the review link, and let the misses decide what the unit still
+needs. Expect real holes: the passes that built earlier lessons never saw the paradigm as a paradigm,
 so coverage tends to be lumpy (every cell for one or two words, one cell for the rest).
 
 **Deliver the missing cells as sentences, never as table rows.** A paradigm table with a dozen entries
@@ -252,9 +246,8 @@ Everything in [card-authoring-rules.md](card-authoring-rules.md) still applies (
 deck, sentence-case English, no editorial spaces, no terminal `。`, a `ttsText` for any numeral, a scene
 or hint on every collision, split Q&A, an answer card that is answerable alone). On top of those:
 
-- **Only vocabulary and grammar from this chapter or an EARLIER one.** Feed each agent an index of
-  every card from all previous chapters. This is the rule most likely to be broken and the most
-  damaging when it is.
+- **Only vocabulary and grammar from this chapter or an EARLIER one.** This is the rule most likely
+  to be broken and the most damaging when it is.
 - **Never use a form the chapter has not reached.** An agent that reaches for past tense in Lesson 4
   because it is natural Japanese has produced a card the learner cannot study.
 - **Mark every card `aiSuggested: true`** with a `reviewNote` saying which job it serves and whether
@@ -277,8 +270,9 @@ node scripts/finalize-extras.mjs output/epubs/<book-slug>/chapter-<n>-extras
 
 It runs, in this order, printing every report in full:
 
-1. **`prepare`** — first, because it GROWS the unit (see below). Auditing or ordering before it
-   measures a card set that is about to change. ⚠️ It spends model credits.
+1. **`prepare`**: first, because on a hand-authored unit it GROWS the unit (see below). Auditing
+   or ordering before it measures a card set that is about to change. ⚠️ It spends model credits. On
+   a phase-built unit `build-extras` has already run it, and it adds no cards.
 2. **the cross-chapter duplicate check** — report only, never `--apply`.
 3. **the deck-wide collision audit** — report only, by design.
 4. **`extras-order --apply`** with a fresh seed, so the cards `prepare` just mined fold into the
@@ -412,6 +406,10 @@ Keep `corpus.json` in the SAME order as `cards.json`, or the reviews and the dec
 
 ## Run `prepare` on the unit, or the review gate stays shut
 
+**This section is about a hand-authored extras unit (one with no `meta.phase`).** `build-extras.mjs`
+chains into `prepare` itself, and on a phase-built unit `prepare` skips the drill miner and its
+de-dup, so nothing below about the unit growing applies there.
+
 Authoring the unit's files is not the last build step. The readiness gate
 (`src/cards/readiness.js`) holds every non-template unit out of review until `prepare`'s two pass
 markers (`enriched`, `notesEnhanced`) are set, and a hand-authored extras unit has neither. The
@@ -478,9 +476,10 @@ changing its id is what silently orphans it.
 ## Reviewing and shipping it
 
 The extras unit has no audio when created, so it lands at the **corpus stage**, which is the right
-place: Target and Pronunciation are inline-editable there. Set `reviewed: true` only once the human has
-actually signed it off. Then Step 4 generates audio for it exactly like any other unit, and **Mark
-done** folds it into the package as its own sub-deck beside the lesson.
+place: Target and Pronunciation are inline-editable there. The reviewer signs it off with **Mark
+reviewed** in the dashboard; never set `reviewed` yourself. Then Step 4 generates audio for it
+together with its base unit, and **Mark done** on the chapter page folds it into the package as its
+own sub-deck beside the lesson.
 
 Build the extras unit for chapter N **before** moving on to chapter N+1, same as the base lessons.
 

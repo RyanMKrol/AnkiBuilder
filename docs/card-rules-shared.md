@@ -2,22 +2,25 @@
   The rules EVERY pass that writes, edits or deletes a card has to hold.
 
   This file is included verbatim into those prompts, at their {{CARD_RULES}} marker, by
-  src/util/cardRules.js. Do not read it as the full rulebook: that is
-  .claude/skills/build-anki-deck/references/card-authoring-rules.md, and it is five hundred lines
-  because most of its rules concern one pass. What is here is the cross-pass subset, and each line
-  is here because a pass that did not know it undid the work of a pass that did.
+  src/util/cardRules.js. It is not the whole rulebook, and neither is
+  .claude/skills/build-anki-deck/references/card-authoring-rules.md, which is long because most of
+  its rules concern one pass. Each file holds rules the other does not restate, so a session writing
+  cards by hand reads both. Each line here is here because a pass that did not know it undid the
+  work of a pass that did.
 
   Keep it SHORT. It is prepended to every card-writing prompt, so a paragraph added here is a
   paragraph added to a dozen calls, and a long list of rules is a list a model skims.
 
   Keep it LANGUAGE-NEUTRAL. It reaches the prompts for every language this pipeline builds, including
-  the romanization prompt, which is generic and which a test holds to containing no Japanese. An
+  the romanization prompt, which is generic and which a test holds to containing no kana. An
   example in one script is a rule that reads as being about that script. Describe the shape instead.
+  One rule below (two target-language structures behind one English shape) names Japanese and quotes
+  romaji on purpose, because the two structures are the whole point of it.
 -->
 
 ## CRITICAL — these have each been broken, and each cost real cards
 
-Every rule in this file matters. These five are first because each one has already reached a shipped
+Every rule in this file matters. These six are first because each one has already reached a shipped
 deck, and the incident is named so you can tell this is a report rather than a preference. If you are
 about to drop, merge or skip something, check this list before you do.
 

@@ -3,6 +3,7 @@ import { Buffer } from "buffer";
 import { realpathSync } from "fs";
 import { dirname, resolve, sep } from "path";
 import { createAnkiConnect } from "../anki/ankiConnect.js";
+import { underTestRunner } from "../util/testEnv.js";
 import { deliverToAnki, resolveDecks } from "../anki/deliver.js";
 import { queueIntoDecks, queueStatus, withSafetyNet } from "../anki/queueNewCards.js";
 import { ADAPTERS } from "./adapters/index.js";
@@ -92,8 +93,21 @@ function readBodyCapped(req, cap) {
   });
 }
 
+// Golden rule 6, in the code. The dashboard writes to the root it serves (Mark reviewed, card edits,
+// audio), and the default root is the real output/. So under a test context a server built with no
+// outputRoot is refused, the same way a delivery with no backupRoot is (src/anki/deliver.js).
+function defaultOutputRoot() {
+  if (underTestRunner()) {
+    throw new Error(
+      "createDeckServer was given no outputRoot under the test runner, and the default is the " +
+        "real output/ folder, which the dashboard writes to. Pass outputRoot (a tmpdir).",
+    );
+  }
+  return "output";
+}
+
 export function createDeckServer({
-  outputRoot = "output",
+  outputRoot = defaultOutputRoot(),
   adapters = ADAPTERS,
   editable = true,
   getLanguageFont = defaultGetLanguageFont,
@@ -124,8 +138,12 @@ export function createDeckServer({
   deliver = deliverToAnki,
   createClient = createAnkiConnect,
   // Where the "+N new" button's backups and log go (src/anki/queueNewCards.js). A test passes a
-  // tmpdir: the real one holds the owner's snapshots.
-  backupRoot = resolve(process.env.ANKI_BUILDER_BACKUP_ROOT || "anki-backups"),
+  // tmpdir: the real one holds the owner's snapshots. With neither this nor the variable set it
+  // stays undefined, so withSafetyNet applies its own default, which is anki-backups/ in a real
+  // run and a refusal under a test context.
+  backupRoot = process.env.ANKI_BUILDER_BACKUP_ROOT
+    ? resolve(process.env.ANKI_BUILDER_BACKUP_ROOT)
+    : undefined,
 } = {}) {
   const adapterFor = (type) => adapters.find((a) => a.type === type) || null;
   let delivering = false;

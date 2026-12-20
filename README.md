@@ -3,9 +3,9 @@
 A CLI that turns vocabulary — from a real-life lesson, a book, or a ready-made word list — into a
 studyable Anki deck, complete with translations, pronunciation guides, and spoken audio.
 
-> **Status:** built autonomously by an implementation harness (`.harness/`), one verified task at
-> a time. See [`.harness/README.md`](./.harness/README.md) for how it's built, or
-> [Implementation status](#implementation-status) below for what's done.
+> **Status:** see [Implementation status](#implementation-status) below for what's done. The
+> project was first built by an autonomous harness (`.harness/`), which is retired: work now
+> happens by hand or in ordinary agent sessions, following [`CLAUDE.md`](./CLAUDE.md).
 
 ## How it works
 
@@ -323,13 +323,25 @@ npm run build
 naming the paths, if the suite changed anything in them, even when every test passed. The suite has
 no business writing into hand-reviewed decks, the dedup library or the owner's Anki backups; it once
 did, and stayed green for months. Set `ANKI_BUILDER_ALLOW_DURABLE_WRITES=1` for the rare deliberate
-case.
+case. The same wrapper compares the repository's git config before and after, leaving out the
+`[branch "..."]` sections, which another worktree pushing a branch edits while the suite runs.
 
-Two related refusals live in the code rather than in test-author discipline: `libraryHome()` resolves
-to a throwaway tmpdir under `node --test`, and `fetchElevenLabsTts` throws instead of calling the
-paid API when a test forgets to inject a `fetchImpl`.
+Four related guards live in the code rather than in test-author discipline. `libraryHome()` resolves
+to a throwaway tmpdir under `node --test`. `fetchElevenLabsTts` throws instead of calling the paid
+API when a test forgets to inject a `fetchImpl`. `createAnkiConnect` does the same for the live Anki
+collection: a client built without a `fetchImpl` refuses at its first call
+(`ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS=1` lifts it for a deliberate check). A real delivery,
+a standalone backup and the "+N new" safety net all refuse to default their `backupRoot` to
+`anki-backups/`, since they write snapshots there and prune old ones; a test passes a tmpdir, and a
+dry run needs none. `createDeckServer` likewise refuses to default its `outputRoot` to `output/`,
+and leaves the "+N new" backup root to that same refusal. All four also hold when a test file is run directly (`node test/foo.test.js`), which sets no `NODE_TEST_CONTEXT`:
+`underTestRunner()` in `src/util/testEnv.js` treats an entry script named `*.test.js` as a test
+context too. A process that such a test spawns is not covered, so a test that spawns the CLI passes
+it scratch paths.
 
-Before and after editing any prompt in `docs/`, run its eval fixture and read the diff:
+Five older passes have eval fixtures (none of the v2 agent roles does: check a role prompt with
+`node scripts/shadow-run.mjs` instead, as PIPELINE.md describes). Before and after editing one of
+those five prompts, run its fixture and read the diff:
 
 ```sh
 node scripts/eval-pass.mjs --list             # the five fixtures and what each one reads
@@ -351,8 +363,8 @@ per unit) ages them out.
 
 ### The final review: `node scripts/final-review.mjs`
 
-One Opus pass over a finished chapter, after both corpus gates and before any audio is bought. It is
-the step that reads the CHAPTER against the built cards, which is the question the other loops do
+One Opus pass at each corpus gate: on the base unit before its review is signed off, and on both
+units after the extras review, before any audio is bought. It is the step that reads the CHAPTER against the built cards, which is the question the other loops do
 not ask: `preflight` computes facts and declines to judge them, the coverage adversary re-derives
 the chapter's items for a code-side diff, the learning pass attributes a reviewer's edits back to a
 role. All of them are narrow on purpose.
@@ -503,9 +515,9 @@ operator has to override on the day it lands is worse than no gate.
 
 - [`docs/PIPELINE.md`](./docs/PIPELINE.md) — how each stage works internally: dedup logic, prompt
   wiring, caching, file formats.
-- [`.harness/docs/HARNESS.md`](./.harness/docs/HARNESS.md) — the autonomous build loop that
-  develops this project.
-- [`CLAUDE.md`](./CLAUDE.md) — working conventions for contributing (by hand or via the harness).
+- [`CLAUDE.md`](./CLAUDE.md): working conventions for contributing.
+- [`.harness/docs/HARNESS.md`](./.harness/docs/HARNESS.md): the retired build loop that first
+  built this project, kept as a historical record.
 
 ## Implementation status
 

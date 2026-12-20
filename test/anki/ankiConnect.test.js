@@ -88,3 +88,85 @@ test("invoke wraps an unreachable endpoint with a helpful message", async () => 
   const anki = createAnkiConnect({ fetchImpl });
   await assert.rejects(() => anki.version(), /unreachable.*ECONNREFUSED/s);
 });
+
+// ---------------------------------------------------------------------------
+// The un-injected client. Its default is the real fetch against port 8765, which on the owner's
+// machine is the live collection, so under a test context it must refuse before anything is sent.
+// ---------------------------------------------------------------------------
+
+// Swap the global fetch for one that fails the test if anything reaches it, and always put the real
+// one back. No test in this file ever lets a request leave the process.
+async function withForbiddenFetch(fn) {
+  const real = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (...args) => {
+    calls.push(args);
+    throw new Error("a test reached the real fetch");
+  };
+  try {
+    await fn();
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.deepEqual(calls, [], "the real fetch must never be called from a test");
+}
+
+test("building a default client is harmless: nothing is sent until a call is made", async () => {
+  await withForbiddenFetch(async () => {
+    const anki = createAnkiConnect();
+    assert.equal(anki.endpoint, "http://127.0.0.1:8765");
+  });
+});
+
+test("a client with no fetchImpl refuses under the test runner, before any network call", async () => {
+  await withForbiddenFetch(async () => {
+    const anki = createAnkiConnect();
+    await assert.rejects(() => anki.version(), /refusing to send AnkiConnect "version"/);
+    await assert.rejects(() => anki.invoke("deleteNotes", { notes: [1] }), /live Anki collection/);
+    // A different endpoint is still the real fetch, so it is still refused.
+    const elsewhere = createAnkiConnect({ endpoint: "http://127.0.0.1:9999" });
+    await assert.rejects(() => elsewhere.sync(), /Pass a fake fetchImpl/);
+  });
+});
+
+test("an injected fetchImpl is never refused", async () => {
+  await withForbiddenFetch(async () => {
+    const { fetchImpl, calls } = fakeFetch({ result: ["Default"], error: null });
+    const anki = createAnkiConnect({ fetchImpl });
+    assert.deepEqual(await anki.deckNames(), ["Default"]);
+    assert.equal(calls.length, 1);
+  });
+});
+
+test("the refusal has its own opt-in, separate from the model one", async () => {
+  const previous = {
+    anki: process.env.ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS,
+    llm: process.env.ANKI_BUILDER_ALLOW_LLM_IN_TESTS,
+  };
+  const restore = (name, value) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  // The stand-in for the global fetch answers like an AnkiConnect, so "allowed" is observable
+  // without anything leaving the process.
+  const real = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url) => {
+    sent.push(url);
+    return { ok: true, status: 200, json: async () => ({ result: 6, error: null }) };
+  };
+  try {
+    delete process.env.ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS;
+    process.env.ANKI_BUILDER_ALLOW_LLM_IN_TESTS = "1";
+    await assert.rejects(() => createAnkiConnect().version(), /refusing to send AnkiConnect/);
+    assert.deepEqual(sent, [], "the model opt-in must not open AnkiConnect");
+
+    process.env.ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS = "1";
+    assert.equal(await createAnkiConnect().version(), 6);
+    assert.deepEqual(sent, ["http://127.0.0.1:8765"]);
+  } finally {
+    globalThis.fetch = real;
+    restore("ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS", previous.anki);
+    restore("ANKI_BUILDER_ALLOW_LLM_IN_TESTS", previous.llm);
+  }
+});

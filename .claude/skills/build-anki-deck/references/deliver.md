@@ -77,6 +77,15 @@ sitting uncommitted blocks the owner's Deliver button, and a dashboard edit to a
 edited is refused as mixed rather than committed with yours folded in. Deliver from the CLI and you
 commit your own work, as always (stage explicit paths).
 
+A delivery runs for minutes, and the check above only covers the moment it starts. The delivery
+writes one kind of file, each collection's `anki-delivered.json`, and only those are counted as the
+dashboard's own. If a tracked file changes while the delivery is running, Anki still gets the
+delivery, but nothing is committed: the result says `NOT committed` and names the file, and the next
+click is refused until that file is committed or discarded. The markers go out with the next
+delivery that does commit. Before 2026-12-20 everything that changed during the delivery was treated
+as the dashboard's, so a session edit made in that window was committed and pushed to `main` inside
+the delivery commit.
+
 If the button refuses a file the owner alone edited in the dashboard, check it before overriding:
 diff it field by field against `HEAD` and confirm every change is an audio or dashboard field. The
 journal (`.git/anki-builder-dashboard-writes.json`) stores a plain SHA-1 of each file, not git's
@@ -86,6 +95,19 @@ the same file could race the first one's record; the server then started holding
 write was recorded. Until 2026-11-03 two clicks the page did not wait between (Mark ready on two cards
 in one file) could still overlap; the server now runs dashboard writes one at a time. The running
 dashboard only picks up that fix once it is restarted.
+
+**The button shows a preflight line, and it is advice only.** Nothing used to run the audit when
+Deliver was clicked, so a card edited at the gate after the agent's preflight was delivered without
+a second look. The preview dialog and the result now carry one line: `Preflight clean.`, or the
+number of blocking findings (every FAIL, and every ACK nobody has accepted) with a count per
+collection and the first few named by check and unit. It never disables the button and never
+refuses, for two reasons: `DECISIONS.md` rules that preflight prints and does not block when it is
+wired in anywhere, and the button delivers every collection at once, so a refusal would let one
+finding in one book stop an unrelated delivery. If the audit itself cannot run, the line says
+`Preflight could not run: <why>` and the delivery goes ahead. The two package checks
+(`stray-package`, `package-freshness`) are left out, because a delivery pushes the cards and never
+reads the `.apkg`. The line is a pointer: run `npm run preflight` to read the findings. The CLI
+shows no such line, so `npm run check` before a CLI deliver is still on you.
 
 The button passes no flags, so anything that needs consent — a template/CSS change, a first delivery
 of more than 200 cards, `--refile` — has to go through the CLI. That is deliberate: a consent flag
@@ -172,14 +194,35 @@ If the marker write itself fails after a delivery, the run does not fail (the no
 written) — it prints a warning and leaves the marker with NO baseline, so the next run bootstraps a
 fresh one instead of checking against a stale one.
 
+### What the deck files alone can refuse is refused first
+
+Four things can be decided from the files on disk, and since 2026-12-20 all four are checked for
+every collection before the AnkiWeb sync, the backup, the note-type sync or any write, on `--dry`
+too:
+
+- two cards in one collection sharing an `id`;
+- a card with no `audio` at all (a reading deck's single kanji is the one exemption);
+- a card whose `dirSuspended` turns off every direction;
+- a card this delivery would **add or update** whose `audio` names a file that is not in the unit's
+  `audio/` folder. The refusal lists each one as deck, card id and filename. Generate the clip again
+  or exclude the card.
+
+The first three used to fire only when the delivery reached that collection, after the backup and
+after every earlier collection had been written. The fourth is new: the card used to be delivered
+anyway, with its Audio field naming a clip Anki never received, and only the CLI report mentioned
+it. A card Anki already holds unchanged is not checked, because nothing is written for it: a clip
+lost from disk for an old lesson does not block delivering a new one. Working out which cards are
+unchanged takes a read of Anki, and that read only happens for a collection that has a missing clip.
+
 ## What it does / doesn't do
 
 - **Field content** (translations, `scene`/`hint`/`note`, romanized notes) and **note-type STRUCTURE** (new
   field like `Note`, template/CSS changes, the category chip, the front `hint`) → both applied in place,
   **scheduling preserved**. (Structure changes never land on a plain `.apkg` re-import — this tool is how
   they reach Anki.)
-- **New cards** → added, with their audio if a clip exists on disk (generate audio in the dashboard
-  first; new cards without audio are added silent and flagged in the report).
+- **New cards** → added with their audio. A card with no clip, or one naming a clip that is not on
+  disk, stops the delivery before it starts (see "What the deck files alone can refuse" above), so
+  generate audio first.
 - **Card ORDER** (the jumble/reorder) → NOT delivered; new-card position can't be set in place and barely
   matters for already-studied cards. A fresh import is the only way, and it's rarely worth the scheduling
   reset.
@@ -416,6 +459,30 @@ does NOT overwrite existing notes' scheduling or content: it looks like it worke
 nothing. That non-obvious two-step is exactly why this script exists; use it rather than importing a
 backup by hand. Anki must be open with AnkiConnect. After a restore, do NOT sync blindly: if the bad
 state already reached AnkiWeb, choose **Upload to AnkiWeb** so the restored local copy wins.
+
+The delete is the dangerous half, so `--yes` does three things before the first one, and stops with
+nothing deleted if any of them fails:
+
+1. It reads every backup file in the plan and requires a whole package with at least one note in
+   it. Until 2026-12-20 the only check was that the file existed, so a truncated `.apkg` deleted the
+   live deck and then failed to import. The preview runs the same check and prints the note count
+   or the problem beside each deck, so read the preview first.
+2. It refuses when Anki is open on a probe profile (`Testing` or `Claude Test Profile`).
+3. It backs up the live decks it is about to delete, with scheduling, into
+   `anki-backups/<now>-pre-restore/`, and prints the path. The label keeps a later delivery from
+   pruning it. A deck in the plan that is not in Anki at all (the usual reason to restore) has
+   nothing to copy and is skipped.
+
+Then it deletes and imports one deck at a time. If an import fails, it stops there and prints which
+deck is now deleted, the file under `<now>-pre-restore/` that holds it, which decks were already
+restored and which were not touched. That file imports cleanly through File > Import, because the
+deck it belongs to is gone. The pre-restore folder is an ordinary snapshot, so
+`restore-anki-backup.mjs <now>-pre-restore --yes` undoes a restore you regret.
+
+A restore brings back notes, cards and scheduling. It does not bring back the note type:
+`models.json` is written into every snapshot and nothing reads it. The card templates and CSS come
+from the code on every delivery, so the way back to an older card face is the older code, delivered
+with `--allow-model-change`.
 
 ## Live-AnkiConnect behaviour probes (a SEPARATE profile, never yours)
 

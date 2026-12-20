@@ -173,9 +173,17 @@ session's half-finished edit, or a file the dashboard wrote that something else 
 the delivery is refused before Anki is touched, and the refusal names the files. It also refuses
 when the checkout is not on `main`, or `main` has commits nobody pushed. Untracked files are left
 alone and never block. The push runs the pre-push CI hook, so it takes a minute, and the dashboard
-refuses edits until it finishes. A failed push leaves the commit local and says so. The CLI
-(`scripts/deliver-to-anki.mjs`) does not commit; a session that delivers from the CLI commits its
-own work.
+refuses edits until it finishes. A failed push leaves the commit local and says so. A delivery runs
+for minutes, so of the files that change while it runs only the ones it reports writing (the
+delivered markers) count as the dashboard's. Any other tracked file that changed in that time is
+left uncommitted: Anki has the delivery, the result names the file, and the next click is refused
+until it is dealt with. The CLI (`scripts/deliver-to-anki.mjs`) does not commit; a session that
+delivers from the CLI commits its own work.
+
+The button's preview and its result also carry one advisory preflight line: `Preflight clean.`, or
+how many blocking findings the audit has (FAIL, and ACK nobody has accepted), counted per
+collection, with the first few named. It is advice. It never disables the button or refuses a
+delivery, and an audit that cannot run is reported in the same line.
 
 The button delivers **every** collection, so a collection whose Anki deck has been deliberately
 deleted (its material absorbed elsewhere, or the deck abandoned) needs `"retired": true` in its own
@@ -199,9 +207,14 @@ same snapshot layout, written to `anki-backups/<stamp>-<label>/`, refused on the
 never pruned, since labelled snapshots are exempt from pruning. To roll a
 deck back, use `node scripts/restore-anki-backup.mjs --list` then
 `... <stamp> [deckName] --yes` — it deletes the live deck first and imports the snapshot, because a
-plain re-import does not overwrite existing scheduling and silently restores nothing. It refuses outright if two cards in a deck share an `id`,
+plain re-import does not overwrite existing scheduling and silently restores nothing. Before the
+first delete it checks that every backup file is a readable package with notes in it, refuses a
+probe profile, and backs up the live decks into `anki-backups/<now>-pre-restore/`; if an import then
+fails it names the deleted deck and the file that holds it (`src/anki/restoreBackup.js`). Deliver refuses outright if two cards in a deck share an `id`,
 because the note key is `abid:<card.id>` deck-wide: two such cards would resolve to one Anki note and
-the later one would quietly overwrite the earlier. See the
+the later one would quietly overwrite the earlier. It also refuses a card it would add or update
+whose `audio` names a clip that is not on disk, listing each one. Both refusals, and the one for a
+card with no audio at all, come before the sync, the backup and any write. See the
 [skill](./.claude/skills/build-anki-deck/SKILL.md) for details.
 
 To study new cards from a few chosen chapters each day, set the top-level deck's new cards/day to 0
@@ -702,7 +715,19 @@ What is built, newest last:
       disables all editing
 - [x] Deliver commits what it shipped: the dashboard's Deliver to Anki commits and pushes the files
       the dashboard wrote, and refuses (before touching Anki) when the checkout holds changes it did
-      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`)
+      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`). Of what
+      changes during the delivery itself, only the files the delivery reports writing are the
+      dashboard's; anything else is left uncommitted and named
+- [x] Deliver refuses from disk first: duplicate ids, a card with no audio, and a card to be added
+      or updated whose named clip file is missing are all refused before the sync, the backup and
+      any write, on the preview too (`assertDeliverableFromDisk` in `src/anki/deliver.js`)
+- [x] Deliver shows an advisory preflight line: the dashboard's preview and result name the
+      audit's blocking findings per collection, without the `.apkg` checks, and never block
+      (`src/anki/deliverPreflight.js`)
+- [x] Restore checks before it deletes: `scripts/restore-anki-backup.mjs` reads every backup file,
+      refuses a probe profile, and snapshots the live decks into `<now>-pre-restore/` before the
+      first delete; a failed import names the deleted deck and the file holding it
+      (`src/anki/restoreBackup.js`)
 - [x] `prepare` — translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson notes as
       ONE stage, chained automatically from `assemble` (`--no-prepare` opts out), so a lesson has no
       resting state between "assembled" and "reviewable". Idempotent and fail-open per step; keeps its

@@ -192,6 +192,10 @@ To list what is here: `grep '^## ' .harness/custom/docs/DECISIONS.md`
   typo behind a deck rebuild whose only escape is `--no-verify`.
 - **Impact:** the deterministic gate is only as reliable as the habit of running it. Nothing forces
   it before a review link is handed over or before a deliver; the skill doc says to, and that is all.
+  Since 2026-12-20 the dashboard's Deliver button shows the blocking findings as one advisory line
+  (`src/anki/deliverPreflight.js`). That follows this entry and does not change it: the line prints
+  and never blocks, also because the button delivers every collection at once and a refusal would
+  let one finding stop an unrelated delivery.
 - **Status:** open
 - **When to revisit:** if the gate is skipped in practice, add the preflight half to the hook as
   ADVISORY: print, never contribute a non-zero exit.

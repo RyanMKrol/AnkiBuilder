@@ -10,16 +10,31 @@
 //   node scripts/restore-anki-backup.mjs --list
 //       show every snapshot and the decks inside it, newest first
 //   node scripts/restore-anki-backup.mjs <stamp> [deckName ...]
-//       preview the restore plan for a snapshot (all its decks, or just the named ones)
+//       preview the restore plan for a snapshot (all its decks, or just the named ones), and
+//       check that each backup file can be read. Touches nothing.
 //   node scripts/restore-anki-backup.mjs <stamp> [deckName ...] --yes
 //       actually restore: delete each live deck (cards too), then import its backup .apkg
 //
+// Before the first delete, --yes checks that every backup file in the plan is a readable package
+// with notes in it, refuses a probe profile ("Testing", "Claude Test Profile"), and backs up the
+// live decks it is about to delete into anki-backups/<now>-pre-restore/. If any of the three
+// fails, nothing is deleted. If an import fails after its deck was deleted, the script stops and
+// prints the pre-restore file that holds that deck.
+//
 // Anki must be open with the AnkiConnect add-on. After a restore, do NOT sync blindly: if the bad
 // state already reached AnkiWeb, choose "Upload to AnkiWeb" so the restored local copy wins.
-import { readdirSync, existsSync, readFileSync } from "fs";
-import { join, resolve } from "path";
+//
+// The logic lives in src/anki/restoreBackup.js; this file reads arguments and prints.
+import { resolve } from "path";
 import { createAnkiConnect } from "../src/anki/ankiConnect.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import {
+  checkRestorePlan,
+  listSnapshots,
+  planRestore,
+  restoreBackup,
+  snapshotDecks,
+} from "../src/anki/restoreBackup.js";
 
 const backupRoot = resolve(process.env.ANKI_BUILDER_BACKUP_ROOT || "anki-backups");
 const args = process.argv.slice(2);
@@ -28,50 +43,15 @@ checkScriptArgs(args, { script: import.meta.url, flags: ["--yes", "--list"] });
 const yes = args.includes("--yes");
 const positional = args.filter((a) => !a.startsWith("--"));
 
-function snapshots() {
-  let entries;
-  try {
-    entries = readdirSync(backupRoot, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return entries
-    .filter((e) => e.isDirectory() && /^\d{4}-\d{2}-\d{2}T/.test(e.name))
-    .map((e) => e.name)
-    .sort()
-    .reverse();
-}
-
-// The manifest records each .apkg's REAL deck name (filenames are sanitized and can't be trusted
-// to round-trip). Snapshots from before the manifest existed fall back to filename-derived names,
-// which is why the plan is always printed before anything runs.
-function snapshotDecks(stamp) {
-  const dir = join(backupRoot, stamp);
-  const manifestPath = join(dir, "manifest.json");
-  if (existsSync(manifestPath)) {
-    try {
-      return JSON.parse(readFileSync(manifestPath, "utf-8")).decks.map((d) => ({
-        deck: d.deck,
-        path: d.path,
-      }));
-    } catch {
-      // fall through to the filename scan
-    }
-  }
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".apkg"))
-    .map((f) => ({ deck: f.replace(/\.apkg$/, ""), path: join(dir, f), fromFilename: true }));
-}
-
 if (args.includes("--list")) {
-  const stamps = snapshots();
+  const stamps = listSnapshots(backupRoot);
   if (stamps.length === 0) {
     console.log(`no snapshots under ${backupRoot}`);
     process.exit(0);
   }
   for (const stamp of stamps) {
     console.log(stamp);
-    for (const { deck } of snapshotDecks(stamp)) console.log(`  ${deck}`);
+    for (const { deck } of snapshotDecks(backupRoot, stamp)) console.log(`  ${deck}`);
   }
   process.exit(0);
 }
@@ -81,53 +61,60 @@ if (!stamp) {
   console.error("usage: restore-anki-backup.mjs --list | <stamp> [deckName ...] [--yes]");
   process.exit(1);
 }
-if (!existsSync(join(backupRoot, stamp))) {
-  console.error(`no snapshot ${JSON.stringify(stamp)} under ${backupRoot} (try --list)`);
+
+let plan;
+try {
+  plan = planRestore(backupRoot, stamp, positional.slice(1));
+} catch (e) {
+  console.error(e.message);
   process.exit(1);
 }
 
-const wanted = positional.slice(1);
-let plan = snapshotDecks(stamp);
-if (wanted.length > 0) {
-  plan = plan.filter((d) => wanted.includes(d.deck));
-  const missing = wanted.filter((name) => !plan.some((d) => d.deck === name));
-  if (missing.length > 0) {
-    console.error(`not in this snapshot: ${missing.join(", ")}`);
-    process.exit(1);
-  }
-}
-if (plan.length === 0) {
-  console.error("nothing to restore in this snapshot");
-  process.exit(1);
-}
-
+// The plan, with each backup file read from disk. Nothing here contacts Anki.
 console.log(`restore plan from ${stamp}:`);
-for (const d of plan) {
+const checked = checkRestorePlan(plan);
+for (const d of checked) {
   console.log(`  DELETE live deck "${d.deck}" (cards too), then import ${d.path}`);
+  console.log(d.ok ? `    readable, ${d.notes} note(s)` : `    ✗ CANNOT BE RESTORED: ${d.problem}`);
   if (d.fromFilename) {
     console.log(
       `    ⚠ pre-manifest snapshot: deck name derived from the filename — verify it matches the live deck exactly`,
     );
   }
 }
+const unusable = checked.filter((d) => !d.ok);
+if (unusable.length) {
+  console.error(
+    `\n${unusable.length} backup file(s) cannot be restored from. Nothing was deleted. Pick ` +
+      `another snapshot (--list), or name only the decks whose files are readable.`,
+  );
+  process.exit(1);
+}
 if (!yes) {
   console.log(
-    "\npreview only — re-run with --yes to restore. This DELETES the live deck(s) first.",
+    "\npreview only. Re-run with --yes to restore: that backs up the live deck(s), then DELETES them, then imports.",
   );
   process.exit(0);
 }
 
-const client = createAnkiConnect();
-for (const d of plan) {
-  if (!existsSync(d.path)) {
-    console.error(`backup file missing: ${d.path} — aborting before touching "${d.deck}"`);
-    process.exit(1);
-  }
-  console.log(`deleting live deck "${d.deck}"…`);
-  await client.invoke("deleteDecks", { decks: [d.deck], cardsToo: true });
-  console.log(`importing ${d.path}…`);
-  await client.invoke("importPackage", { path: d.path });
-  console.log(`✓ restored "${d.deck}"`);
+let result;
+try {
+  result = await restoreBackup({
+    client: createAnkiConnect(),
+    plan,
+    backupRoot,
+    log: (m) => console.log(`  ${m}`),
+  });
+} catch (e) {
+  console.error(`\nrestore stopped: ${e.message}`);
+  if (e.preRestoreDir) console.error(`pre-restore backup: ${e.preRestoreDir}`);
+  process.exit(1);
+}
+
+console.log(`\nAnki profile: ${result.profile}`);
+for (const deck of result.restored) console.log(`✓ restored "${deck}"`);
+if (result.preRestoreDir) {
+  console.log(`the decks as they were just before this restore: ${result.preRestoreDir}`);
 }
 console.log(
   '\ndone. If the bad state had already synced to AnkiWeb, sync now and choose "Upload to AnkiWeb" so this restored copy wins.',

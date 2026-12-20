@@ -1342,9 +1342,14 @@ re-import.** `node scripts/deliver-to-anki.mjs --dry` to preview, then without `
 backs up every managed deck (with scheduling), syncs the note type, updates note fields in place by
 GUID (scheduling preserved), adds new cards, reports orphans, syncs AnkiWeb, and exits non-zero if
 any cards were skipped as ambiguous. Backups are pruned (newest 10 plus one per older week) and
-restorable with `scripts/restore-anki-backup.mjs`. The dashboard's Deliver button also commits and pushes the
+restorable with `scripts/restore-anki-backup.mjs`, which checks the backup files, backs up the live
+decks into a `-pre-restore` snapshot, and only then deletes and imports. The dashboard's Deliver button also commits and pushes the
 files the dashboard wrote, and refuses while the checkout holds any other uncommitted tracked change,
-so never leave a session edit uncommitted in the checkout the dashboard runs from. The user studies daily: protect scheduling, and
+so never leave a session edit uncommitted in the checkout the dashboard runs from, and do not edit
+there while a delivery is running: the delivery still lands in Anki, but its commit is held back
+until your file is committed or discarded. The button's preview also shows one advisory preflight
+line (clean, or how many blocking findings and where). It never stops the delivery, so a finding
+there is yours to read with `npm run preflight` and fix. The user studies daily: protect scheduling, and
 re-read on-disk deck files before every edit. Full detail, including the restore procedure and the
 managed-collection rules: [deliver](references/deliver.md).
 
@@ -1359,6 +1364,11 @@ reading: the parent deck was renamed (the lookup found no notes where the marker
 happened); more than 10% of the previously-delivered cards no longer resolve; more than 200 notes
 would be ADDED at once (`--allow-bulk-add` after reading the dry run); or the pre-delivery backup did
 not actually export. Each says which one it is.
+
+Before any of that, and before the sync or the backup, it refuses what the deck files alone show to
+be wrong: a duplicate card id, a card with no audio, or a card it would add or update whose `audio`
+names a clip that is not on disk. The dry run and the dashboard's preview refuse the same way, and
+the message lists each card with its deck and filename.
 
 If something looks wrong earlier in the pipeline, edit `corpus.json`/`cards.json` and re-run from
 that stage. Stages are resumable, and a stage whose output exists reuses it.

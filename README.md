@@ -488,7 +488,8 @@ node scripts/preflight.mjs <dir> --only <check-id> --accept --note "why this ins
 collection. `--all --accept` still works and accepts everything unreviewed everywhere, which is
 rarely what was judged. The report prints the scoped command under each unreviewed finding. An
 unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used to run nothing and
-print `preflight clean`), and a run that selects no checks says so instead of saying clean.
+print `preflight clean`), and a run that selects no checks says so instead of saying clean. A long
+report piped to `tail` or `grep` now arrives whole; it used to be cut off before the verdict.
 
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
 commands can no longer disagree about which directories are units. Both schemas require `meta`,

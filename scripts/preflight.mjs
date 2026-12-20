@@ -104,6 +104,10 @@ if (result.workspace.missing || result.workspace.collections.length === 0) {
 
 for (const line of formatReport(result, { verbose: has("--verbose") })) console.log(line);
 
+// From here the script sets process.exitCode and lets node end by itself. process.exit() drops
+// whatever stdout has not yet written to a pipe (pipes are asynchronous on macOS), so a long
+// report piped to `tail` or `grep` lost its end, and the end is the verdict. With 5,000 findings
+// four runs in six were cut off part way through the list.
 if (has("--accept")) {
   const written = acceptFindings(result.results, { note: valueOf("--note") });
   const added = written.reduce((n, w) => n + w.added, 0);
@@ -113,7 +117,7 @@ if (has("--accept")) {
           written.map((w) => `  ${w.path}  (+${w.added})`).join("\n")
       : "\nnothing to accept — no unreviewed ACK findings",
   );
-  process.exit(0);
+  process.exitCode = 0;
+} else {
+  process.exitCode = result.exitCode;
 }
-
-process.exit(result.exitCode);

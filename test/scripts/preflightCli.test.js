@@ -353,3 +353,35 @@ test("the accept command the report prints runs as written and accepts only what
     cleanup();
   }
 });
+
+test("a long report through a pipe still ends with the verdict", () => {
+  // The script used to call process.exit() straight after printing. On macOS a pipe is written
+  // asynchronously, so anything past the pipe's buffer was dropped, and what was dropped was the
+  // end of the report: the verdict. `preflight --all | tail -3` showed three findings instead.
+  const { root, cleanup } = fixtureRoot();
+  try {
+    const items = Array.from({ length: 4000 }, (_, i) =>
+      card(`spaced-card-with-a-long-id-${i}`, { target: `これは ペン です ${i}` }),
+    );
+    writeUnit(root, "epubs/book/chapter-2-extras", { items });
+
+    for (const script of ["preflight.mjs", "validate-decks.mjs"]) {
+      const args = script === "preflight.mjs" ? ["--all", root] : [root];
+      const { status, stdout } = run(script, args);
+      const lines = stdout.trimEnd().split("\n");
+      if (script === "preflight.mjs") {
+        assert.equal(status, 1);
+        assert.ok(stdout.length > 200_000, "the report is long enough to overrun a pipe buffer");
+        // The verdict is the last few lines; an INFO count may follow it.
+        const end = lines.slice(-4).join("\n");
+        assert.match(end, /^\d+ FAIL finding\(s\) in \d+ check run\(s\)$/m, script);
+        assert.match(end, /^FAIL blocks\./m, script);
+      } else {
+        assert.equal(status, 0);
+        assert.equal(lines.at(-1), "preflight clean", script);
+      }
+    }
+  } finally {
+    cleanup();
+  }
+});

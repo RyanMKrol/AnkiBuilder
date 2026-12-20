@@ -27,4 +27,5 @@ if (result.workspace.missing || result.workspace.collections.length === 0) {
 }
 
 for (const line of formatReport(result, { verbose: false })) console.log(line);
-process.exit(result.exitCode);
+// Not process.exit(): that drops output still queued for a pipe, and the last line is the verdict.
+process.exitCode = result.exitCode;

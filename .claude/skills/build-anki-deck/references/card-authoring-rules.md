@@ -1,10 +1,18 @@
 # Card-authoring rules
 
-Every rule about what a card may contain and how the card set must be shaped. These apply to every
+Rules about what a card may contain and how the card set must be shaped. These apply to every
 source (EPUB chapter, dictated lesson, template) and to every pass that writes cards: the extraction,
 the fill-in-the-blank miner, the cross-lesson note pass, the extras pass, and you, when you author or
 edit cards by hand. The workflow spine ([SKILL.md](../SKILL.md)) states each rule once, briefly; this
-file is the canonical, full statement.
+file gives the longer statement.
+
+**This file is not the whole rulebook. Read
+[`docs/card-rules-shared.md`](../../../../docs/card-rules-shared.md) alongside it, every time you
+write or edit a card by hand.** That file is injected into every card-writing prompt at its
+`{{CARD_RULES}}` marker, so a model pass always has it. A session authoring cards itself (an
+additions batch, trip phrases, a verb-form sweep) has it only by opening it. This file does not
+restate the shared rules, and some of them appear nowhere here: a proper name is not a card, a word
+printed with an optional part is one entry, never write what the source says speakers avoid.
 
 **Scope, once, for the whole file.** Every rule here, and every audit it tells you to run, applies
 WITHIN ONE COLLECTION: one book under `output/epubs/<slug>/`, one course under
@@ -13,11 +21,6 @@ WITHIN ONE COLLECTION: one book under `output/epubs/<slug>/`, one course under
 It never means two of them together. Two collections are two separate products and are never
 overlapped, compared, cued against each other, or considered in reference to each other, even though
 the learner may study both on the same day. See CLAUDE.md, "Collections are isolated".
-
-> **The cross-pass subset of these rules lives in `docs/card-rules-shared.md`**, and is injected into
-> every card-writing prompt at its `{{CARD_RULES}}` marker. This file is the full rulebook and most of
-> it concerns one pass; that file is what every pass is guaranteed to have read. A rule that passes
-> keep undoing for each other belongs in both.
 
 ## English glosses read as natural sentence-case English
 

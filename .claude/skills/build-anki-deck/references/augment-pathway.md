@@ -7,9 +7,11 @@ different job with different failure modes.
 It happens whenever a class runs ahead of, or alongside, a book: the notes cover Lesson 6 grammar and
 Lesson 3 counters, and both of those lessons were signed off months ago.
 
-**Every card rule still lives in
-[card-authoring-rules.md](card-authoring-rules.md).** This file does not restate any of them. What it
-covers is routing, and the traps, because those have no home anywhere else.
+**Every card rule still lives in [card-authoring-rules.md](card-authoring-rules.md) and
+[`docs/card-rules-shared.md`](../../../../docs/card-rules-shared.md). Read both before writing a
+card:** this pathway authors by hand, so nothing injects the shared rules for you. This file does not
+restate any of them. What it covers is routing, and the traps, because those have no home anywhere
+else.
 
 **None of the three phases runs on this pathway.** Phases 1 and 2 read a chapter; a retrofit's source
 is a handout, a dictated list or another deck, and its destination is a unit that has already been

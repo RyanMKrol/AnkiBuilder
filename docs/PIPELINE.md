@@ -1606,9 +1606,11 @@ reaches every language's prompts including the generic romanization one, which a
 to containing no Japanese: that test caught the first draft, which used Japanese examples. A rule
 illustrated in one script reads as a rule about that script.
 
-The full rulebook stays where it was, at
-`.claude/skills/build-anki-deck/references/card-authoring-rules.md`. Most of its five hundred lines
-concern a single pass, and a rule earns a place in the shared file only by being cross-pass.
+The longer reference stays where it was, at
+`.claude/skills/build-anki-deck/references/card-authoring-rules.md`. Most of it concerns a single
+pass, and a rule earns a place in the shared file only by being cross-pass. Neither file is a subset
+of the other: the shared file holds rules the reference does not restate, so a session writing cards
+by hand reads both.
 
 ### Onboarding a book: evidence, not conclusions
 

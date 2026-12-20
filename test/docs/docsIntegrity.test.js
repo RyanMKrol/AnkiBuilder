@@ -91,3 +91,34 @@ test("SKILL.md and PIPELINE.md each declare what they are authoritative for", ()
   assert.match(skill, /normative for .*procedure/i);
   assert.match(pipeline, /no procedure/i);
 });
+
+// The card rules live in two files, and neither is a subset of the other. The shared file is
+// injected into every model pass; the skill reference is what a session reads when it writes cards
+// by hand. For months the reference called itself the full statement and the shared file a subset,
+// so hand-authoring sessions were sent to the reference alone and never saw the rules only the
+// shared file holds (a proper name is not a card, among others).
+test("the card-rules reference sends its reader to the shared rules and claims no more than it holds", () => {
+  const skillDir = ".claude/skills/build-anki-deck";
+  const read = (path) => readFileSync(join(REPO, skillDir, path), "utf-8");
+  const reference = read("references/card-authoring-rules.md");
+
+  assert.match(
+    reference,
+    /docs\/card-rules-shared\.md/,
+    "the reference must point at the shared rules",
+  );
+  assert.doesNotMatch(
+    reference,
+    /canonical|full statement|full rulebook|cross-pass subset/i,
+    "the reference is not the whole rulebook: the shared file holds rules it does not restate",
+  );
+
+  // The two places that send a hand-authoring session to the reference have to send it to both.
+  for (const pointer of ["SKILL.md", "references/augment-pathway.md"]) {
+    assert.match(
+      read(pointer),
+      /card-rules-shared\.md/,
+      `${pointer} must name the shared rules too`,
+    );
+  }
+});

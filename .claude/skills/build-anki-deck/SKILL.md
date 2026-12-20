@@ -20,9 +20,12 @@ implemented. If SKILL.md disagrees with the CODE, the code wins: fix the doc in 
 
 ## Reference files
 
-- [references/card-authoring-rules.md](references/card-authoring-rules.md): every rule about card
+- [references/card-authoring-rules.md](references/card-authoring-rules.md): rules about card
   content and card-set shape (glosses, scenes/hints/notes, collisions, number readings, verb citation
-  forms, ordering, the cross-lesson note pass). Load it whenever you author, edit, or audit cards.
+  forms, ordering, the cross-lesson note pass). Load it whenever you author, edit, or audit cards,
+  together with [docs/card-rules-shared.md](../../../docs/card-rules-shared.md). The shared file is
+  what every model pass is given, and it holds rules the reference does not restate (a proper name
+  is not a card, for one), so a session writing cards by hand has to open it itself.
 - [references/augment-pathway.md](references/augment-pathway.md): the whole of pathway 2, retrofitting
   notes into units that are already finished. Routing, the duplicate traps, the merge, the additions
   gates. Load it whenever the work is a retrofit rather than a build.

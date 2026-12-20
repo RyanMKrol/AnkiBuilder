@@ -743,6 +743,19 @@ What is built, newest last:
       prompt and be unknown to the next. Chapters 0-16 keep their v1 conventions and are not
       rewritten; that is a stated non-goal. Design and acceptance criteria:
       `docs/designs/v2-goals-2026-09.md`
+- [x] A phase that stopped early is never taken for a finished one. Phase 1 counts as finished only
+      when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
+      written after the last step. Re-running `assemble` on a unit where the phase threw runs the
+      whole phase again, after removing and naming the files the failed run left. It refuses to
+      remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
+      an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
+      stopped early leaves none and `prepare` and `resume` refuse the unit. `build-extras.mjs`
+      refuses an extras unit that is already built before it spends anything, cleans up after a
+      failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
+      reviewable. The gap filler's cards go through the reconciler's per-item repairs (category,
+      volunteered fields, unique id) like every other card. A coverage adversary that returns no
+      enumeration is asked once more and then stops the phase, and the counts of gaps left unfilled
+      and of dedup verdicts not returned are printed as notes.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline

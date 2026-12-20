@@ -1679,10 +1679,27 @@ misspelling costs nothing to discover.
 list defaults to the only extraction it can have, and asking for the phase there is an error rather
 than a silent downgrade.
 
-**A re-run reuses the phase's output.** `assemble` is this project's resume command, so re-running
-it on a half-built lesson has to be cheap. The phase writes its merged items to `phase-corpus.json`,
-and the presence of `as-generated.json` beside it is what says the phase finished; a phase corpus
-without a snapshot is a crash between the reconcile step and the snapshot, and it runs again.
+**A re-run reuses a finished phase, and runs an unfinished one again from the start.** `assemble`
+is this project's resume command, so re-running it on a half-built lesson has to be cheap. Phase 1
+is finished when two things are true (`basePhaseReentry`, `src/agents/basePhase.js`): its
+`run-report.json` is closed and still verifies against the files it names, and `phase-corpus.json`
+is on disk. Both are written after the last step. The report has one writer, `finishRun`, so a phase
+that threw or was killed leaves none, and `phase-corpus.json` is written once, after the report has
+verified.
+
+This used to read "the presence of `as-generated.json` beside the phase corpus is what says the phase
+finished", and that was wrong. Both files were on disk before either deduplicator ran, so a dedup
+that timed out left a unit the next `assemble` reused as complete: no gap-filler cards, neither
+dedup, no source order, and no error. The reconcile step now writes its merge to
+`candidates/reconciled.json`, so the final name only ever holds the final corpus.
+
+An unfinished phase is never continued. The next `assemble` removes what it left
+(`as-generated.json`, `run-report.json`, `phase-corpus.json`, `candidates/reconciled.json`, whichever
+exist), logs each file it removed, and runs all the steps again. Removing the snapshot is safe in
+exactly this state: it is the baseline of a corpus nobody reviewed. So it is refused, with the
+command to run instead, when the unit has a `cards.json` or a reviewed `corpus.json`. A unit that
+already has `corpus.json` never gets this far, because `assemble` reuses that file before it looks
+at the phase.
 
 **`corpus.json` has exactly one writer, and that is the point of the separate name.** It used to be
 written by the phase as well, so a crash between the phase and the stamping left a corpus with no
@@ -1839,6 +1856,28 @@ It refuses an unreviewed base unit. Phase 2 exists to show approved vocabulary a
 earlier means every sentence rests on words a human may still cut, which is how v1's extras units
 ended up audited against a card set that no longer existed.
 
+**The extras `corpus.json` is written once, at the very end**, after both deduplicators have run and
+the run report has verified. The reconcile step writes its merge to `candidates/reconciled.json`
+instead. It used to write `corpus.json` itself, before either dedup, and `prepare` and `resume` ask
+nothing more of an extras unit than that file, so a dedup that timed out left an undeduped corpus
+that the documented recovery went on to prepare. A phase that stops early now leaves no
+`corpus.json`, and both commands refuse the unit because of it. The snapshot rule is unchanged:
+`as-generated.json` is taken after everything that adds and before anything that cuts.
+
+**What the script does about a unit that already holds something** is decided by
+`extrasPhaseReentry` (`src/agents/extrasPhase.js`) before the first model call, and `--dry` gets the
+same answer. It refuses, naming the unit and the command to run instead, when the unit has a
+`cards.json`, a reviewed `corpus.json`, or an unreviewed `corpus.json` (a finished phase wants
+`prepare`, not a second run). When there is no `corpus.json` and only a failed run's leftovers
+(`as-generated.json`, `run-report.json`, `candidates/reconciled.json`), it removes those by name,
+logs each one, and runs every step again. It never removes `corpus.json` or `cards.json`. Before
+this guard a second run on a delivered unit spent five agent calls, overwrote the tracked
+`corpus.json` with unreviewed output and then threw at the snapshot.
+
+The script's closing `Next: the extras corpus review` line is printed only when `prepare` left the
+unit reviewable (`unitReadyForReview`). `prepare` fails open and returns normally, so the script asks
+the unit, and exits 2 with what is missing otherwise.
+
 The order carries three constraints, each asserted by a test:
 
 - **The three miners run before the gaps are computed.** A gap is only real if a miner did not
@@ -1951,8 +1990,15 @@ check.
 
 ### Phase 1 as one ordered script
 
-`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` takes a chapter to a reviewable
-base-vocabulary corpus. `--dry` prints the steps and what each would write, and spends nothing.
+`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` runs phase 1 on its own and
+stops at `phase-corpus.json`. `--dry` prints the steps and what each would write, and spends nothing.
+
+It is a way to look at what the agents produce, not the way a lesson is built. `assemble` runs the
+same phase as its extraction step and then does what a reviewable unit also needs: the unit's
+identity, the forward flags, the sort, `corpus.json` and `prepare`. The script says so when it
+finishes, and prints the `assemble --run <unitDir>` command, which finds the finished phase and
+reuses it. It makes the same re-entry decision as `assemble` and refuses a unit that holds reviewed
+work.
 
 **The steps are data** (`BASE_PHASE_STEPS`, `src/agents/basePhase.js`), and the script only drives
 them. An ordering constraint that lives inside a script is one nothing can assert; three of the
@@ -1973,7 +2019,7 @@ constraints here are load-bearing and a test pins each:
 | 4   | table specialist         | agent         | `candidates/tables.json`     |
 | 5   | chapter reader           | agent         | `candidates/chapter.json`    |
 | 6   | image specialist         | agent         | `candidates/images.json`     |
-| 7   | reconcile                | deterministic | `corpus.json`                |
+| 7   | reconcile                | deterministic | `candidates/reconciled.json` |
 | 8   | snapshot                 | deterministic | `as-generated.json`          |
 | 9   | coverage adversary       | agent         | `candidates/coverage.json`   |
 
@@ -2037,6 +2083,14 @@ twelve than against one of two hundred.
 
 **It decides nothing.** Its output is candidate gaps for a human at the review gate, and `confidence`
 travels with each so a reviewer can start where the evidence is strongest.
+
+**An empty answer is not an answer.** A reply with no `items` list used to be read as an empty
+enumeration: zero gaps, the gap filler skipped, every step ok. So did an empty list against a corpus
+that holds cards, which is the specialists finding vocabulary in a chapter this reader then says has
+none. `readEnumeration` treats both the way `runRole` treats a reply that does not parse: the same
+prompt is sent once more, and a second such reply stops the phase with both replies in the unit's
+`agent-logs/`. Zero gaps from a real enumeration is still the answer to hope for. The phase passes
+the adversary the corpus's size, a number, for that one check; it never reaches the prompt.
 
 ### Phase 2 roles, and the vocabulary rule they are all held to
 
@@ -2285,6 +2339,12 @@ listed in `droppedFields`. A `category` that is not on the list becomes `Other` 
 list in its prompt, and `prepare` then died on the schema. Both phases call the same function, so
 this covers phase 1 and phase 2.
 
+**The gap filler's cards get the same repairs** (`normalizeForCorpus`, the per-item half of
+`reconcile`). They join the corpus after the merge and used to be pushed on as written, so they
+missed all three: the category repair, the dropped fields, and the id made unique against the cards
+already there. The filler is shown the corpus's targets and English but not its ids, so a reused id
+is easy, and it was caught nowhere. What was repaired is on the `gap-filler` step's reason line.
+
 `agreement` is recorded as evidence for the review gate, never applied as a threshold in code.
 
 ### The image specialist, and why the dull verdicts are kept
@@ -2467,6 +2527,15 @@ Each phase script writes a `run-report.json` into the unit dir
 (`src/agents/runReport.js`): one entry per step, with its status, role, model, effort, duration,
 counts and the artifact it produced. `verifyRun` then checks the report **against the files**, and
 that is what the main thread reads. Never the log.
+
+The report is written once, by `finishRun`, after the last step. A phase that throws partway leaves
+no report at all, and `finishedRun` reads that absence as "this phase did not finish".
+
+**An ok step that carries a reason is a note**, and `assemble`, `build-base` and `build-extras`
+print the notes. That is how three lists that were only ever written to candidate files get read:
+the gaps the filler neither filled nor declined (`unfilled`), and the groups or candidates each
+deduplicator returned no usable verdict for (`unaccounted`). When one is not empty its count is the
+step's reason. None of them fails the run.
 
 The distinction matters because a log is prose a step writes about itself, and a step that skipped
 its work writes the same prose as one that did it. A report is a set of claims each naming a file.

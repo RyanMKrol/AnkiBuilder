@@ -419,6 +419,19 @@ is still fine and still picks up `prepare`'s remaining steps, but it recovers `p
 ONLY, so reach for `resume` first. The dashboard lists an unfinished lesson under **Not finished**,
 never under In review.
 
+The one case `resume` cannot help with is phase 1 itself stopping (an agent timed out, a usage
+window closed), because the unit has no `corpus.json` yet and `resume` says so. Re-run the same
+`assemble` command. It runs the whole phase again, and first prints each leftover file it removed
+(`removed as-generated.json, left by the unfinished run`). It never picks a half-run phase up where
+it stopped, and it refuses to remove anything from a unit that has a `cards.json` or a reviewed
+`corpus.json`.
+
+Read the `[phase:base] note:` lines a phase-1 build prints (and the `·` notes `build-extras`
+prints). A note is a step that finished but had something to say: a category it moved to Other, an
+id it had to change, gaps the filler neither filled nor declined, look-alike groups a deduplicator
+gave no verdict for. The last two name the candidates file that lists them. Look at it before the
+review, because nothing else will bring those items up.
+
 The forms, per source. All print `resolved run directory: …`; **capture that path**, it's the
 `<runDir>` for every later `translate`/`audio`/`deck` call, and re-running the same form reuses the
 same folder:
@@ -964,6 +977,21 @@ node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> --lang <lang>
 It chains into `prepare` on success, exactly as `assemble` does, so the unit arrives reviewable
 rather than as a corpus somebody still has to finish. `--no-prepare` stops at `corpus.json` for a
 debugging run and says plainly that the unit is not reviewable yet.
+
+If the phase stops partway (an agent timed out, a usage window closed), the extras unit has no
+`corpus.json`, and `prepare` and `resume` both refuse it. That is deliberate. The corpus is written
+once, after both deduplicators have run, so there is never an undeduped one to prepare by mistake.
+**To recover, run the same `build-extras` command again.** It prints each leftover file it removes
+(`removed as-generated.json, left by the unfinished run`) and runs every step from the start.
+
+It refuses an extras unit that is already built, before it spends anything, and `--dry` shows the
+refusal too. A unit with a `cards.json` or a reviewed `corpus.json` is never run over. A unit whose
+phase finished but was not prepared is not re-run either: the message gives the `prepare --run`
+command to finish it.
+
+Its last line is `Next: the extras corpus review for <dir>` only when `prepare` left the unit
+reviewable. If a pass did not complete it says `is NOT ready for its corpus review`, lists what is
+missing and exits 2. Run the command `prepare` printed just above it.
 
 It refuses a base unit that is not `reviewed`, and says why. `--dry` prints the ordered steps with
 each agent's pin and spends nothing.

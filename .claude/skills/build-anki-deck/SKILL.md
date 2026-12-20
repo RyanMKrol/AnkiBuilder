@@ -1446,7 +1446,10 @@ skipped as **retired**), so "clean" can never mean "I did not look", and it repo
 - **ACK** blocks only while instances are unreviewed. Marker-audible clips: a clip shipping with the
   TTS end marker still on the end of it. Fix it (re-trim it in the audio review, or run
   `node scripts/audit-marker-stuck.mjs --apply` if the flag is describing a take the card no longer
-  ships) or judge the instance and `--accept` it with a note.
+  ships) or judge the instance and `--accept` it with a note. An acceptance stays in
+  `.preflight-accepted.json` after its finding is gone, and a card that raises the same check again
+  arrives already accepted. The report counts those leftovers in a note at the end of each
+  collection's section, and `--verbose` lists them. The note never blocks.
 - **INFO** never blocks: cross-unit duplicate targets, exclusion provenance, the audio text-hash
   counts (how many clips still match their card's text), and the template path's
   readiness/enrichment exemptions.

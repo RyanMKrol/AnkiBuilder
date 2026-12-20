@@ -260,6 +260,8 @@ function record(check, acceptScope, acceptDir, target, invoke, unitName = null) 
     scope: check.scope,
     tier: check.tier,
     target,
+    // The unit a unit-scope result is about, or null. A finding's key carries it as a prefix.
+    unit: unitName,
     acceptDir,
     findings: keyed,
     unreviewed,

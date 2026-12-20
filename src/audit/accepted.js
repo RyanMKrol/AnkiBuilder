@@ -17,6 +17,9 @@ import { writeFileAtomic } from "../util/atomicWrite.js";
  * Written ONLY by an explicit `preflight --accept`. Nothing in the pipeline ever writes it as a side
  * effect — an acknowledgement that a tool can grant itself is not an acknowledgement.
  *
+ * Nothing removes an entry either, so an acceptance can outlive its finding. `staleAccepted.js`
+ * reports those as a note; it does not edit this file.
+ *
  * It lives in the collection's own directory (and, for workspace-scope checks, at the output root)
  * so a collection carries its own decisions, and it is git-TRACKED (see .gitignore) because the
  * acknowledgement state is the only reason the ACK tier means anything: lose it and every accepted

@@ -506,6 +506,13 @@ unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used 
 print `preflight clean`), and a run that selects no checks says so instead of saying clean. A long
 report piped to `tail` or `grep` now arrives whole; it used to be cut off before the verdict.
 
+An acceptance is never removed, so one can outlive its finding: the card was fixed or cut and the
+entry in `.preflight-accepted.json` now matches nothing. Each collection's section ends with a note
+counting those (`N accepted finding(s) no longer match anything`), and `--verbose` lists them with
+the message that was accepted. It is a note and not a finding, it never blocks, and nothing edits
+the file. An acceptance is only judged when its check ran and looked, so `--only` and a skipped
+check leave it out (`src/audit/staleAccepted.js`). The first run counted 17 of 138.
+
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
 commands can no longer disagree about which directories are units. Both schemas require `meta`,
 `items`, `meta.targetLanguage` and `meta.sourceType`. `cards.json` used to require none of them, so

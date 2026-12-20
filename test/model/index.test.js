@@ -489,7 +489,6 @@ test("validateCards - optional fields are allowed", () => {
 test("libraryHome - redirects to a throwaway tmpdir under the test runner", () => {
   const path = libraryHome();
 
-  assert.ok(process.env.NODE_TEST_CONTEXT, "this test is meaningless outside `node --test`");
   assert.ok(
     !path.startsWith(resolve(REPO_ROOT)),
     `expected a tmpdir outside the checkout, got ${path}`,

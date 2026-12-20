@@ -327,7 +327,10 @@ case.
 
 Two related refusals live in the code rather than in test-author discipline: `libraryHome()` resolves
 to a throwaway tmpdir under `node --test`, and `fetchElevenLabsTts` throws instead of calling the
-paid API when a test forgets to inject a `fetchImpl`.
+paid API when a test forgets to inject a `fetchImpl`. Both also hold when a test file is run
+directly (`node test/foo.test.js`), which sets no `NODE_TEST_CONTEXT`: `underTestRunner()` in
+`src/util/testEnv.js` treats an entry script named `*.test.js` as a test context too. A process that
+such a test spawns is not covered, so a test that spawns the CLI passes it scratch paths.
 
 Before and after editing any prompt in `docs/`, run its eval fixture and read the diff:
 

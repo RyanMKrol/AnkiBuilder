@@ -70,6 +70,9 @@ inherits them rather than replacing them. Two consequences worth knowing before 
   (agent provenance, which correctly belongs in neither). Ask which passes WRITE the field, not just
   which read it: `prepare` writes the corpus back after translating, so anything the corpus carries
   has to survive a round trip.
+  A field in both schemas can still be lost between them: `translate` copies corpus fields onto the
+  card from a hand-written list. `test/model/corpusFieldCarry.test.js` holds one decision per corpus
+  field and fails on a new field it does not mention, so add the decision there with the field.
 - **Four things are a contract, not an implementation detail**, because they are already baked into
   a live collection: the `cards.json` / `corpus.json` schemas, the audio filename convention (which
   addresses roughly 480 MB of paid clips, including the 14 hand-trimmed originals `.gitignore` lists

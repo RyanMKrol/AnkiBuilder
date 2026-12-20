@@ -582,6 +582,11 @@ What is built, newest last:
       taught index is its own command (`anki-builder epub taught-index <hash>`) rather than something
       a lesson build fires unannounced
 - [x] Translation stage (Claude — one Sonnet-medium call per group, no batching)
+- [x] Every corpus item field has a recorded decision about whether `translate` copies it onto the
+      card (`test/model/corpusFieldCarry.test.js`). The test fails when the corpus schema gains a
+      field the table does not mention, when a field declared carried does not arrive, and when it
+      is not in the cards schema. `fillInBlank`, `alternateOf` and `repeatOf` are recorded as not
+      carried and undecided
 - [x] One pinned romanization spec per language (`src/translate/romajiStyle.js`): each rule is the
       prose injected into all three romanizing prompts AND the detector `preflight`'s `romaji-style`
       check runs, in the same object, so neither can drift from the other. Rules no regex can decide

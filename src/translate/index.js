@@ -449,6 +449,10 @@ export async function translateCorpus(
     if (item.ttsText) item.ttsText = normalizeDisplayText(item.ttsText, languageCode);
   }
 
+  // A corpus field this loop (and the assemble functions above) does not copy is dropped without any
+  // error. test/model/corpusFieldCarry.test.js holds a decision for every corpus field and fails
+  // when the schema gains one it does not mention, so a new field starts there.
+  //
   // Preserve the corpus-review flags on the translated card so they survive into cards.json and every
   // later review. They're informational provenance (this item was AI-suggested / flagged uncertain at
   // assemble) and are never auto-cleared — the record persists for auditing over time.

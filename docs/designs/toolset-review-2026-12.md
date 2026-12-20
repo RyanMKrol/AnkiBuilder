@@ -50,96 +50,154 @@ These were examined and should be left alone:
 - The test suite itself: assertions are on behaviour, fakes are injected consistently, nothing
   depends on local deck data, and there is no history of flaky tests.
 
-## Wave 1: clear defects, no owner decision needed
+## What landed on 2026-12-20
 
-Each line is one branch. None of these changes what the owner sees on a normal day.
+Eight branches, each reviewed by the coordinator and merged with `npm run ci` green. Preflight on
+the real decks was clean before and after every merge.
 
-### `fix/script-and-schema-guards`
+### Schema and scripts (`fix/script-and-schema-guards`)
 
 - The cards schema could never accept an array-valued card field. `dirSuspended`, which the
   authoring reference tells people to use, would have been rejected on first use and every
-  dashboard write on that unit would have failed. No live card uses it yet.
-- `validateCards({})` passed. The top-level fields every existing file carries become required.
+  dashboard write on that unit would have failed. No live card used it yet. A test now fills in
+  every declared property and checks the result validates.
+- `validateCards({})` passed. The four fields every existing file carries are now required.
 - `prune-baks.mjs <unitDir> --apply` pruned all of `output/`, because the argument filter dropped
   the first directory when `--keep` was absent. The same bug was fixed in `extras-order.mjs` in
   82e77b97 and never reached this copy.
 - `preflight --only <typo>` printed "preflight clean" having run nothing. Unknown check ids, scopes
-  and flags now exit non-zero. The scoped accept command is documented as the normal one.
+  and flags now exit 2. The scoped accept command is documented as the normal one. A piped report
+  is no longer cut off before the verdict.
 - The 14 spent migrations refuse to run without `--i-know-this-is-spent`. Two of them, run with no
   arguments, would have rewritten every unit under `output/` or moved decks in the live collection.
   They stay in `scripts/` per the existing DECISIONS entry.
-- The scripts that spend, delete or touch Anki refuse a flag they do not know, so
+- Fourteen scripts that spend, delete or touch Anki refuse a flag they do not know, so
   `build-extras.mjs --dry-run` can no longer run the paid phase for real.
-- The model runner waits briefly before retrying a throttled call.
+- The model runner waits five seconds before its one retry.
 
-### `fix/test-isolation-holes`
+### Test isolation (`fix/test-isolation-holes`, `fix/write-guard-parallel-worktrees`)
 
 - A test file run directly (`node test/x.test.js`) was not detected as a test, so it wrote to the
   real dedup library. That is the likely source of `.anki-builder/epubs/h1/`.
 - AnkiConnect had no refusal under test, unlike the model runner and ElevenLabs.
-- The backup directory default was relative to the working directory, so a delivery test that
-  forgot to pass one could have pruned real snapshots.
+- The backup directory and the dashboard's output root defaulted to real state under test.
+- The write guard failed with every test passing when another worktree pushed a branch during the
+  run, because all worktrees share one git config. It now leaves the branch sections out.
 
-### `fix/phase-completion`
+### Phase completion (`fix/phase-completion`)
 
 - Phase 1 wrote its corpus file at the reconcile step and its snapshot before the two dedup passes.
   `assemble` treated "both files exist" as "the phase finished". A dedup failure followed by a
   re-run carried on with a corpus that had no gap-filler cards and no dedup, and nothing failed.
-- Phase 2 had the same shape: `corpus.json` was written before the dedups.
+  The final corpus is now written once, last, after verification, and a phase counts as finished
+  only when its run report is closed and verifies. An unfinished phase runs again from the start.
+- Phase 2 had the same shape and got the same fix.
 - `build-extras.mjs` could be re-run on a delivered extras unit and would replace its reviewed
-  `corpus.json` before failing.
-- Gap-filler cards skipped the repairs every other card gets (category, unique id).
-- The coverage adversary accepted a reply with no items as "no gaps".
+  `corpus.json` before failing. It now refuses before spending anything.
+- Gap-filler cards get the repairs every other card gets (category, unique id).
+- The coverage adversary no longer accepts a reply with no items as "no gaps". The counts of
+  unfilled gaps and unaccounted dedup groups are printed, not just written to a file.
 
-### `fix/miner-guards-and-lang`
+### Miners and `--lang` (`fix/miner-guards-and-lang`)
 
 - The exercise miner makes no call when a chapter has no numbered blocks, and recorded that as
   `ok`. Book 2 prints its exercises as heading text, so the miner would have done nothing on every
-  chapter. On Book 1 it produced 18% of the extras. The step is now recorded as skipped with a
-  reason, and the run says so when the chapter has headings that look like exercises.
-- The example-sentence miner matched section titles by exact string. Book 2's titles carry curly
-  quotes and furigana-gap spaces, which is the mismatch `sectionTitleKey` exists for.
+  chapter. On Book 1 it produced 18% of the extras. The step is now recorded as skipped, and the
+  run report says so loudly when the chapter has headings that look like exercises.
+- A book can now mark its exercises by heading text. Book 2 needs one line in the `hints` of its
+  `book.json`, which is the owner's to approve:
+  `"numberedBlockMarkers": [{ "headingText": "EXERCISE", "label": "EXERCISE" }]`.
+  With it, all 63 exercise headings in Book 2's 24 lesson chapters are found.
+- The example-sentence and exercise miners match section names by title key. Book 2's titles carry
+  curly quotes and furigana-gap spaces, and a mismatch used to discard the whole reply. A heading
+  the chapter repeats (Book 2 prints "VOCABULARY" up to nine times) is listed once.
 - Forgetting `--lang` set the language to null in the tracked `book.json`, and `--lang Japanese`
-  was accepted although every language table is keyed by ISO code.
+  was accepted although every language table is keyed by ISO code. `assemble` now validates first,
+  refuses a mismatch with `book.json`, and uses the book's language when the flag is left out.
 - Three standing prompts said noun-modifying clauses are "not taught in this book". That was a
-  Book 1 fact; Book 2 teaches them.
+  Book 1 fact; Book 2 teaches them. The prompts now tie the rule to what they are shown.
 
-### `docs/toolset-review-drift`
+### Deliver and restore (`fix/deliver-and-restore-safety`)
 
-- About twenty dead or stale references, including CLAUDE.md's workflow steps that still say to
-  update the deleted limitations log, and `ci.yml` comments that describe the retired loop.
+- A delivery attributed every file that changed while it ran to the dashboard, so a file an agent
+  edited during those minutes would have been committed and pushed under the dashboard's name. It
+  now claims only the marker files it reports writing. A test fails if a delivery ever writes a
+  file under the output root that it does not report.
+- A card naming a clip that is missing on disk was delivered anyway and only the CLI said so. It
+  is now refused before the sync and the backup, on the preview too. The three older disk-only
+  refusals moved to the same early point, so a duplicate id in the third collection no longer
+  stops a delivery that has already written the first two.
+- The deliver dialog shows one advisory preflight line. It never blocks, which is what the
+  DECISIONS entry on preflight requires.
+- `restore-anki-backup.mjs` deleted the live deck after checking only that the backup file existed.
+  It now reads every package and requires notes in it, refuses a probe profile, and takes a fresh
+  backup of the live decks before the first delete. If an import fails it names the deck that is
+  gone and the file that holds it.
+
+### Audit (`feat/audit-additions`)
+
+- One table test in which every corpus field declares whether it is carried onto the card. Six
+  past incidents were each fixed with a test for one field.
+- `reviewed-untracked` (FAIL): a reviewed or done unit whose JSON git does not track.
+- `small-kana` (ACK): a kana that lost a small ょ, ゅ or ゃ in a scan, found by comparing the kana
+  with its own romaji. It flags the eight Lesson 16 cards and nothing in the 5,819 live cards. It
+  replaces the hand regex sweep in SKILL.md. It cannot see a wrong kana whose romaji agrees.
+- A unit that declares another collection's source is a FAIL, not a note.
+- Each collection's report notes how many accepted findings no longer match anything (17 of 138).
+
+### Documents (`docs/toolset-review-drift`)
+
+- About twenty dead or stale references, including CLAUDE.md's workflow steps that still said to
+  update the deleted limitations log, and `ci.yml` comments that described the retired loop.
 - `card-authoring-rules.md` called itself the full statement of the rules and the shared rules file
   a subset. The shared file holds rules the reference lacks (proper names, exact English), and
-  sessions writing cards by hand were only sent to the reference.
-- v1 procedure still written in the present tense inside SKILL.md and `extras-pass.md`.
-- The review-watcher block in SKILL.md, written for v1's two-gate unit.
+  sessions writing cards by hand were only sent to the reference. Both pointers now name both.
+- v1 extras procedure is no longer written in the present tense in SKILL.md and `extras-pass.md`.
+- The review-watcher block in SKILL.md gives one command per review point. It was written for
+  v1's two-gate unit, and following it would have waited on the wrong gate.
+- `shadow-run.mjs` is named as the check to run after editing a role prompt.
+- The docs integrity test covers three more skill folders, `npm run` names and markdown links.
 
-## Wave 2: before Book 2's first chapter
+## Left open
 
-Scoped down by the critic. Not started on 2026-12-20.
+Found during the work and not fixed. None is urgent; the first four matter for Book 2.
 
-- **Deliver and the dashboard.** Journal only the marker files a delivery wrote, so a file an agent
-  edits during a delivery is never pushed under the dashboard's name. Refuse a named clip that is
-  missing on disk at plan time, before the backup. Show an advisory preflight line in the deliver
-  preview (advisory only: DECISIONS rules out a refusal). Validate the backup file and take a fresh
-  backup before `restore-anki-backup.mjs` deletes anything.
-- **Audit.** A table test in which every corpus field declares whether it is carried to cards (six
-  past incidents, each fixed with its own test). A small-kana OCR check at INFO, with the Lesson 16
-  cards as its fixture (it catches 8 of the 10). A check for a `cards.json` or `corpus.json` that
-  exists but is untracked. Collapse INFO findings on done units to a count. Report acceptances that
-  no longer match a finding.
-- **Gate 1 hand-over.** A `finalize-base.mjs` to match `finalize-extras.mjs`, replacing the nine
-  separate prose steps in SKILL.md. It reports, it decides nothing.
-- **Exercise blocks from heading text**, so the exercise miner can run on Book 2. Needs one field
-  in Book 2's `book.json`, which is the owner's to approve.
-- **Stale writes.** Put the reading book pass's character steps inside the run claim, and route
-  `clean-audio.mjs` and `generate-kanji-tts.mjs` through `mergeIntoCardsFile`.
+- **The example-sentence miner's prompt is built around Book 1's section names** (Key Sentences,
+  Target Dialogue, Speaking Practice). Book 2's chapters have none of those headings, so the miner
+  may under-read Book 2. This is a prompt redesign, best done against Book 2's first chapter.
+- **`--lang` is still free text on three scripts** (`build-extras.mjs`, `final-review.mjs`,
+  `build-audio.mjs`). Four scripts also count the value after `--lang` as a positional argument,
+  so `build-audio.mjs --lang ja <dir> <n>` reads "ja" as the collection folder.
+- **A gate 1 hand-over script** to match `finalize-extras.mjs`. Gate 1 is still nine separate
+  prose steps in SKILL.md, and Book 2 means about twenty hand-overs.
+- **The onboarding survey** only counts image names, so it will not suggest a heading-text marker
+  for the next book that heads its exercises with text.
+- **An acceptance can hide a new finding.** Acceptances are keyed by check and card, not by
+  content. One live case: a trip phrase was accepted for one sentence, the card was rewritten, and
+  the new sentence's untaught words print as acknowledged. Seven acceptances match on key with a
+  changed message.
+- **Three fields are dropped between corpus and cards without a decision**: `fillInBlank` (144
+  items, so the drill badge never shows), `repeatOf` (a reviewer's "this repeat is deliberate" is
+  lost if the card is rebuilt from the corpus) and `alternateOf` (nothing reads it).
+- **Stale writes.** The reading book pass's character steps run outside the run claim, and
+  `clean-audio.mjs` and `generate-kanji-tts.mjs` write back a whole file they read before a long
+  wait. An approval made in the dashboard during the run would be reverted.
+- **A changed clip under an unchanged filename is not re-uploaded** by Deliver, because the note's
+  field did not change.
+- **A script spawned by a directly-run test file** is still not detected as a test.
+- **Smaller doc points.** SKILL.md Step 7 says the first import is File, Import, while `deliver.md`
+  and the reading skill send a first delivery through the tool. SKILL.md does not say when a
+  chapter's JSON is committed (the practice since Lesson 24 is a `data/<slug>` branch with a commit
+  per stage). `docs/PIPELINE.md` says the coverage adversary is pinned to Opus and the role
+  registry has it on Sonnet. Two output strings are slightly off (`cardQuality.js` says "over 60"
+  for a test that is 60 or more; `finalizeExtras.js` says `prepare` mines drills, which is false
+  for a phase-built unit).
 
 ## Considered and not built
 
 - **Per-step reuse in the base and extras phases.** One late failure since the rewrite, in 744
   commits, fixed at its cause. A re-run costs minutes and loses nothing reviewed. The completion
-  fix in wave 1 removes the dangerous half of the problem.
+  fix above removes the dangerous half of the problem.
 - **A chapter status command.** A 63rd script composing five existing functions, with no recorded
   time lost to the lack of it.
 - **A shared strict argument parser across every script.** The unknown-flag refusal on the dozen
@@ -156,7 +214,8 @@ Scoped down by the critic. Not started on 2026-12-20.
 
 ## Owner decisions
 
-These block nothing in wave 1. The first three should be settled before Book 2's phase 2.
+None of these blocked the work above. The first four should be settled before Book 2's first
+chapter, and the heading marker for Book 2's exercises (above) is a sixth, smaller one.
 
 1. **Second volume.** Book 2 assumes Book 1's vocabulary. The phase 2 prompts will be told Lesson 1
    is the book's first lesson with no earlier vocabulary, under a rule to skip any sentence that

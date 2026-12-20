@@ -776,6 +776,9 @@ What is built, newest last:
       quotes that came back straight or a furigana-gap space no longer refuse a finished reply, and
       a heading the chapter repeats is listed once in the prompt and accounted for once
       (`distinctTitles`, `src/corpus/chapterOutline.js`).
+- [x] A repeated table verdict no longer refuses the reply (2026-12-20). The table specialist
+      giving one table the same verdict twice is collapsed to one and listed under `repeated` in
+      `candidates/tables.json`. Two different verdicts for one table are still refused.
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

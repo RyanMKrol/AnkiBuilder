@@ -2331,9 +2331,15 @@ covered. So a table nobody judged and a table holding nothing have to be disting
 output, or the same silence returns wearing a model's name.
 
 `assertAccountedFor` enforces it: a response missing a verdict for any table it was given is
-**rejected rather than merged**, as is a verdict for a table that was never sent, or a table judged
-twice, or a verdict outside the fixed set. The prompt states the rule and the code checks it, because
-a rule stated only in a prompt holds until the day it does not.
+**rejected rather than merged**, as is a table given two different verdicts, or a verdict outside the
+fixed set. The prompt states the rule and the code checks it, because a rule stated only in a prompt
+holds until the day it does not.
+
+Two slips are dropped and reported instead of refused, because neither hides a table nobody judged
+and refusing the reply over either discards every item the specialist extracted. A verdict for a
+table that was never sent goes to `unaskedFor`. The same verdict given twice for one table is
+collapsed to the first and the table's index goes to `repeated`. Both lists are in
+`candidates/tables.json`.
 
 Three things the prompt is explicit about, each from a real miss in this deck:
 

@@ -181,14 +181,35 @@ If the marker write itself fails after a delivery, the run does not fail (the no
 written) — it prints a warning and leaves the marker with NO baseline, so the next run bootstraps a
 fresh one instead of checking against a stale one.
 
+### What the deck files alone can refuse is refused first
+
+Four things can be decided from the files on disk, and since 2026-12-20 all four are checked for
+every collection before the AnkiWeb sync, the backup, the note-type sync or any write, on `--dry`
+too:
+
+- two cards in one collection sharing an `id`;
+- a card with no `audio` at all (a reading deck's single kanji is the one exemption);
+- a card whose `dirSuspended` turns off every direction;
+- a card this delivery would **add or update** whose `audio` names a file that is not in the unit's
+  `audio/` folder. The refusal lists each one as deck, card id and filename. Generate the clip again
+  or exclude the card.
+
+The first three used to fire only when the delivery reached that collection, after the backup and
+after every earlier collection had been written. The fourth is new: the card used to be delivered
+anyway, with its Audio field naming a clip Anki never received, and only the CLI report mentioned
+it. A card Anki already holds unchanged is not checked, because nothing is written for it: a clip
+lost from disk for an old lesson does not block delivering a new one. Working out which cards are
+unchanged takes a read of Anki, and that read only happens for a collection that has a missing clip.
+
 ## What it does / doesn't do
 
 - **Field content** (translations, `scene`/`hint`/`note`, romanized notes) and **note-type STRUCTURE** (new
   field like `Note`, template/CSS changes, the category chip, the front `hint`) → both applied in place,
   **scheduling preserved**. (Structure changes never land on a plain `.apkg` re-import — this tool is how
   they reach Anki.)
-- **New cards** → added, with their audio if a clip exists on disk (generate audio in the dashboard
-  first; new cards without audio are added silent and flagged in the report).
+- **New cards** → added with their audio. A card with no clip, or one naming a clip that is not on
+  disk, stops the delivery before it starts (see "What the deck files alone can refuse" above), so
+  generate audio first.
 - **Card ORDER** (the jumble/reorder) → NOT delivered; new-card position can't be set in place and barely
   matters for already-studied cards. A fresh import is the only way, and it's rarely worth the scheduling
   reset.

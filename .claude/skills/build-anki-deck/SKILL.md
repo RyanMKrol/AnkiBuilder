@@ -1322,6 +1322,11 @@ happened); more than 10% of the previously-delivered cards no longer resolve; mo
 would be ADDED at once (`--allow-bulk-add` after reading the dry run); or the pre-delivery backup did
 not actually export. Each says which one it is.
 
+Before any of that, and before the sync or the backup, it refuses what the deck files alone show to
+be wrong: a duplicate card id, a card with no audio, or a card it would add or update whose `audio`
+names a clip that is not on disk. The dry run and the dashboard's preview refuse the same way, and
+the message lists each card with its deck and filename.
+
 If something looks wrong earlier in the pipeline, edit `corpus.json`/`cards.json` and re-run from
 that stage. Stages are resumable, and a stage whose output exists reuses it.
 

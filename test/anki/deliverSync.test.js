@@ -31,6 +31,9 @@ function makeFixture() {
   };
   writeFileSync(join(lesson, "cards.json"), JSON.stringify(cards));
   writeFileSync(join(lesson, "corpus.json"), JSON.stringify(cards));
+  // The clip the card names has to exist: a delivery refuses a card pointing at a missing file.
+  mkdirSync(join(lesson, "audio"));
+  writeFileSync(join(lesson, "audio", "cat.mp3"), "clip");
   return root;
 }
 

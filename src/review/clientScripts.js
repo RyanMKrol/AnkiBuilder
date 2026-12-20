@@ -907,8 +907,14 @@ export const DELIVER_SCRIPT = `(function () {
     return j;
   }
   function summarize(rep) {
-    var upd = 0, add = 0, amb = 0;
-    rep.content.forEach(function (c) { upd += c.updated; add += c.added; amb += c.ambiguous.length; });
+    var upd = 0, add = 0, amb = 0, noClip = 0;
+    rep.content.forEach(function (c) {
+      upd += c.updated; add += c.added; amb += c.ambiguous.length;
+      // A named clip missing from disk is refused before the delivery starts (src/anki/deliver.js,
+      // assertDeliverableFromDisk). This counts one that vanished after that check, so it is never
+      // silent here.
+      noClip += (c.addedWithoutAudio || 0) + (c.updatedWithoutAudio || 0);
+    });
     var struct = rep.structure.map(function (s) {
       var ch = [];
       if (s.createModel) ch.push("created");
@@ -917,7 +923,7 @@ export const DELIVER_SCRIPT = `(function () {
       if (s.css) ch.push("css");
       return s.model + ": " + (ch.length ? ch.join(", ") : "current");
     }).join("; ");
-    return upd + " fields updated, " + add + " cards added" + (amb ? (", " + amb + " ambiguous (skipped)") : "") + ". Note type — " + struct + ".";
+    return upd + " fields updated, " + add + " cards added" + (amb ? (", " + amb + " ambiguous (skipped)") : "") + (noClip ? (", " + noClip + " WITHOUT their audio clip (the file was missing)") : "") + ". Note type — " + struct + ".";
   }
   // The commit half (src/server/dashboardGit.js). Absent when the dashboard is not in a git
   // checkout, in which case nothing is said about git at all.

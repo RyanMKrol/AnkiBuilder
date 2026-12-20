@@ -1,6 +1,7 @@
 // Deterministic delivery of the on-disk corpus state into a running Anki collection via AnkiConnect.
 //
-//   preflight → backup (fail-closed) → structure sync (idempotent) → content sync → report
+//   preflight (version, disk refusals) → backup (fail-closed) → structure sync (idempotent) →
+//   content sync → report
 //
 // The note type is force-set to the code's canonical `noteTypeSpec` (fields/templates/CSS), and every
 // note's fields are pushed by an explicit `updateNoteFields` (never `.apkg` import) so scheduling rows
@@ -852,6 +853,88 @@ export function assertDeliverableAudio(deck) {
 }
 
 /**
+ * Every shipping card in a deck that NAMES a clip which is not on disk. Reads the disk and nothing
+ * else.
+ *
+ * A card with no `audio` field at all is not this function's business: assertDeliverableAudio
+ * refuses it, and a reading deck's single kanji (silent by design) passes it. This is the other
+ * half, the card whose field says `cat.mp3` when there is no `cat.mp3`. A unit with no audio folder
+ * at all is the same case for every clip it names.
+ */
+export function missingClipFiles(deck) {
+  const missing = [];
+  for (const unit of deck.units) {
+    for (const card of unit.cards) {
+      if (!card.audio) continue;
+      if (unit.audioDir && existsSync(resolve(join(unit.audioDir, card.audio)))) continue;
+      missing.push({ deck: unit.ankiDeck, card: card.id, file: card.audio });
+    }
+  }
+  return missing;
+}
+
+// How many missing clips a refusal lists before it says "and N more".
+const MAX_LISTED_CLIPS = 20;
+
+/**
+ * THE DISK REFUSALS, BEFORE ANYTHING IS TOUCHED.
+ *
+ * Everything here can be decided from the deck files, so it is decided first: before the AnkiWeb
+ * sync, the backup, the note-type sync, deck creation, and any deck's writes. planDeckContent
+ * makes the first three checks too, but only when the content loop reaches that deck, and by then
+ * the sync and the backup have run and every earlier deck has been written. A duplicate id in the
+ * third collection used to stop a delivery that had already delivered the first two.
+ *
+ * The fourth check is the missing clip. A card whose `audio` names a file that is not there used
+ * to be delivered anyway: maybeStoreMedia returns false, the note's Audio field still says
+ * `[sound:cat.mp3]`, and the card lands in the live collection pointing at audio that does not
+ * exist. Only the CLI report mentioned it, and only for adds. It is refused here, on a dry run too
+ * so the preview shows it, and never from inside the write loop, where a throw would leave a deck
+ * half delivered.
+ *
+ * Only cards this run would ADD or UPDATE are refused. A card Anki already holds unchanged is not
+ * written, so its clip is not needed, and a clip lost from disk for a lesson delivered months ago
+ * must not block today's delivery of something else. Telling the two apart needs the plan, which
+ * reads Anki, so the plan is built here ONLY for a deck that has a missing clip. In the ordinary
+ * case (none missing, which is how the real decks stood on the day this was written) this adds no
+ * AnkiConnect call.
+ * planDeckContent reads and never writes, and its own guards (the rename guard, the baseline) may
+ * fire from here. That is the same refusal, earlier.
+ */
+async function assertDeliverableFromDisk(client, deliverable) {
+  for (const deck of deliverable) {
+    assertUniqueCardIds(deck);
+    assertDeliverableAudio(deck);
+    for (const unit of deck.units) {
+      for (const card of unit.cards) assertStudiableDirection(card, deck.spec.templates.length);
+    }
+  }
+
+  const refused = [];
+  for (const deck of deliverable) {
+    const missing = missingClipFiles(deck);
+    if (!missing.length) continue;
+    const plan = await planDeckContent(client, deck);
+    const written = new Set(plan.ops.filter((op) => op.kind !== "skip").map((op) => op.card.id));
+    refused.push(...missing.filter((m) => written.has(m.card)));
+  }
+  if (!refused.length) return;
+  const listed = refused
+    .slice(0, MAX_LISTED_CLIPS)
+    .map((m) => `- ${m.deck}: ${m.card} (${m.file})`);
+  if (refused.length > MAX_LISTED_CLIPS) {
+    listed.push(`- and ${refused.length - MAX_LISTED_CLIPS} more`);
+  }
+  throw new Error(
+    `${refused.length} card(s) this delivery would add or update name an audio clip that is not ` +
+      `on disk, so they would land in Anki pointing at audio that is not there. Nothing was sent ` +
+      `to Anki.\n${listed.join("\n")}\n` +
+      `Generate the clips again (the audio stage, or Generate on the card in the dashboard), or ` +
+      `exclude the cards, then deliver again.`,
+  );
+}
+
+/**
  * How many notes one deliver may ADD to a collection before it wants to be asked twice.
  *
  * An add is the expensive mistake in this layer: a note added where one should have been matched is
@@ -1019,6 +1102,8 @@ function assertDeliveredBaseline(deck, byAbid) {
  * whole delivery, and a check that fires halfway through a run of writes is not a gate.
  */
 export async function planDeckContent(client, deck) {
+  // deliverToAnki makes these three checks for every deck before it touches anything
+  // (assertDeliverableFromDisk). They stay here as well, for a caller that plans one deck directly.
   assertUniqueCardIds(deck);
   assertDeliverableAudio(deck);
   // A card that suspends EVERY direction is a note with no studiable card at all, which is what
@@ -1322,6 +1407,7 @@ export async function syncDeckContent(client, deck, dry, options = {}) {
     skipped: 0,
     tagged: 0,
     addedWithoutAudio: 0,
+    updatedWithoutAudio: 0,
     addedCards: [],
     ambiguous: plan.ambiguous,
     orphaned: plan.orphaned,
@@ -1368,6 +1454,9 @@ export async function syncDeckContent(client, deck, dry, options = {}) {
 
   for (const op of plan.ops) {
     if (op.kind === "add") {
+      // A named clip that is missing was refused before the run started (assertDeliverableFromDisk
+      // in deliverToAnki). If one goes missing between that check and here it is counted, never
+      // thrown: a throw in this loop leaves the deck half delivered.
       const hadAudio = await maybeStoreMedia(client, op.card, op.unit, dry);
       if (!hadAudio) r.addedWithoutAudio++;
       let addedNoteId = null;
@@ -1390,7 +1479,8 @@ export async function syncDeckContent(client, deck, dry, options = {}) {
     }
 
     if (op.kind === "update") {
-      await maybeStoreMedia(client, op.card, op.unit, dry);
+      const hadAudio = await maybeStoreMedia(client, op.card, op.unit, dry);
+      if (!hadAudio && op.card.audio) r.updatedWithoutAudio++;
       if (!dry) await client.updateNoteFields(op.noteId, op.fields);
       r.updated++;
     } else {
@@ -1634,6 +1724,9 @@ export async function deliverToAnki(
         `Both delivery guards read that file. Fix or remove it before delivering.`,
     );
   }
+
+  // Everything the deck files alone can refuse, refused now. See assertDeliverableFromDisk.
+  await assertDeliverableFromDisk(client, deliverable);
 
   const specsByModel = new Map();
   for (const d of deliverable) specsByModel.set(d.spec.modelName, d.spec);

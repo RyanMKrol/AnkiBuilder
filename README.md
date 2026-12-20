@@ -204,7 +204,9 @@ deck back, use `node scripts/restore-anki-backup.mjs --list` then
 `... <stamp> [deckName] --yes` — it deletes the live deck first and imports the snapshot, because a
 plain re-import does not overwrite existing scheduling and silently restores nothing. It refuses outright if two cards in a deck share an `id`,
 because the note key is `abid:<card.id>` deck-wide: two such cards would resolve to one Anki note and
-the later one would quietly overwrite the earlier. See the
+the later one would quietly overwrite the earlier. It also refuses a card it would add or update
+whose `audio` names a clip that is not on disk, listing each one. Both refusals, and the one for a
+card with no audio at all, come before the sync, the backup and any write. See the
 [skill](./.claude/skills/build-anki-deck/SKILL.md) for details.
 
 To study new cards from a few chosen chapters each day, set the top-level deck's new cards/day to 0
@@ -682,6 +684,9 @@ What is built, newest last:
       not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`). Of what
       changes during the delivery itself, only the files the delivery reports writing are the
       dashboard's; anything else is left uncommitted and named
+- [x] Deliver refuses from disk first: duplicate ids, a card with no audio, and a card to be added
+      or updated whose named clip file is missing are all refused before the sync, the backup and
+      any write, on the preview too (`assertDeliverableFromDisk` in `src/anki/deliver.js`)
 - [x] `prepare` — translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson notes as
       ONE stage, chained automatically from `assemble` (`--no-prepare` opts out), so a lesson has no
       resting state between "assembled" and "reviewable". Idempotent and fail-open per step; keeps its

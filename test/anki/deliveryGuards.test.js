@@ -168,6 +168,9 @@ function fixture() {
   };
   writeFileSync(join(dir, "lesson-0", "cards.json"), JSON.stringify(cardsJson));
   writeFileSync(join(dir, "lesson-0", "corpus.json"), JSON.stringify(cardsJson));
+  // The clip the card names has to exist: a delivery refuses a card pointing at a missing file.
+  mkdirSync(join(dir, "lesson-0", "audio"));
+  writeFileSync(join(dir, "lesson-0", "audio", "cat.mp3"), "clip");
   return { root, dir };
 }
 

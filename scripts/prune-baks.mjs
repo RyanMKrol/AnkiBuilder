@@ -24,7 +24,11 @@ if (!Number.isInteger(keep) || keep < 0) {
   console.error("--keep needs a non-negative integer");
   process.exit(1);
 }
-const dirs = args.filter((a, i) => !a.startsWith("--") && i !== keepAt + 1);
+// Guard the -1: with no --keep, keepAt + 1 is 0, which dropped argv[0], the directory the caller
+// named. `prune-baks.mjs <unitDir> --apply` then fell through to the default and pruned every
+// backup under output/. extras-order.mjs had the same bug with --seed.
+const keepValueAt = keepAt === -1 ? -1 : keepAt + 1;
+const dirs = args.filter((a, i) => !a.startsWith("--") && i !== keepValueAt);
 const roots = (dirs.length > 0 ? dirs : ["output"]).map((d) => resolve(d));
 
 // dir -> [{ path, mtimeMs }]

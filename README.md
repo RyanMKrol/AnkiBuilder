@@ -347,7 +347,8 @@ Anything under `scripts/` that rewrites a unit's `cards.json` or `corpus.json` g
 The timestamp is the point. An unstamped `.bak` gives you the state before the _first_ run of a tool
 and nothing else, so undoing the second run means throwing away the first run's work too. Stamped
 backups accumulate, so `node scripts/prune-baks.mjs` (dry by default, `--apply` to delete, `--keep N`
-per unit) ages them out.
+per unit) ages them out. Name a directory to prune only that one; with none it walks all of
+`output/`. Naming one without `--keep` used to be ignored, so the whole of `output/` was pruned.
 
 ### The final review: `node scripts/final-review.mjs`
 

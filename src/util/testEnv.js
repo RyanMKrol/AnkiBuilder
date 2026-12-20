@@ -1,12 +1,34 @@
+// A test file by this repo's naming: test/**/*.test.js, plus the .mjs and .cjs spellings.
+const TEST_FILE = /\.test\.[cm]?js$/;
+
 /**
- * Is this process running under the test runner?
+ * Is this process running tests? The one definition of a test context, shared by isTestEnv() below
+ * and by libraryHome() in src/model/index.js so the two cannot drift.
  *
- * `node --test` sets NODE_TEST_CONTEXT in every test child, so this is exact for the way this repo
- * runs its suite — including a stray direct invocation (`node --test test/foo.test.js`) outside
- * `npm test`, which is precisely the case a convention-based guard would miss.
+ * Two signals, either is enough:
+ *
+ * - NODE_TEST_CONTEXT, which `node --test` sets in every child it spawns. That covers `npm test`
+ *   and `node --test test/foo.test.js`, and it is inherited by anything those children spawn.
+ * - The entry script is itself a test file (`node test/foo.test.js`, no `--test`). node:test still
+ *   runs the tests in that mode but sets no variable at all. A fixture from
+ *   test/server/index.test.js reached the real dedup library on 2026-10-19, two months after
+ *   libraryHome() got its redirect, and this is the mode that redirect could not see.
+ *
+ * What this does NOT cover: a process spawned by a directly-run test file. It inherits no
+ * NODE_TEST_CONTEXT and its own entry script is not a test file, so it looks like production. A test
+ * that spawns the CLI or a script has to hand it scratch paths itself.
+ */
+export function underTestRunner() {
+  return Boolean(process.env.NODE_TEST_CONTEXT) || TEST_FILE.test(process.argv[1] ?? "");
+}
+
+/**
+ * underTestRunner(), or NODE_ENV=test. Use this for a REFUSAL, where being wrong is loud and names
+ * its own way out. A silent redirect (libraryHome) must use underTestRunner() instead: a real build
+ * run from a shell that exports NODE_ENV=test would otherwise write somewhere else without a word.
  */
 export function isTestEnv() {
-  return Boolean(process.env.NODE_TEST_CONTEXT) || process.env.NODE_ENV === "test";
+  return underTestRunner() || process.env.NODE_ENV === "test";
 }
 
 /**

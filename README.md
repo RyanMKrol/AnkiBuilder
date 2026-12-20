@@ -325,9 +325,18 @@ no business writing into hand-reviewed decks, the dedup library or the owner's A
 did, and stayed green for months. Set `ANKI_BUILDER_ALLOW_DURABLE_WRITES=1` for the rare deliberate
 case.
 
-Two related refusals live in the code rather than in test-author discipline: `libraryHome()` resolves
-to a throwaway tmpdir under `node --test`, and `fetchElevenLabsTts` throws instead of calling the
-paid API when a test forgets to inject a `fetchImpl`.
+Four related guards live in the code rather than in test-author discipline. `libraryHome()` resolves
+to a throwaway tmpdir under `node --test`. `fetchElevenLabsTts` throws instead of calling the paid
+API when a test forgets to inject a `fetchImpl`. `createAnkiConnect` does the same for the live Anki
+collection: a client built without a `fetchImpl` refuses at its first call
+(`ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS=1` lifts it for a deliberate check). A real delivery,
+a standalone backup and the "+N new" safety net all refuse to default their `backupRoot` to
+`anki-backups/`, since they write snapshots there and prune old ones; a test passes a tmpdir, and a
+dry run needs none. `createDeckServer` likewise refuses to default its `outputRoot` to `output/`,
+and leaves the "+N new" backup root to that same refusal. All four also hold when a test file is run directly (`node test/foo.test.js`), which sets no `NODE_TEST_CONTEXT`:
+`underTestRunner()` in `src/util/testEnv.js` treats an entry script named `*.test.js` as a test
+context too. A process that such a test spawns is not covered, so a test that spawns the CLI passes
+it scratch paths.
 
 Before and after editing any prompt in `docs/`, run its eval fixture and read the diff:
 

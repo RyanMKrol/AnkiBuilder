@@ -34,7 +34,7 @@ import { resolveBookReferences } from "../corpus/bookReferences.js";
 import { judgeTables } from "./tableSpecialist.js";
 import { readChapter } from "./chapterReader.js";
 import { judgeImages } from "./imageSpecialist.js";
-import { reconcile, reconcileReason } from "../cards/unionReconciler.js";
+import { reconcile, reconcileReason, normalizeForCorpus } from "../cards/unionReconciler.js";
 import { assignSourceOrder } from "../cards/sourceOrder.js";
 import {
   enumerateChapter,
@@ -350,13 +350,45 @@ function runBasePhaseInner({
       runClaude: agents.runClaude,
     }),
   );
-  for (const item of fills.value.items) {
-    merged.items.push(item);
-    merged.provenance[item.id] = [GAP_FILLER_ROLE];
+  // THE SAME REPAIRS THE RECONCILER MAKES, because these cards join the corpus after it has run.
+  // They used to be pushed on as the filler wrote them. The filler is shown the corpus's targets and
+  // English but not its ids, and nothing checks its categories, so an id it reused or a category off
+  // the list went all the way to `assemble`: the category died at validateCorpus after seven agent
+  // calls, and the duplicate id was not caught at all. A duplicate id here also overwrote the
+  // existing card's provenance entry, crediting the filler with a card a specialist found.
+  const takenIds = new Set(merged.items.map((i) => i.id));
+  const fillRepairs = { droppedFields: new Set(), recategorized: [], renamed: [] };
+  const filled = [];
+  for (const raw of fills.value.items) {
+    // `fillsGap` is this role's own bookkeeping, kept in coverage-fills.json below. Taken off by
+    // name, like `producedBy`, so it is not reported as a surprise field on every run.
+    const { fillsGap, ...candidate } = raw;
+    const fixed = normalizeForCorpus(candidate, takenIds);
+    for (const field of fixed.dropped) fillRepairs.droppedFields.add(field);
+    if (fixed.recategorized) fillRepairs.recategorized.push(fixed.recategorized);
+    if (fixed.item.id !== raw.id) fillRepairs.renamed.push({ from: raw.id, to: fixed.item.id });
+    merged.items.push(fixed.item);
+    merged.provenance[fixed.item.id] = [GAP_FILLER_ROLE];
+    filled.push({ id: fixed.item.id, target: fixed.item.target, fillsGap });
   }
   recordStep(run, {
     step: "gap-filler",
     role: "gapFiller",
+    // What was repaired on the way in, in the reconcile step's own words, plus the ids that had to
+    // change. Null when the filler's cards went in as written.
+    reason:
+      [
+        reconcileReason({
+          droppedFields: [...fillRepairs.droppedFields].sort(),
+          recategorized: fillRepairs.recategorized,
+        }),
+        fillRepairs.renamed.length
+          ? `renamed ${fillRepairs.renamed.length} id(s) that were missing or already taken: ` +
+            fillRepairs.renamed.map((r) => `${r.from ?? "(none)"} to ${r.to}`).join(", ")
+          : null,
+      ]
+        .filter(Boolean)
+        .join("; ") || null,
     status: STEP_STATUS.OK,
     durationMs: fills.durationMs,
     counts: { in: gaps.counts.gaps + (carried?.length ?? 0), out: fills.value.items.length },
@@ -364,7 +396,8 @@ function runBasePhaseInner({
       gaps: gaps.counts.gaps,
       carriedForms: carried === null ? null : carried.map((g) => g.target),
       skipped: fills.value.skipped,
-      filled: fills.value.items.map((i) => ({ id: i.id, target: i.target, fillsGap: i.fillsGap })),
+      // The ids as they are in the corpus, after any rename, so this file can be read against it.
+      filled,
       declined: fills.value.declined,
       unfilled: fills.value.unfilled,
     }),

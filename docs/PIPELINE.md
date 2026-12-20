@@ -2290,6 +2290,12 @@ listed in `droppedFields`. A `category` that is not on the list becomes `Other` 
 list in its prompt, and `prepare` then died on the schema. Both phases call the same function, so
 this covers phase 1 and phase 2.
 
+**The gap filler's cards get the same repairs** (`normalizeForCorpus`, the per-item half of
+`reconcile`). They join the corpus after the merge and used to be pushed on as written, so they
+missed all three: the category repair, the dropped fields, and the id made unique against the cards
+already there. The filler is shown the corpus's targets and English but not its ids, so a reused id
+is easy, and it was caught nowhere. What was repaired is on the `gap-filler` step's reason line.
+
 `agreement` is recorded as evidence for the review gate, never applied as a threshold in code.
 
 ### The image specialist, and why the dull verdicts are kept

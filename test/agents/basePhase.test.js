@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { BASE_PHASE_STEPS, REQUIRED_STEPS, runBasePhase } from "../../src/agents/basePhase.js";
+import {
+  BASE_PHASE_STEPS,
+  PHASE_CORPUS_FILE,
+  REQUIRED_STEPS,
+  runBasePhase,
+} from "../../src/agents/basePhase.js";
+import { validateCorpus } from "../../src/model/index.js";
 import { readRun } from "../../src/agents/runReport.js";
 import { readSnapshot } from "../../src/agents/snapshot.js";
 import { readVerdicts } from "../../src/agents/imageVerdicts.js";
@@ -304,3 +310,100 @@ test("a form an earlier lesson taught reaches the gap filler for this chapter's 
     const fills = JSON.parse(readFileSync(join(unitDir, "candidates", "coverage-fills.json")));
     assert.deepEqual(fills.carriedForms, ["ねます"]);
   }));
+
+// --- the gap filler's cards get the reconciler's repairs, because they join the corpus after it ---
+
+const fillWith = (item) => ({
+  ...agents,
+  fillCoverageGaps: ({ gaps }) => ({
+    items: gaps.map((g) => ({
+      target: g.target,
+      english: g.english,
+      fillsGap: g.target,
+      producedBy: "gapFiller",
+      ...item,
+    })),
+    declined: [],
+    unfilled: [],
+    skipped: false,
+  }),
+});
+const runFilling = (ctx, item) =>
+  runBasePhase({
+    unitDir: ctx.unitDir,
+    chapterFilePath: ctx.chapterFile,
+    chapterHtml: HTML,
+    targetLanguage: "ja",
+    agents: fillWith(item),
+  });
+const readJson = (ctx, relative) => JSON.parse(readFileSync(join(ctx.unitDir, relative), "utf-8"));
+
+test("a gap filler's category off the list becomes Other instead of failing the corpus later", () => {
+  // The filler validates nothing and the corpus schema enforces the category list, so this used to
+  // survive seven agent calls and die at validateCorpus in assemble, on every re-run.
+  withUnit((ctx) => {
+    const { items, run: report, verdict } = runFilling(ctx, { id: "shi", category: "Daily Life" });
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.equal(items.find((i) => i.id === "shi").category, "Other");
+    assert.match(
+      report.steps.find((s) => s.step === "gap-filler").reason,
+      /moved 1 item\(s\) with a category not on the list to Other: shi \("Daily Life"\)/,
+    );
+    // The schema is what refused it. Checked on the filler's card alone, because the other stubbed
+    // roles in this file write cards with no category at all.
+    const corpus = readJson(ctx, PHASE_CORPUS_FILE);
+    const card = corpus.items.find((i) => i.id === "shi");
+    assert.doesNotThrow(() => validateCorpus({ ...corpus, items: [card] }));
+    assert.throws(
+      () => validateCorpus({ ...corpus, items: [{ ...card, category: "Daily Life" }] }),
+      /category/,
+    );
+  });
+});
+
+test("a gap filler's id that an existing card already has is made unique", () => {
+  // The filler is shown the corpus's targets and English, never its ids. A reused id was caught
+  // nowhere, and it overwrote the existing card's provenance with the filler's.
+  withUnit((ctx) => {
+    const { items, provenance, run: report } = runFilling(ctx, { id: "neko" });
+    const ids = items.map((i) => i.id);
+    assert.equal(new Set(ids).size, ids.length, `ids are unique: ${ids.join(", ")}`);
+
+    const filled = items.find((i) => i.target === "し");
+    assert.equal(filled.id, "neko-2");
+    assert.deepEqual(provenance["neko-2"], ["gapFiller"]);
+    assert.deepEqual(
+      provenance.neko.sort(),
+      ["chapterReader", "tableSpecialist"],
+      "the card that had the id keeps its own credit",
+    );
+    assert.match(
+      report.steps.find((s) => s.step === "gap-filler").reason,
+      /renamed 1 id\(s\) that were missing or already taken: neko to neko-2/,
+    );
+    // The artifact and the snapshot both carry the id the corpus has.
+    assert.deepEqual(readJson(ctx, "candidates/coverage-fills.json").filled, [
+      { id: "neko-2", target: "し", fillsGap: "し" },
+    ]);
+    assert.deepEqual(readSnapshot(ctx.unitDir).provenance["neko-2"], ["gapFiller"]);
+  });
+});
+
+test("a gap filler's card goes into the corpus without its bookkeeping or a volunteered field", () => {
+  withUnit((ctx) => {
+    const { items, run: report } = runFilling(ctx, { id: "shi", fromTable: 3 });
+    const filled = items.find((i) => i.id === "shi");
+    assert.deepEqual(Object.keys(filled).sort(), ["english", "id", "target"]);
+    assert.match(
+      report.steps.find((s) => s.step === "gap-filler").reason,
+      /dropped 1 volunteered field\(s\) not in the corpus schema: fromTable/,
+    );
+  });
+});
+
+test("a gap filler's cards that need no repair leave the step without a reason", () => {
+  withUnit((ctx) => {
+    const { run: report } = run(ctx);
+    assert.equal(report.steps.find((s) => s.step === "gap-filler").reason, null);
+  });
+});

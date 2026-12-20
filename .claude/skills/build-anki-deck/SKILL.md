@@ -744,7 +744,9 @@ The script counts and clusters; it never decides. Read three things:
 **Then surface it to the owner with the review link, and let them decide.** Say what the cluster was,
 what rule you think is missing, and what it would cost to leave it. Do not quietly edit a prompt: a
 prompt change alters every future chapter of every book, which is a bigger blast radius than the
-lesson in front of you, and the owner may know the cluster is just what this chapter looks like.
+lesson in front of you, and the owner may know the cluster is just what this chapter looks like. If
+the owner does want the edit, check it afterwards with `node scripts/shadow-run.mjs` on a reviewed
+unit (`--dry` first: it spends agent calls).
 
 **The worked example, because this convention exists because of it.** On Lesson 17 the adversary
 reported 84 gaps and the gap filler carded 25. Nineteen of those 25 were cells of one conjugation

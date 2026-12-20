@@ -329,7 +329,9 @@ Two related refusals live in the code rather than in test-author discipline: `li
 to a throwaway tmpdir under `node --test`, and `fetchElevenLabsTts` throws instead of calling the
 paid API when a test forgets to inject a `fetchImpl`.
 
-Before and after editing any prompt in `docs/`, run its eval fixture and read the diff:
+Five older passes have eval fixtures (none of the v2 agent roles does: check a role prompt with
+`node scripts/shadow-run.mjs` instead, as PIPELINE.md describes). Before and after editing one of
+those five prompts, run its fixture and read the diff:
 
 ```sh
 node scripts/eval-pass.mjs --list             # the five fixtures and what each one reads

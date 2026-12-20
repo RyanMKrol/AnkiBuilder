@@ -144,7 +144,9 @@ When you find a limitation, put the correction where the thing is actually decid
 - **A rule an agent has to follow** goes in `docs/card-rules-shared.md` if every card-writing pass
   needs it, or in that one pass's prompt if only it does. A rule written in one prompt and needed by
   four is the failure mode this project keeps hitting: it happened with the paradigm-cell rule and
-  again with proper names, and both times the rule existed and simply did not travel.
+  again with proper names, and both times the rule existed and simply did not travel. After editing
+  a role prompt or the shared rules, run `node scripts/shadow-run.mjs <unit>` (`--dry` first, it
+  spends agent calls) and read its diff against the reviewed unit.
 - **A rule a human has to follow** goes in `.claude/skills/build-anki-deck/SKILL.md`, which is
   normative for operator procedure.
 - **Something a check could catch** becomes a check: a preflight tier, a test, or a script in

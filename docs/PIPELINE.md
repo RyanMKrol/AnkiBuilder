@@ -2535,11 +2535,24 @@ Two of those defaults are deliberate departures from Sonnet-medium-10-minutes:
 
 ## Per-pass eval fixtures
 
-Every prompt in `docs/` is edited by hand, and nothing else in the repo can tell an improvement from
-a regression. Chapter extraction is the worst case: an item the prompt stops picking up is never seen
-by anyone again, so a narrowed rule or a reworded precedence line can cost a whole class of cards and
-leave no trace downstream. The fixtures exist so that a prompt edit is an **observed** change rather
-than a plausible one.
+**What these cover today.** Five passes that predate the v2 phases: the single-pass chapter
+extraction (`assemble --extraction v1`), the forward-flag review, the pedagogical sort, lesson-word
+categories, and the fill-in-the-blank semantic de-dup. Only `extraction` has a recording, made on
+2026-08-14, so the other four run with `--live` or not at all.
+
+**What they do not cover.** No v2 agent role (`src/agents/roles.js`) has a fixture, whether a
+specialist, a miner, an author, a deduplicator, the coverage adversary or the final review. The check
+for a phase role's prompt, or for a rule in `docs/card-rules-shared.md`, is
+`node scripts/shadow-run.mjs` (see
+[Shadow-running phase 1](#shadow-running-phase-1-against-a-corpus-a-human-already-reviewed)): after
+the edit, run it over a reviewed unit and read what it now misses and what it now adds (`--extras`
+runs phase 2 as well). It spends agent calls, so `--dry` first, and it reads Busy People Book 1 only
+(the path is fixed in the script). The final review and the reading roles have no such check.
+
+Every prompt in `docs/` is edited by hand. Chapter extraction is the worst case: an item the prompt
+stops picking up is never seen by anyone again, so a narrowed rule or a reworded precedence line can
+cost a whole class of cards and leave no trace downstream. The fixtures exist so that an edit to one
+of the five prompts above is an **observed** change rather than a plausible one.
 
 ```sh
 node scripts/eval-pass.mjs --list                    # what fixtures exist and what each one reads

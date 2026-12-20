@@ -417,6 +417,12 @@ window closed), because the unit has no `corpus.json` yet and `resume` says so. 
 it stopped, and it refuses to remove anything from a unit that has a `cards.json` or a reviewed
 `corpus.json`.
 
+Read the `[phase:base] note:` lines a phase-1 build prints (and the `·` notes `build-extras`
+prints). A note is a step that finished but had something to say: a category it moved to Other, an
+id it had to change, gaps the filler neither filled nor declined, look-alike groups a deduplicator
+gave no verdict for. The last two name the candidates file that lists them. Look at it before the
+review, because nothing else will bring those items up.
+
 The forms, per source. All print `resolved run directory: …`; **capture that path**, it's the
 `<runDir>` for every later `translate`/`audio`/`deck` call, and re-running the same form reuses the
 same folder:

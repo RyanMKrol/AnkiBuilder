@@ -108,6 +108,9 @@ export function extractBaseCorpus({
     const counts = step.counts ? ` (${step.counts.in ?? "-"} → ${step.counts.out ?? "-"})` : "";
     log(`[phase:base] ${step.status === "ok" ? "·" : "!"} ${step.step}${counts}`);
   }
+  // What a step had to say about itself though it finished: a repair, a skipped step, a role that
+  // left answers out. These were in run-report.json and nowhere on screen.
+  for (const note of result.verdict.notes ?? []) log(`[phase:base] note: ${note}`);
   if (!result.verdict.ok) {
     // Artifact-based verification, and it is the only kind that means anything here: a step can
     // return cheerfully having written nothing, and the next thing to look at this unit is a human.

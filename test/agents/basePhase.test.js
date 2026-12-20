@@ -407,3 +407,76 @@ test("a gap filler's cards that need no repair leave the step without a reason",
     assert.equal(report.steps.find((s) => s.step === "gap-filler").reason, null);
   });
 });
+
+// --- answers a role left out are on the step and in the notes, not only in a candidates file -----
+
+test("gaps the filler neither filled nor declined are counted on its step", () => {
+  withUnit((ctx) => {
+    const { run: report, verdict } = runBasePhase({
+      unitDir: ctx.unitDir,
+      chapterFilePath: ctx.chapterFile,
+      chapterHtml: HTML,
+      targetLanguage: "ja",
+      agents: {
+        ...agents,
+        fillCoverageGaps: () => ({ items: [], declined: [], unfilled: ["し"], skipped: false }),
+      },
+    });
+    const reason = report.steps.find((s) => s.step === "gap-filler").reason;
+    assert.match(reason, /1 gap\(s\) were neither filled nor declined/);
+    assert.match(reason, /"unfilled" in candidates\/coverage-fills\.json/);
+    assert.equal(verdict.ok, true, "reported, never fatal");
+    assert.ok(verdict.notes.includes(`gap-filler: ${reason}`));
+  });
+});
+
+test("verdicts a deduplicator did not return are counted on its step", () => {
+  withUnit((ctx) => {
+    const quiet = (extra) => ({
+      items: [],
+      groups: [],
+      candidates: [],
+      excluded: [],
+      distinct: [],
+      flagged: [],
+      cleared: [],
+      skipped: false,
+      ...extra,
+    });
+    const { run: report, verdict } = runBasePhase({
+      unitDir: ctx.unitDir,
+      chapterFilePath: ctx.chapterFile,
+      chapterHtml: HTML,
+      targetLanguage: "ja",
+      agents: {
+        ...agents,
+        deduplicateCorpus: () => quiet({ unaccounted: [{ group: 1 }, { group: 2 }] }),
+        deduplicateAgainstEarlier: () => quiet({ unaccounted: [{ candidate: 1 }] }),
+      },
+    });
+    const reasonOf = (id) => report.steps.find((s) => s.step === id).reason;
+    assert.match(reasonOf("semantic-dedup"), /2 look-alike group\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /1 candidate\(s\) got no usable verdict/);
+    assert.ok(verdict.notes.some((n) => n.startsWith("semantic-dedup: 2 look-alike")));
+    assert.ok(verdict.notes.some((n) => n.startsWith("backward-dedup: 1 candidate")));
+  });
+});
+
+test("the adversary is told how many cards the corpus holds, and nothing else about it", () => {
+  withUnit((ctx) => {
+    let seen = null;
+    runBasePhase({
+      unitDir: ctx.unitDir,
+      chapterFilePath: ctx.chapterFile,
+      chapterHtml: HTML,
+      targetLanguage: "ja",
+      agents: {
+        ...agents,
+        enumerateChapter: (input) => ((seen = input), agents.enumerateChapter(input)),
+      },
+    });
+    assert.equal(seen.corpusSize, 3, "ねこ, テニス and れい");
+    assert.equal("items" in seen, false);
+    assert.equal("corpus" in seen, false);
+  });
+});

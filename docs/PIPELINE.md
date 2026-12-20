@@ -2072,6 +2072,14 @@ twelve than against one of two hundred.
 **It decides nothing.** Its output is candidate gaps for a human at the review gate, and `confidence`
 travels with each so a reviewer can start where the evidence is strongest.
 
+**An empty answer is not an answer.** A reply with no `items` list used to be read as an empty
+enumeration: zero gaps, the gap filler skipped, every step ok. So did an empty list against a corpus
+that holds cards, which is the specialists finding vocabulary in a chapter this reader then says has
+none. `readEnumeration` treats both the way `runRole` treats a reply that does not parse: the same
+prompt is sent once more, and a second such reply stops the phase with both replies in the unit's
+`agent-logs/`. Zero gaps from a real enumeration is still the answer to hope for. The phase passes
+the adversary the corpus's size, a number, for that one check; it never reaches the prompt.
+
 ### Phase 2 roles, and the vocabulary rule they are all held to
 
 Phase 2 runs **after** the base corpus review, so every extras role is fed vocabulary a human has
@@ -2467,6 +2475,12 @@ that is what the main thread reads. Never the log.
 
 The report is written once, by `finishRun`, after the last step. A phase that throws partway leaves
 no report at all, and `finishedRun` reads that absence as "this phase did not finish".
+
+**An ok step that carries a reason is a note**, and `assemble`, `build-base` and `build-extras`
+print the notes. That is how three lists that were only ever written to candidate files get read:
+the gaps the filler neither filled nor declined (`unfilled`), and the groups or candidates each
+deduplicator returned no usable verdict for (`unaccounted`). When one is not empty its count is the
+step's reason. None of them fails the run.
 
 The distinction matters because a log is prose a step writes about itself, and a step that skipped
 its work writes the same prose as one that did it. A report is a set of claims each naming a file.

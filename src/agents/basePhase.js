@@ -55,6 +55,7 @@ import {
   finishRun,
   verifyRun,
   finishedRun,
+  unansweredReason,
   reviewedWorkIn,
   RUN_REPORT_FILE,
   STEP_STATUS,
@@ -313,6 +314,9 @@ function runBasePhaseInner({
       imagePaths: allImages.map((i) => i.path),
       targetLanguage,
       references,
+      // A count, not the corpus: it decides whether an empty enumeration is believable and goes
+      // nowhere near the prompt. See `readEnumeration`.
+      corpusSize: merged.items.length,
       runClaude: agents.runClaude,
     }),
   );
@@ -375,7 +379,7 @@ function runBasePhaseInner({
     step: "gap-filler",
     role: "gapFiller",
     // What was repaired on the way in, in the reconcile step's own words, plus the ids that had to
-    // change. Null when the filler's cards went in as written.
+    // change and the gaps left unanswered. Null when there is nothing to say.
     reason:
       [
         reconcileReason({
@@ -386,6 +390,12 @@ function runBasePhaseInner({
           ? `renamed ${fillRepairs.renamed.length} id(s) that were missing or already taken: ` +
             fillRepairs.renamed.map((r) => `${r.from ?? "(none)"} to ${r.to}`).join(", ")
           : null,
+        // A gap the filler neither filled nor declined is a card that silently does not get made.
+        unansweredReason(
+          fills.value.unfilled,
+          "gap(s) were neither filled nor declined",
+          `"unfilled" in ${GAP_FILLS_FILE}`,
+        ),
       ]
         .filter(Boolean)
         .join("; ") || null,
@@ -433,6 +443,11 @@ function runBasePhaseInner({
   recordStep(run, {
     step: "semantic-dedup",
     role: "semanticDeduplicator",
+    reason: unansweredReason(
+      dedup.value.unaccounted,
+      "look-alike group(s) got no usable verdict and were left uncut",
+      `"unaccounted" in ${DEDUP_FILE}`,
+    ),
     status: STEP_STATUS.OK,
     durationMs: dedup.durationMs,
     counts: { in: dedup.value.groups.length, out: dedup.value.excluded.length },
@@ -460,6 +475,11 @@ function runBasePhaseInner({
   recordStep(run, {
     step: "backward-dedup",
     role: "backwardDeduplicator",
+    reason: unansweredReason(
+      backward.value.unaccounted,
+      "candidate(s) got no usable verdict and were left unflagged",
+      `"unaccounted" in ${BACKWARD_FILE}`,
+    ),
     status: STEP_STATUS.OK,
     durationMs: backward.durationMs,
     counts: { in: backward.value.candidates.length, out: backward.value.flagged.length },

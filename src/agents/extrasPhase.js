@@ -58,6 +58,7 @@ import {
   finishRun,
   verifyRun,
   finishedRun,
+  unansweredReason,
   RUN_REPORT_FILE,
   STEP_STATUS,
 } from "./runReport.js";
@@ -451,6 +452,11 @@ function runExtrasPhaseInner({
   recordStep(run, {
     step: "semantic-dedup",
     role: "semanticDeduplicator",
+    reason: unansweredReason(
+      dedup.value.unaccounted,
+      "look-alike group(s) got no usable verdict and were left uncut",
+      `"unaccounted" in ${DEDUP_FILE}`,
+    ),
     status: STEP_STATUS.OK,
     durationMs: dedup.durationMs,
     counts: { in: dedup.value.groups.length, out: dedup.value.excluded.length },
@@ -476,6 +482,11 @@ function runExtrasPhaseInner({
   recordStep(run, {
     step: "backward-dedup",
     role: "backwardDeduplicator",
+    reason: unansweredReason(
+      backward.value.unaccounted,
+      "candidate(s) got no usable verdict and were left unflagged",
+      `"unaccounted" in ${BACKWARD_FILE}`,
+    ),
     status: STEP_STATUS.OK,
     durationMs: backward.durationMs,
     counts: { in: backward.value.candidates.length, out: backward.value.flagged.length },

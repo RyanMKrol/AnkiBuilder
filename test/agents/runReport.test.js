@@ -14,6 +14,7 @@ import {
   finishedRun,
   reviewedWorkIn,
   clearUnfinishedRun,
+  unansweredReason,
 } from "../../src/agents/runReport.js";
 
 function withUnitDir(fn) {
@@ -178,4 +179,29 @@ test("nothing is cleared from a unit that holds reviewed work", () => {
     assert.throws(() => clearUnfinishedRun(dir, ["as-generated.json"]), /refusing to remove/);
     assert.ok(existsSync(join(dir, "as-generated.json")));
   });
+});
+
+test("an ok step that carries a reason is a note, so it is printed rather than only filed", () => {
+  withUnitDir((dir) => {
+    writeFileSync(join(dir, "out.json"), "[]");
+    const run = startRun({ phase: "base", unitDir: dir });
+    recordStep(
+      run,
+      okStep({ step: "semantic-dedup", artifact: "out.json", reason: "2 group(s) left uncut" }),
+    );
+    recordStep(run, okStep({ step: "tables", artifact: "out.json" }));
+    finishRun(run);
+    const { ok, notes } = verifyRun(readRun(dir));
+    assert.equal(ok, true, "a reason on an ok step is not a problem");
+    assert.deepEqual(notes, ["semantic-dedup: 2 group(s) left uncut"]);
+  });
+});
+
+test("the reason for unanswered work is null when everything was answered", () => {
+  assert.equal(unansweredReason([], "gap(s) were neither filled nor declined", "x.json"), null);
+  assert.equal(unansweredReason(undefined, "gap(s)", "x.json"), null);
+  assert.equal(
+    unansweredReason(["a", "b"], "gap(s) were neither filled nor declined", '"unfilled" in x.json'),
+    '2 gap(s) were neither filled nor declined; listed in "unfilled" in x.json',
+  );
 });

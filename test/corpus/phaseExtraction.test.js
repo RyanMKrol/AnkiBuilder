@@ -337,6 +337,29 @@ test("the adversary's gaps are surfaced, because nobody reads a JSON file they w
   });
 });
 
+test("the run's notes are printed, because a reason that is only in the report is not read", () => {
+  return withChapter(({ extract }) => {
+    const logged = [];
+    extract(
+      {
+        ...stubAgents,
+        fillCoverageGaps: () => ({ items: [], declined: [], unfilled: ["いぬ"], skipped: false }),
+        deduplicateCorpus: (input) => ({
+          ...stubAgents.deduplicateCorpus(input),
+          unaccounted: [{ group: 1, reason: "no verdict returned" }],
+        }),
+      },
+      (line) => logged.push(line),
+    );
+    const text = logged.join("\n");
+    assert.match(
+      text,
+      /\[phase:base\] note: gap-filler: 1 gap\(s\) were neither filled nor declined/,
+    );
+    assert.match(text, /\[phase:base\] note: semantic-dedup: 1 look-alike group\(s\)/);
+  });
+});
+
 test("the phase's backward judge is handed every earlier unit, extras included", () => {
   // It never was: Lessons 17 to 20 each ran it against zero prior cards, which is how Lesson 20
   // re-carded ごふん and じゅっぷん from Lesson 3's extras without a flag.

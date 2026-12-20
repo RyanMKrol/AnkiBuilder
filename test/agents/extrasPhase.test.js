@@ -656,3 +656,32 @@ test("the closing line asks the unit whether prepare left it reviewable", () => 
     assert.deepEqual(unitReadyForReview(ctx.unitDir).why, ["romanization failed (usage limit)"]);
   });
 });
+
+test("verdicts a deduplicator did not return are counted on its step and in the notes", () => {
+  withUnit((ctx) => {
+    const { run: report, verdict } = runWith(ctx, {
+      deduplicateCorpus: (input) => ({
+        ...cuttingDedups.deduplicateCorpus(input),
+        unaccounted: [{ group: 2, reason: "no verdict returned" }],
+      }),
+      deduplicateAgainstEarlier: (input) => ({
+        ...cuttingDedups.deduplicateAgainstEarlier(input),
+        unaccounted: [{ candidate: 1 }, { candidate: 4 }, { candidate: 5 }],
+      }),
+    });
+    const reasonOf = (id) => report.steps.find((s) => s.step === id).reason;
+    assert.match(reasonOf("semantic-dedup"), /1 look-alike group\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /3 candidate\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /"unaccounted" in candidates\//);
+    assert.equal(verdict.ok, true, "reported, never fatal");
+    assert.ok(verdict.notes.some((n) => n.startsWith("backward-dedup: 3 candidate")));
+  });
+});
+
+test("a deduplicator that answered for everything leaves its step without a reason", () => {
+  withUnit((ctx) => {
+    const { run: report } = runWith(ctx, cuttingDedups);
+    assert.equal(report.steps.find((s) => s.step === "semantic-dedup").reason, null);
+    assert.equal(report.steps.find((s) => s.step === "backward-dedup").reason, null);
+  });
+});

@@ -741,7 +741,9 @@ What is built, newest last:
       refuses an extras unit that is already built before it spends anything, cleans up after a
       failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
       reviewable. The gap filler's cards go through the reconciler's per-item repairs (category,
-      volunteered fields, unique id) like every other card.
+      volunteered fields, unique id) like every other card. A coverage adversary that returns no
+      enumeration is asked once more and then stops the phase, and the counts of gaps left unfilled
+      and of dedup verdicts not returned are printed as notes.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline

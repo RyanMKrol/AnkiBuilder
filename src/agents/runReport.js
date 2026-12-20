@@ -166,6 +166,20 @@ export function clearUnfinishedRun(unitDir, files) {
   return removed;
 }
 
+/**
+ * The `reason` for a step whose role left part of its work unanswered, or null when it answered all
+ * of it. `left` is the list the role's own code already keeps (a dedup's `unaccounted`, the gap
+ * filler's `unfilled`), `what` says what one entry is and what became of it, and `artifact` is where
+ * the list can be read.
+ *
+ * Those lists were written to the candidate artifacts and nowhere else, so a judge that answered for
+ * three groups out of five reported ok and looked the same as one that answered for all five. Shared
+ * by both phases so the wording cannot drift between them.
+ */
+export function unansweredReason(left, what, artifact) {
+  return left?.length ? `${left.length} ${what}; listed in ${artifact}` : null;
+}
+
 function artifactPath(unitDir, artifact) {
   return isAbsolute(artifact) ? artifact : join(unitDir, artifact);
 }
@@ -207,6 +221,10 @@ export function verifyRun(run, { unitDir = run?.unitDir, requiredSteps = [] } = 
       notes.push(`${step.step}: skipped${step.reason ? ` (${step.reason})` : ""}`);
       continue;
     }
+    // An ok step that still had something to say: a repair it made, an answer a role left out. The
+    // reason was only ever written into the report, and the report is a file nobody opens when the
+    // run says ok. As a note it is printed by every caller that prints notes.
+    if (step.reason) notes.push(`${step.step}: ${step.reason}`);
     if (!step.artifact) continue;
     const path = artifactPath(unitDir, step.artifact);
     if (!existsSync(path)) {

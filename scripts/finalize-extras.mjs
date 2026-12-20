@@ -23,9 +23,16 @@ import { existsSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { finalizeExtrasPlan, postPrepareSeed } from "../src/cards/finalizeExtras.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const REPO = resolve(join(dirname(fileURLToPath(import.meta.url)), ".."));
 const args = process.argv.slice(2);
+// An unknown flag stops the run here. `--dry-run` used to match nothing and run `prepare`.
+checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--dry", "--force", "--force-delivered"],
+  valueFlags: ["--seed"],
+});
 const dry = args.includes("--dry");
 const force = args.includes("--force");
 const forceDelivered = args.includes("--force-delivered");

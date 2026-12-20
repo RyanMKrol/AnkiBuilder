@@ -15,8 +15,17 @@
 //   ... --keep <n>                                       how many to keep per unit (default 5)
 import { readdirSync, statSync, unlinkSync } from "fs";
 import { join, relative, resolve } from "path";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const args = process.argv.slice(2);
+// An unknown flag stops the run here. The directories are whatever is left once the flags and
+// --keep's value are taken out; the old filter got that wrong with no --keep and dropped the
+// directory the caller named, so `<unitDir> --apply` pruned every backup under output/.
+const { positional: dirs } = checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--apply"],
+  valueFlags: ["--keep"],
+});
 const apply = args.includes("--apply");
 const keepAt = args.indexOf("--keep");
 const keep = keepAt === -1 ? 5 : Number(args[keepAt + 1]);
@@ -24,7 +33,6 @@ if (!Number.isInteger(keep) || keep < 0) {
   console.error("--keep needs a non-negative integer");
   process.exit(1);
 }
-const dirs = args.filter((a, i) => !a.startsWith("--") && i !== keepAt + 1);
 const roots = (dirs.length > 0 ? dirs : ["output"]).map((d) => resolve(d));
 
 // dir -> [{ path, mtimeMs }]

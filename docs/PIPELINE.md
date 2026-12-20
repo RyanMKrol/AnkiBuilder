@@ -2597,6 +2597,10 @@ radius is nothing like it. Chapter extraction, whose misses are silent and unrec
 share a knob with the pedagogical sort, which is a permutation that is checked mechanically and fails
 open.
 
+The one retry waits five seconds before it spawns again (`ANKI_BUILDER_LLM_RETRY_DELAY_MS` changes
+that), because the failures it exists for are still in force a moment later. A quota refusal is
+never retried and never waits.
+
 Resolution order, most specific wins:
 
 ```

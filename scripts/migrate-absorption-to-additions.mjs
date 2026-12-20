@@ -22,6 +22,8 @@
 // Usage:
 //   node scripts/migrate-absorption-to-additions.mjs --dry
 //   node scripts/migrate-absorption-to-additions.mjs
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";

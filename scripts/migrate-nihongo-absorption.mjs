@@ -44,6 +44,8 @@
 //   node scripts/migrate-nihongo-absorption.mjs            plan only, touches nothing
 //   node scripts/migrate-nihongo-absorption.mjs --apply    do it
 //   ... --endpoint http://127.0.0.1:8765
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync } from "fs";
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";

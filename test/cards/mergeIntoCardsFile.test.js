@@ -20,7 +20,11 @@ function withCards(items, meta, fn) {
   const path = join(dir, "cards.json");
   writeFileSync(
     path,
-    JSON.stringify({ meta: { targetLanguage: "ja", ...meta }, items }, null, 2) + "\n",
+    JSON.stringify(
+      { meta: { targetLanguage: "ja", sourceType: "epub", ...meta }, items },
+      null,
+      2,
+    ) + "\n",
   );
   try {
     return fn(path, () => JSON.parse(readFileSync(path, "utf-8")), dir);

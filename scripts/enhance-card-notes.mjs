@@ -17,6 +17,8 @@
 // `assemble`, which chains into it) already runs the pass for that lesson. Reach for this only to
 // backfill or re-run a book. The bare form REWRITES EVERY LESSON, including finished ones; prefer
 // --only <unit> unless you really mean the whole book.
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { existsSync } from "fs";
 import { lessonUnits, enhanceLessonNotes } from "../src/cards/crossLessonNotes.js";
 

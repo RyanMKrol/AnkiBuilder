@@ -190,10 +190,17 @@ One more thing to do before you hand the link over, which is not the watcher's j
 
   **Read the three tiers, don't just read the exit code.** `FAIL` blocks: fix it. `ACK` is a real
   finding whose resolution is a judgement, and it blocks only while instances are _unreviewed_ —
-  decide each one, then record the decision with `node scripts/preflight.mjs --all --accept --note
-  "<why>"`, which writes the collection's `.preflight-accepted.json`. `INFO` never blocks. Never
-  accept a finding you have not actually looked at: the whole point of the tier is that the number
-  it prints is instances nobody has judged yet.
+  decide each one, then record the decision with `node scripts/preflight.mjs <collection-dir>
+  --only <check-id> --accept --note "<why>"`, which writes that collection's
+  `.preflight-accepted.json`. The report prints this command, filled in, under each unreviewed
+  finding. `--accept` records whatever the run reported, so name the collection and the check:
+  `--all --accept` records every unreviewed ACK finding in every collection under one note,
+  including checks you never looked at. `INFO` never blocks. Never accept a finding you have not
+  actually looked at: the whole point of the tier is that the number it prints is instances nobody
+  has judged yet.
+
+  A check id, scope or flag preflight does not know exits 2 and lists the valid ones. It used to
+  run nothing and print `preflight clean`.
 
 - **Do not run a build or a test suite while someone is editing in the dashboard.** The pre-push
   hook snapshots `output/`, `.anki-builder/` and `anki-backups/` around the test run to catch a test
@@ -402,6 +409,11 @@ nothing, while its own header warned in capitals that it spends real money. A cl
 script that says it spends money reads as money spent, and the only symptom was that no card had an
 `audio` field. Before reporting a stage done, count the thing it was supposed to produce: clips on
 disk, cards with the field set, units in the package build's own line.
+
+**The dry flag is `--dry`, and a flag a script does not know stops it.** The scripts that spend,
+delete or touch Anki exit non-zero with `unknown flag <flag>. Nothing was done.` and the list of
+flags they do know. `--dry-run` used to match nothing, so `build-extras.mjs ... --dry-run` ran the
+paid phase. `--help` on any of them prints the usage and does nothing else.
 
 **Do not report a lesson to the user until `assemble` has returned.** Its last line is
 `prepare: <runDir> is ready for the corpus review` — that, not `wrote corpus with N item(s)`, is the
@@ -1411,7 +1423,9 @@ anki-builder deck --book-dir output/courses/<course-slug>   # merge a course
 npm run preflight                                    # every collection under output/
 node scripts/preflight.mjs <collection-dir>          # just one (book, course, or templates/<n>/<lang>)
 node scripts/preflight.mjs --all --verbose           # print the checks that passed too
-node scripts/preflight.mjs --all --accept --note "…" # record the ACK findings you have judged
+node scripts/preflight.mjs <collection-dir> --only <check-id> --accept --note "…"
+                                                     # record the ACK findings you have judged:
+                                                     # that check, in that collection, no others
 npm run check                                        # ci + validate:decks + preflight, before a deliver
 ```
 

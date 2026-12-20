@@ -48,6 +48,7 @@ import {
 import { appendJournal, loggedRunner } from "../src/remaster/journal.js";
 import { writeFileAtomic } from "../src/util/atomicWrite.js";
 import { chunk } from "../src/util/chunk.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const EXIT_STOPPED = 1;
 const EXIT_UNSETTLED = 3;
@@ -380,6 +381,14 @@ function status(paths) {
 }
 
 async function main() {
+  // An unknown flag stops the run here: `--limt 40` used to be ignored, and the paid read then ran
+  // on every picture. Exit 2, like the usage error below: 1 means `settle` stopped.
+  checkScriptArgs(process.argv.slice(2), {
+    script: import.meta.url,
+    flags: ["--allow-unsettled"],
+    valueFlags: ["--reading", "--limit", "--batch", "--concurrency", "--out"],
+    exitCode: 2,
+  });
   const { command, book, flags } = parseArgs(process.argv.slice(2));
   if (!command || !book) {
     console.log(

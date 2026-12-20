@@ -578,7 +578,9 @@ What is built, newest last:
       disturb); a human unsuspend is respected forever via the per-ordinal `dir-suspended::<ord>`
       tag. Applying it to already-delivered notes is opt-in AND **currently refused**, gated on two
       unrun behaviour probes it names. Stated consequence: the `.apkg` keeps both card rows, so it no
-      longer reproduces the delivered deck card-for-card
+      longer reproduces the delivered deck card-for-card. The cards schema validates the field as a
+      list of whole numbers from 0 up; until 2026-12-20 it rejected every value, `[1]` included,
+      because the validator had no branch for an array on a card
 - [x] A notes truth-check at Gate 1 (`note-claims`): every note asserting a decomposition,
       derivation, distinction or identity, with — for each target-script form the claim names —
       whether this collection teaches a card for it. Deterministic list, human verdict. Every other

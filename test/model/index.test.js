@@ -9,6 +9,7 @@ import {
   libraryHome,
   runPaths,
   isKnownProvenanceField,
+  itemPropertySchemas,
 } from "../../src/model/index.js";
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url)); // test/model/
@@ -635,4 +636,87 @@ test("fillInBlank survives the corpus, and an unrecognised field is distinguisha
   assert.equal(isKnownProvenanceField("fillsGap"), true);
   assert.equal(isKnownProvenanceField("fillInBlank"), false, "a card property is not provenance");
   assert.equal(isKnownProvenanceField("ttsText"), false);
+});
+
+// One valid value for a declared property, built from the declaration alone. A type this does not
+// know throws, so a property declared with a new type cannot slip past the tests below unsampled.
+function sampleFor(name, propSchema) {
+  if (propSchema.enum) return propSchema.enum[0];
+  const type = Array.isArray(propSchema.type) ? propSchema.type[0] : propSchema.type;
+  if (type === "string") return "x";
+  if (type === "boolean") return true;
+  if (type === "number") return 1.5;
+  if (type === "integer") return Math.max(1, propSchema.minimum ?? 1);
+  if (type === "object") return {};
+  if (type === "array") return [sampleFor(`${name}[]`, propSchema.items ?? { type: "string" })];
+  throw new Error(`no sample value for ${name}: type ${JSON.stringify(propSchema.type)}`);
+}
+
+function fullyPopulatedItem(kind) {
+  const declared = itemPropertySchemas(kind);
+  const item = {};
+  for (const [name, propSchema] of Object.entries(declared))
+    item[name] = sampleFor(name, propSchema);
+  return { item, declared };
+}
+
+test("validateCards - a card carrying EVERY declared property validates", () => {
+  // `dirSuspended` was declared as an array and no value could satisfy it, because the validator
+  // only knew `typeof`. Filling in every declared property is what catches the next one.
+  const { item, declared } = fullyPopulatedItem("cards");
+  assert.ok(Object.keys(declared).length > 30, "the cards item schema was read");
+  assert.deepEqual(Object.keys(item).sort(), Object.keys(declared).sort());
+  assert.deepEqual(item.dirSuspended, [1]);
+  assert.doesNotThrow(() => validateCards({ meta: BASE_META, items: [item] }));
+});
+
+test("validateCorpus - a corpus item carrying EVERY declared property validates", () => {
+  const { item, declared } = fullyPopulatedItem("corpus");
+  assert.ok(Object.keys(declared).length > 15, "the corpus item schema was read");
+  assert.deepEqual(Object.keys(item).sort(), Object.keys(declared).sort());
+  assert.doesNotThrow(() => validateCorpus({ meta: BASE_META, items: [item] }));
+});
+
+test("itemPropertySchemas - hands out a copy and refuses an unknown schema", () => {
+  const declared = itemPropertySchemas("cards");
+  delete declared.dirSuspended;
+  assert.ok(itemPropertySchemas("cards").dirSuspended, "the schema itself is untouched");
+  assert.throws(() => itemPropertySchemas("decks"), /unknown schema/);
+});
+
+const CARD = { id: "a", english: "A", category: "Shopping", target: "あ", pronunciation: "a" };
+const cardsWith = (extra) => ({ meta: BASE_META, items: [{ ...CARD, ...extra }] });
+
+test("validateCards - dirSuspended accepts a list of template ordinals", () => {
+  assert.doesNotThrow(() => validateCards(cardsWith({ dirSuspended: [1] })));
+  assert.doesNotThrow(() => validateCards(cardsWith({ dirSuspended: [0, 1] })));
+  assert.doesNotThrow(() => validateCards(cardsWith({ dirSuspended: [] })));
+});
+
+test("validateCards - dirSuspended that is not an array is rejected", () => {
+  assert.throws(() => validateCards(cardsWith({ dirSuspended: 1 })), /must be of type array/);
+  assert.throws(() => validateCards(cardsWith({ dirSuspended: "1" })), /must be of type array/);
+  assert.throws(
+    () => validateCards(cardsWith({ dirSuspended: { 0: 1 } })),
+    /must be of type array/,
+  );
+});
+
+test("validateCards - a wrong element inside dirSuspended is rejected", () => {
+  assert.throws(
+    () => validateCards(cardsWith({ dirSuspended: ["1"] })),
+    /Element 0 of dirSuspended in items\[0\] must be of type integer/,
+  );
+  assert.throws(
+    () => validateCards(cardsWith({ dirSuspended: [0, 1.5] })),
+    /Element 1 of dirSuspended in items\[0\] must be of type integer/,
+  );
+  assert.throws(
+    () => validateCards(cardsWith({ dirSuspended: [null] })),
+    /must be of type integer/,
+  );
+  assert.throws(
+    () => validateCards(cardsWith({ dirSuspended: [-1] })),
+    /Element 0 of dirSuspended in items\[0\] must be at least 0/,
+  );
 });

@@ -363,12 +363,23 @@ const CARDS_SCHEMA = {
 // Supports a single type string ("string") or a list of allowed types
 // (["string", "null"]) for nullable fields — "null" matches only literal null,
 // since typeof null === "object" would otherwise be a silent landmine.
+//
+// "array" and "integer" are JSON Schema types that `typeof` never returns, so each needs its own
+// branch. Without them a property declared `{ type: "array" }` could not be satisfied by any value
+// at all: `dirSuspended: [1]`, the field the card-authoring reference tells authors to set, was
+// rejected with "must be of type array".
 function matchesType(value, type) {
   if (Array.isArray(type)) {
     return type.some((t) => matchesType(value, t));
   }
   if (type === "null") {
     return value === null;
+  }
+  if (type === "array") {
+    return Array.isArray(value);
+  }
+  if (type === "integer") {
+    return Number.isInteger(value);
   }
   return typeof value === type;
 }
@@ -486,15 +497,34 @@ function validateItemObject(arrayKey, index, item, itemSchema) {
     }
 
     if (propSchema) {
+      const where = `Property ${key} in ${arrayKey}[${index}]`;
       if (propSchema.type && !matchesType(value, propSchema.type)) {
-        throw new Error(
-          `Property ${key} in ${arrayKey}[${index}] must be of type ${typeLabel(propSchema.type)}`,
-        );
+        throw new Error(`${where} must be of type ${typeLabel(propSchema.type)}`);
       }
       if (propSchema.enum && !propSchema.enum.includes(value)) {
-        throw new Error(
-          `Property ${key} in ${arrayKey}[${index}] must be one of: ${propSchema.enum.join(", ")}`,
-        );
+        throw new Error(`${where} must be one of: ${propSchema.enum.join(", ")}`);
+      }
+      if (propSchema.minimum !== undefined && typeof value === "number") {
+        if (value < propSchema.minimum) {
+          throw new Error(`${where} must be at least ${propSchema.minimum}`);
+        }
+      }
+      // An array-valued item property (`dirSuspended`) has its elements checked the same way the
+      // top-level `items` array has: type first, then the bound.
+      if (Array.isArray(value) && propSchema.items) {
+        value.forEach((element, at) => {
+          const which = `Element ${at} of ${key} in ${arrayKey}[${index}]`;
+          const elementSchema = propSchema.items;
+          if (elementSchema.type && !matchesType(element, elementSchema.type)) {
+            throw new Error(`${which} must be of type ${typeLabel(elementSchema.type)}`);
+          }
+          if (elementSchema.enum && !elementSchema.enum.includes(element)) {
+            throw new Error(`${which} must be one of: ${elementSchema.enum.join(", ")}`);
+          }
+          if (elementSchema.minimum !== undefined && element < elementSchema.minimum) {
+            throw new Error(`${which} must be at least ${elementSchema.minimum}`);
+          }
+        });
       }
     }
   }
@@ -508,6 +538,21 @@ function validateItemObject(arrayKey, index, item, itemSchema) {
  */
 export function corpusItemFields() {
   return Object.keys(CORPUS_SCHEMA.properties.items.items.properties);
+}
+
+/**
+ * What each schema declares for one item, keyed by property name. A copy, so a caller cannot edit
+ * the schema through it.
+ *
+ * It exists for the test that fills in EVERY declared property and checks the result validates.
+ * A property can be declared in a way the validator has no branch for, and then no value satisfies
+ * it; that is how `dirSuspended` shipped unusable. Reading the declarations from here rather than
+ * from a list in the test is what makes the next such property fail on the day it is added.
+ */
+export function itemPropertySchemas(kind) {
+  const schema = kind === "corpus" ? CORPUS_SCHEMA : kind === "cards" ? CARDS_SCHEMA : null;
+  if (!schema) throw new Error(`itemPropertySchemas: unknown schema "${kind}"`);
+  return JSON.parse(JSON.stringify(schema.properties.items.items.properties));
 }
 
 /**

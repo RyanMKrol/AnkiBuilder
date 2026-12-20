@@ -55,12 +55,13 @@ inherits them rather than replacing them. Two consequences worth knowing before 
 
 - **They are partly tracked, and `.gitignore` is deliberate about which half.** The generated bulk
   (audio, images, `.apkg`, `.bak`, the chapter cache) stays out of git; the hand-reviewed JSON does
-  not. 93 files under `output/` (`cards.json`, `corpus.json`, `book.json`, `course.json`,
-  `anki-delivered.json`, `.preflight-accepted.json`) and 20 under `.anki-builder/` (the dedup
-  corpora, `conventions.md`, `taught-index.json`) are versioned, and git is the only backup they
-  have. Read the comments in `.gitignore` before editing it: the exclusion is written as
+  not. The JSON under `output/` (`cards.json`, `corpus.json`, `book.json`, `course.json`,
+  `anki-delivered.json`, `.preflight-accepted.json`) and under `.anki-builder/` (the dedup
+  corpora, `conventions.md`, `taught-index.json`) is versioned, and git is the only backup it
+  has. `git ls-files output .anki-builder | wc -l` gives the current count, which grows with every
+  chapter. Read the comments in `.gitignore` before editing it: the exclusion is written as
   `/output/**` followed by a directory re-include precisely because git never descends into an
-  excluded directory, so the obvious `/output` entry would silently un-track all 93.
+  excluded directory, so the obvious `/output` entry would silently un-track every one of them.
 - **A field belongs in BOTH schemas or neither.** `corpus.json` and `cards.json` have separate
   declarations in `src/model/index.js`, and a field one knows and the other does not produces a build
   that gets most of the way and then dies at a write. That happened four times in one day:
@@ -225,11 +226,10 @@ without any content comparison.
 1. `git checkout main && git pull` — **always** sync `main` first, so the new branch is based
    on the latest work and never a stale local `main`.
 2. Create a fresh branch off `main`.
-3. Read `README.md` (current state), `SKILL.md` if the change is anywhere near the operator
-   procedure, and the LIMITATIONS entries the change touches.
+3. Read `README.md` (current state), and `SKILL.md` if the change is anywhere near the operator
+   procedure.
 4. Make the change, keeping it atomic.
-5. Update docs in the same commit (golden rule 3), including any LIMITATIONS entry the change
-   creates or resolves.
+5. Update docs in the same commit (golden rule 3).
 6. **Run `npm run ci`.** Format, lint, test and build all pass, plus whatever empirical check the
    change calls for (`npm run validate:decks`, `npm run preflight`) — those two are deliberately
    not in CI, because CI has no deck data: the audio and caches those checks read are gitignored,

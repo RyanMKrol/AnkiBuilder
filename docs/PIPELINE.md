@@ -2693,9 +2693,10 @@ editing. Actions are per-lesson and link to the **unit-scoped** views:
   page with no ~16 MB Artifact ceiling. No editing.
 - **Review** — `GET /review/:type/:id` (whole deck) or `GET /review/:type/:id/:unit` (one lesson)
   (`renderReviewPage`): the guided, editable per-stage workflow (see
-  [Dashboard editing](#dashboard-editing-serve-editable-by-default) below). Corpus is English-only,
-  translate adds target + romaji, audio adds players + generate/pick + **Mark done**; provenance flags
-  badge on every stage. An out-of-range `:unit` (no matching lesson) 404s.
+  [Dashboard editing](#dashboard-editing-the-review-view-review-editable-by-default) below). The
+  corpus stage shows English, target and romaji in one table; the audio stage adds players,
+  generate/pick and **Mark done**; provenance flags badge on both. An out-of-range `:unit` (no
+  matching lesson) 404s.
 - **Card faces** — `GET /faces/:type/:id` (whole deck) or `GET /faces/:type/:id/:unit` (one lesson)
   (`renderFacesPage`, linked from the Review lede): every card rendered through the note type's real
   `qfmt`/`afmt` (`src/deck/cardTemplates.js`) and real CSS (`src/deck/cardStyles.js`), against the

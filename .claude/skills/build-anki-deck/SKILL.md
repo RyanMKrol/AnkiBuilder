@@ -583,8 +583,8 @@ the file is a deliberate choice you make, not something the build does for you.
 **A paradigm you find in an image is BASE-lesson work, and gate 1 is your only chance at it.** Audit
 it cell by cell against the built cards now, before you hand the link over, and add whatever is
 missing: a chapter's own grammar table belongs in the lesson that teaches it, and nothing may be added
-after the reviewer signs off. Sending it to the Step 3b brief instead is too late by two gates. Step 3b
-is for drilling what the lesson already teaches, not for the teaching the extraction dropped.
+after the reviewer signs off. Leaving it for Step 3b is too late: Step 3b is for drilling what the
+lesson already teaches, not for the teaching the extraction dropped.
 
 This is not hypothetical. Lesson 15's ます→dictionary-form chart (the whole grammar point of the
 chapter) reached gate 1 with seven of its ten cells uncarded, including both irregular verbs, because
@@ -593,8 +593,7 @@ the extraction applied its paradigm-table restraint rule to a group the chart it
 overrides an irregular cell.
 
 **Report what you find WITH the review link**, so the reviewer signs off gate 1 knowing whether the
-chapter taught anything the cards cannot have covered. Transcribe any load-bearing figure into the
-Step 3b brief as well, so the drill pass can build on it. Full procedure for the cell-by-cell method:
+chapter taught anything the cards cannot have covered. Full procedure for the cell-by-cell method:
 [extras-pass](references/extras-pass.md).
 
 **Check the target against its own romaji, because a scanned book's kana can be WRONG.** This book's
@@ -641,7 +640,8 @@ whose chapter is not cached), so a whole-book answer comes free with the gate. R
 you want one unit's answer while the chapter is in front of you.
 
 `<chapterFile>` is the cached chapter XHTML the extraction model itself read
-(`.anki-builder/epubs/<hash>/chapters/<n>.xhtml`); `<unitDir>` is the folder holding `cards.json`.
+(`.anki-builder/epubs/<hash>/cache-v2/chapters/<n>.xhtml`); `<unitDir>` is the folder holding
+`cards.json`.
 It pulls every headword + gloss out of the chapter's `<table class="voca">` blocks, sub-rows
 included, and reports the ones no card's `target` contains.
 
@@ -790,11 +790,13 @@ Open the lesson's **Review** view on the dashboard (distinct from the read-only 
 /faces/<type>/<collection-slug>/<unit>       the card-face preview, read-only
 ```
 
-`<n>` in the chapter view is the lesson number, the same one the unit view and every script use
-(`/chapter/book/my-book-slug/17` is Lesson 17 and its extras). It is never the book's internal file
-number (`meta.chapterNumber`, 47 for Busy People's Lesson 21). Until 2026-10-11 the page filtered on
-that file number while its Mark done posted the lesson number, so the page loaded only at the file
-number and Mark done then reported "no units found for this chapter".
+`<n>` in the chapter view is the unit FOLDER number, the `N` in `chapter-N`, the same one the unit
+view and every script use (`/chapter/book/my-book-slug/17` is `chapter-17` and `chapter-17-extras`).
+It is never the book's internal file number (`meta.chapterNumber`, 47 for Busy People's Lesson 21).
+It is not the book's lesson number either: folders are numbered from 0 in the order they were built,
+and the two agree in Busy People Book 1 only because `chapter-0` holds its front matter. Until
+2026-10-11 the page filtered on that file number while its Mark done posted the folder number, so the
+page loaded only at the file number and Mark done then reported "no units found for this chapter".
 
 **`<type>` is the ADAPTER name — `book`, `course` or `template` — not the folder under `output/`.**
 The directories are `output/epubs/…`, `output/courses/…`, `output/templates/…`, and guessing `epubs`
@@ -867,7 +869,7 @@ because a word re-taught in a new role is a legitimate card and only someone rea
 
 Run `npm run preflight` before you hand over the link. Its INFO checks name what the columns cannot:
 `answerable-alone` (a reply-shaped English with no scene), `production-length` (a Production face
-over 60 characters), `near-siblings` (one sentence frame drilled three times with a swapped name),
+of 60 characters or more), `near-siblings` (one sentence frame drilled three times with a swapped name),
 `romaji-style`, `inline-romaji` and `place-name-card` (a word card like えびすえき, a name plus a
 place noun, which should be excluded in favour of the common noun). Each names a shape and leaves the verdict to you; re-run with
 `--verbose` to see the actual cards.
@@ -1070,8 +1072,9 @@ node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <lang> --dry
 node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <lang>
 ```
 
-**`<chapterNumber>` here is the UNIT number, not the spine number.** `chapter-16` is 16, even though
-its `meta.chapterNumber` is spine file 38 and that is the number `assemble --lesson` resolved. Pass
+**`<chapterNumber>` here is the unit FOLDER number, not the spine number and not the book's lesson
+number.** `chapter-16` is 16, even though its `meta.chapterNumber` is spine file 38 and that is the
+number `assemble --lesson` resolved. Pass
 the spine number and it now tells you which unit you meant and what to type instead, rather than
 reporting `no units found for this chapter` and leaving you to work out that a chapter has two
 numbers.
@@ -1186,7 +1189,8 @@ a field on it needs no ceremony at all. What no button offers is the reverse of 
 unit back out of the shipping deck, run `node scripts/undone-unit.mjs <runDir>` (backs up
 `cards.json`, clears `meta.done`, rebuilds the collection without it). That is the whole recovery
 path for a mis-clicked Mark done, and it stops at the package: cards already delivered to Anki stay
-in the live collection, so the script asks for `--force` on a delivered collection.
+in the live collection, so the script asks for `--force-delivered` on a delivered collection (a
+bare `--force` is refused).
 
 **The exception: a FIELD-ONLY fix across many done units, edited on disk.** A deck-wide correction
 (adding disambiguation cues to a dozen colliding cards, excluding a duplicate that breaks the build)
@@ -1286,7 +1290,7 @@ check worth doing. The per-card listing only shows ADDS, so counting its lines r
 even when field edits are about to be pushed. On Lesson 19 that nearly hid seven collision cues
 written onto earlier chapters' cards. An update is in place by GUID and keeps scheduling.
 
-A deliver can stop on one of four guardsA deliver can stop on one of four guards, and none of them is a reason to reach for a flag without
+A deliver can stop on one of four guards, and none of them is a reason to reach for a flag without
 reading: the parent deck was renamed (the lookup found no notes where the marker says a delivery
 happened); more than 10% of the previously-delivered cards no longer resolve; more than 200 notes
 would be ADDED at once (`--allow-bulk-add` after reading the dry run); or the pre-delivery backup did
@@ -1443,7 +1447,7 @@ node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang> [--d
 ⚠️ Spends one Opus call. Runs the deterministic checks, gathers the agent transcripts, and hands
 both plus the chapter itself to a role pinned above every role that produced it. Six fixed
 questions, all of which must be answered. Exit 1 on a blocker. Step 3c is where it belongs in the
-flow, after gate 2 and before any audio is bought.
+flow: once at each corpus gate, and before any audio is bought.
 
 ### Read what the adversary taught you about the other passes
 
@@ -1537,8 +1541,9 @@ Checks every `corpus.json`/`cards.json` under `output/` against `src/model/index
 non-zero on the first invalid file, listing them all. Worth running after any hand-edit and before
 handing over a review link — a hand-authored unit (an extras unit above all) skips the stages that
 would normally shape its fields, and the dashboard only reports the breakage one field at a time when
-the reviewer clicks a gate. Deliberately NOT part of `npm run ci`: `/output` is gitignored, so CI has
-no deck data to check.
+the reviewer clicks a gate. Deliberately NOT part of `npm run ci`: the deck JSON is tracked, but the
+audio, images and chapter cache are gitignored, so a fresh clone has too little deck data for the
+check to mean anything there.
 
 ### Restyle a deck's font
 

@@ -3,9 +3,9 @@
 A CLI that turns vocabulary — from a real-life lesson, a book, or a ready-made word list — into a
 studyable Anki deck, complete with translations, pronunciation guides, and spoken audio.
 
-> **Status:** built autonomously by an implementation harness (`.harness/`), one verified task at
-> a time. See [`.harness/README.md`](./.harness/README.md) for how it's built, or
-> [Implementation status](#implementation-status) below for what's done.
+> **Status:** see [Implementation status](#implementation-status) below for what's done. The
+> project was first built by an autonomous harness (`.harness/`), which is retired: work now
+> happens by hand or in ordinary agent sessions, following [`CLAUDE.md`](./CLAUDE.md).
 
 ## How it works
 
@@ -351,8 +351,8 @@ per unit) ages them out.
 
 ### The final review: `node scripts/final-review.mjs`
 
-One Opus pass over a finished chapter, after both corpus gates and before any audio is bought. It is
-the step that reads the CHAPTER against the built cards, which is the question the other loops do
+One Opus pass at each corpus gate: on the base unit before its review is signed off, and on both
+units after the extras review, before any audio is bought. It is the step that reads the CHAPTER against the built cards, which is the question the other loops do
 not ask: `preflight` computes facts and declines to judge them, the coverage adversary re-derives
 the chapter's items for a code-side diff, the learning pass attributes a reviewer's edits back to a
 role. All of them are narrow on purpose.
@@ -503,9 +503,9 @@ operator has to override on the day it lands is worse than no gate.
 
 - [`docs/PIPELINE.md`](./docs/PIPELINE.md) — how each stage works internally: dedup logic, prompt
   wiring, caching, file formats.
-- [`.harness/docs/HARNESS.md`](./.harness/docs/HARNESS.md) — the autonomous build loop that
-  develops this project.
-- [`CLAUDE.md`](./CLAUDE.md) — working conventions for contributing (by hand or via the harness).
+- [`CLAUDE.md`](./CLAUDE.md): working conventions for contributing.
+- [`.harness/docs/HARNESS.md`](./.harness/docs/HARNESS.md): the retired build loop that first
+  built this project, kept as a historical record.
 
 ## Implementation status
 

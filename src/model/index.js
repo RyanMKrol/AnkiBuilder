@@ -157,9 +157,16 @@ const CORPUS_SCHEMA = {
 
 const CARDS_SCHEMA = {
   type: "object",
+  // The same four fields the corpus schema requires, at both levels. They were optional here, so
+  // `validateCards({})` passed, while `unitLanguage` (src/audit/units.js) and the spacing check
+  // both rely on the schema failing a unit that declares no language. Every cards.json on disk
+  // carried all four when they became required (2026-12-20), so this turned a coincidence into a
+  // rule without touching a deck.
+  required: ["meta", "items"],
   properties: {
     meta: {
       type: "object",
+      required: ["targetLanguage", "sourceType"],
       properties: {
         targetLanguage: { type: "string" },
         sourceType: {

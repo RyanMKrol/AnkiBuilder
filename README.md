@@ -459,7 +459,9 @@ node scripts/preflight.mjs --all --accept --note "why this instance is fine"
 ```
 
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
-commands can no longer disagree about which directories are units.
+commands can no longer disagree about which directories are units. Both schemas require `meta`,
+`items`, `meta.targetLanguage` and `meta.sourceType`. `cards.json` used to require none of them, so
+an empty object validated.
 
 `npm run check` is `ci && validate:decks && preflight`: the full gate over tracked code and on-disk
 deck state. Run it before handing over a review link and before a deliver. It is deliberately NOT in

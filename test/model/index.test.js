@@ -469,6 +469,7 @@ test("validateCards - missing english field fails validation", () => {
 
 test("validateCards - optional fields are allowed", () => {
   const validCards = {
+    meta: BASE_META,
     items: [
       {
         id: "1",
@@ -718,5 +719,42 @@ test("validateCards - a wrong element inside dirSuspended is rejected", () => {
   assert.throws(
     () => validateCards(cardsWith({ dirSuspended: [-1] })),
     /Element 0 of dirSuspended in items\[0\] must be at least 0/,
+  );
+});
+
+test("validateCards - meta, items, meta.targetLanguage and meta.sourceType are each required", () => {
+  // All four were optional on cards.json while the corpus schema required them, so `{}` validated
+  // and a unit with no language reached the language-dependent checks as "valid".
+  const whole = { meta: BASE_META, items: [CARD] };
+  assert.doesNotThrow(() => validateCards(whole));
+
+  assert.throws(() => validateCards({}), /Missing required property: meta/);
+  assert.throws(() => validateCards({ items: [CARD] }), /Missing required property: meta/);
+  assert.throws(() => validateCards({ meta: BASE_META }), /Missing required property: items/);
+  assert.throws(
+    () => validateCards({ meta: {}, items: [CARD] }),
+    /Missing required property in meta: targetLanguage/,
+  );
+  assert.throws(
+    () => validateCards({ meta: { sourceType: "epub" }, items: [CARD] }),
+    /Missing required property in meta: targetLanguage/,
+  );
+  assert.throws(
+    () => validateCards({ meta: { targetLanguage: "ja" }, items: [CARD] }),
+    /Missing required property in meta: sourceType/,
+  );
+});
+
+test("validateCorpus - requires the same four fields as validateCards", () => {
+  const item = { id: "a", english: "A", category: "Shopping", target: "あ" };
+  assert.throws(() => validateCorpus({}), /Missing required property: meta/);
+  assert.throws(() => validateCorpus({ meta: BASE_META }), /Missing required property: items/);
+  assert.throws(
+    () => validateCorpus({ meta: { sourceType: "epub" }, items: [item] }),
+    /Missing required property in meta: targetLanguage/,
+  );
+  assert.throws(
+    () => validateCorpus({ meta: { targetLanguage: "ja" }, items: [item] }),
+    /Missing required property in meta: sourceType/,
   );
 });

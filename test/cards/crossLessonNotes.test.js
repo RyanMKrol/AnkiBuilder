@@ -18,7 +18,12 @@ function book() {
     writeFileSync(
       join(dir, name, "cards.json"),
       JSON.stringify({
-        meta: { targetLanguage: "ja", chapterNumber: number, chapterLabel: label },
+        meta: {
+          targetLanguage: "ja",
+          sourceType: "epub",
+          chapterNumber: number,
+          chapterLabel: label,
+        },
         items,
       }),
     );
@@ -117,7 +122,12 @@ test("older lessons appear only as a gloss+target digest; recent ones in full", 
       writeFileSync(
         join(dir, `chapter-${n}`, "cards.json"),
         JSON.stringify({
-          meta: { targetLanguage: "ja", chapterNumber: n, chapterLabel: `Lesson ${n}: Things` },
+          meta: {
+            targetLanguage: "ja",
+            sourceType: "epub",
+            chapterNumber: n,
+            chapterLabel: `Lesson ${n}: Things`,
+          },
           items: [
             {
               id: `w${n}`,
@@ -391,7 +401,12 @@ test("lessonSiblings sees a corpus-only unit that lessonUnits cannot", () => {
     writeFileSync(
       join(dir, "chapter-2", "corpus.json"),
       JSON.stringify({
-        meta: { targetLanguage: "ja", chapterNumber: 3, chapterLabel: "Lesson 3: Shops" },
+        meta: {
+          targetLanguage: "ja",
+          sourceType: "epub",
+          chapterNumber: 3,
+          chapterLabel: "Lesson 3: Shops",
+        },
         items: [{ id: "d", english: "Shop", category: "Other", target: null }],
       }),
     );

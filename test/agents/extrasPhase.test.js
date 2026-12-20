@@ -8,7 +8,10 @@ import {
   REQUIRED_STEPS,
   runExtrasPhase,
   extrasUnitMeta,
+  extrasPhaseReentry,
+  unitReadyForReview,
 } from "../../src/agents/extrasPhase.js";
+import { clearUnfinishedRun } from "../../src/agents/runReport.js";
 import { readSnapshot } from "../../src/agents/snapshot.js";
 import { writeVerdicts } from "../../src/agents/imageVerdicts.js";
 
@@ -542,5 +545,114 @@ test("the snapshot is still taken after everything that adds and before anything
       snap.items.every((i) => !i.excluded),
       "the baseline holds no dedup cut",
     );
+  });
+});
+
+// --- re-entry: what build-extras does about a unit dir that already holds something -------------
+
+const timedOut = {
+  ...cuttingDedups,
+  deduplicateCorpus: () => {
+    throw new Error("claude timed out after 900000 ms");
+  },
+};
+const writeUnitFile = (ctx, name, meta) =>
+  writeFileSync(join(ctx.unitDir, name), JSON.stringify({ meta, items: [] }));
+
+test("an empty unit dir, or one that does not exist yet, just runs", () => {
+  withUnit((ctx) => {
+    assert.deepEqual(extrasPhaseReentry(ctx.unitDir), {
+      action: "run",
+      leftovers: [],
+      message: null,
+    });
+    assert.equal(extrasPhaseReentry(join(ctx.unitDir, "nope")).action, "run");
+  });
+});
+
+test("a failed run's leftovers are named for removal, and the run after it completes", () => {
+  withUnit((ctx) => {
+    assert.throws(() => runWith(ctx, timedOut), /timed out/);
+
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "clean");
+    assert.deepEqual(reentry.leftovers, ["as-generated.json", "candidates/reconciled.json"]);
+
+    // Without the removal the second run reaches writeSnapshot after five agent calls and throws.
+    assert.deepEqual(clearUnfinishedRun(ctx.unitDir, reentry.leftovers), reentry.leftovers);
+    const { verdict } = runWith(ctx, cuttingDedups);
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.ok(existsSync(join(ctx.unitDir, "corpus.json")));
+  });
+});
+
+test("a finished phase is not run twice: the answer is prepare", () => {
+  withUnit((ctx) => {
+    runWith(ctx, cuttingDedups);
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "refuse");
+    assert.match(reentry.message, /already finished/);
+    assert.ok(reentry.message.includes(`anki-builder prepare --run ${ctx.unitDir}`));
+  });
+});
+
+test("a corpus.json no finished run accounts for is refused, and never removed", () => {
+  // What a unit that failed BEFORE the corpus was written last looks like: an undeduped corpus.json
+  // and a snapshot, with no report. corpus.json is the product, so a person removes it, not a script.
+  withUnit((ctx) => {
+    writeUnitFile(ctx, "corpus.json", { reviewed: false, phase: "extras" });
+    writeFileSync(join(ctx.unitDir, "as-generated.json"), "{}");
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "refuse");
+    assert.deepEqual(reentry.leftovers, []);
+    assert.match(reentry.message, /no finished phase 2 run accounts for/);
+    assert.match(reentry.message, /delete .*corpus\.json yourself/);
+  });
+});
+
+test("a unit with cards.json, or a reviewed corpus, is refused and names the unit", () => {
+  for (const [file, meta, expected] of [
+    ["cards.json", { reviewed: true, done: true }, /cards\.json, done/],
+    ["cards.json", { reviewed: true }, /cards\.json, reviewed/],
+    ["cards.json", { reviewed: false }, /finalize-extras\.mjs/],
+    ["corpus.json", { reviewed: true }, /reviewed corpus\.json/],
+  ]) {
+    withUnit((ctx) => {
+      // Leftovers beside it change nothing: reviewed work is never cleaned around.
+      writeFileSync(join(ctx.unitDir, "as-generated.json"), "{}");
+      writeUnitFile(ctx, file, meta);
+      const reentry = extrasPhaseReentry(ctx.unitDir);
+      assert.equal(reentry.action, "refuse", file);
+      assert.deepEqual(reentry.leftovers, []);
+      assert.ok(reentry.message.includes(ctx.unitDir), "names the unit");
+      assert.match(reentry.message, expected);
+      assert.match(reentry.message, /Nothing was run/);
+    });
+  }
+});
+
+test("the closing line asks the unit whether prepare left it reviewable", () => {
+  withUnit((ctx) => {
+    assert.deepEqual(unitReadyForReview(ctx.unitDir), {
+      ready: false,
+      why: ["prepare wrote no cards.json"],
+    });
+
+    writeUnitFile(ctx, "cards.json", { phase: "extras", notesEnhanced: true });
+    assert.equal(unitReadyForReview(ctx.unitDir).ready, true);
+
+    // The note pass failed open: prepare returned normally and withheld the marker.
+    writeUnitFile(ctx, "cards.json", { phase: "extras" });
+    const missing = unitReadyForReview(ctx.unitDir);
+    assert.equal(missing.ready, false);
+    assert.match(missing.why.join("; "), /cross-lesson notes did not complete/);
+
+    // A failure an earlier stage left on the ledger.
+    writeUnitFile(ctx, "cards.json", {
+      phase: "extras",
+      notesEnhanced: true,
+      passes: { romanization: { status: "failed", reason: "usage limit" } },
+    });
+    assert.deepEqual(unitReadyForReview(ctx.unitDir).why, ["romanization failed (usage limit)"]);
   });
 });

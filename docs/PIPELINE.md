@@ -1852,6 +1852,20 @@ that the documented recovery went on to prepare. A phase that stops early now le
 `corpus.json`, and both commands refuse the unit because of it. The snapshot rule is unchanged:
 `as-generated.json` is taken after everything that adds and before anything that cuts.
 
+**What the script does about a unit that already holds something** is decided by
+`extrasPhaseReentry` (`src/agents/extrasPhase.js`) before the first model call, and `--dry` gets the
+same answer. It refuses, naming the unit and the command to run instead, when the unit has a
+`cards.json`, a reviewed `corpus.json`, or an unreviewed `corpus.json` (a finished phase wants
+`prepare`, not a second run). When there is no `corpus.json` and only a failed run's leftovers
+(`as-generated.json`, `run-report.json`, `candidates/reconciled.json`), it removes those by name,
+logs each one, and runs every step again. It never removes `corpus.json` or `cards.json`. Before
+this guard a second run on a delivered unit spent five agent calls, overwrote the tracked
+`corpus.json` with unreviewed output and then threw at the snapshot.
+
+The script's closing `Next: the extras corpus review` line is printed only when `prepare` left the
+unit reviewable (`unitReadyForReview`). `prepare` fails open and returns normally, so the script asks
+the unit, and exits 2 with what is missing otherwise.
+
 The order carries three constraints, each asserted by a test:
 
 - **The three miners run before the gaps are computed.** A gap is only real if a miner did not
@@ -1964,8 +1978,15 @@ check.
 
 ### Phase 1 as one ordered script
 
-`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` takes a chapter to a reviewable
-base-vocabulary corpus. `--dry` prints the steps and what each would write, and spends nothing.
+`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` runs phase 1 on its own and
+stops at `phase-corpus.json`. `--dry` prints the steps and what each would write, and spends nothing.
+
+It is a way to look at what the agents produce, not the way a lesson is built. `assemble` runs the
+same phase as its extraction step and then does what a reviewable unit also needs: the unit's
+identity, the forward flags, the sort, `corpus.json` and `prepare`. The script says so when it
+finishes, and prints the `assemble --run <unitDir>` command, which finds the finished phase and
+reuses it. It makes the same re-entry decision as `assemble` and refuses a unit that holds reviewed
+work.
 
 **The steps are data** (`BASE_PHASE_STEPS`, `src/agents/basePhase.js`), and the script only drives
 them. An ordering constraint that lives inside a script is one nothing can assert; three of the

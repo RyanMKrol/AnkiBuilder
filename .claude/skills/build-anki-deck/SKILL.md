@@ -952,6 +952,17 @@ debugging run and says plainly that the unit is not reviewable yet.
 If the phase stops partway (an agent timed out, a usage window closed), the extras unit has no
 `corpus.json`, and `prepare` and `resume` both refuse it. That is deliberate. The corpus is written
 once, after both deduplicators have run, so there is never an undeduped one to prepare by mistake.
+**To recover, run the same `build-extras` command again.** It prints each leftover file it removes
+(`removed as-generated.json, left by the unfinished run`) and runs every step from the start.
+
+It refuses an extras unit that is already built, before it spends anything, and `--dry` shows the
+refusal too. A unit with a `cards.json` or a reviewed `corpus.json` is never run over. A unit whose
+phase finished but was not prepared is not re-run either: the message gives the `prepare --run`
+command to finish it.
+
+Its last line is `Next: the extras corpus review for <dir>` only when `prepare` left the unit
+reviewable. If a pass did not complete it says `is NOT ready for its corpus review`, lists what is
+missing and exits 2. Run the command `prepare` printed just above it.
 
 It refuses a base unit that is not `reviewed`, and says why. `--dry` prints the ordered steps with
 each agent's pin and spends nothing.

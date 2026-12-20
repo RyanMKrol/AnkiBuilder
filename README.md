@@ -737,7 +737,10 @@ What is built, newest last:
       whole phase again, after removing and naming the files the failed run left. It refuses to
       remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
       an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
-      stopped early leaves none and `prepare` and `resume` refuse the unit.
+      stopped early leaves none and `prepare` and `resume` refuse the unit. `build-extras.mjs`
+      refuses an extras unit that is already built before it spends anything, cleans up after a
+      failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
+      reviewable.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline

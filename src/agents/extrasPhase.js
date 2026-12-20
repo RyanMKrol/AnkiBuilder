@@ -33,7 +33,7 @@
 // one place, at the end, after both deduplicators have run and the report has verified. A phase that
 // stops anywhere leaves no corpus.json, and `prepare` and `resume` refuse the unit for that reason.
 
-import { mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { writeFileAtomic } from "../util/atomicWrite.js";
 import { RECONCILED_FILE } from "./basePhase.js";
@@ -45,12 +45,22 @@ import { computeGaps } from "./coverageGaps.js";
 import { authorGapFills, assertGapsAddressed } from "./gapAuthor.js";
 import { authorInventedPractice } from "./inventiveAuthor.js";
 import { reconcile, reconcileReason } from "../cards/unionReconciler.js";
-import { writeSnapshot } from "./snapshot.js";
+import { writeSnapshot, SNAPSHOT_FILE } from "./snapshot.js";
+import { lessonReadiness } from "../cards/readiness.js";
+import { failedPasses } from "../cards/passLedger.js";
 import { deduplicateCorpus, DEDUP_FILE } from "./semanticDeduplicator.js";
 import { deduplicateAgainstEarlier, BACKWARD_FILE } from "./backwardDeduplicator.js";
 import { logDirFor, withRunLogDir } from "./runLog.js";
 import { readFigureTranscriptions } from "./figureTranscriptions.js";
-import { startRun, recordStep, finishRun, verifyRun, STEP_STATUS } from "./runReport.js";
+import {
+  startRun,
+  recordStep,
+  finishRun,
+  verifyRun,
+  finishedRun,
+  RUN_REPORT_FILE,
+  STEP_STATUS,
+} from "./runReport.js";
 
 export const EXTRAS_PHASE_STEPS = Object.freeze([
   { id: "blocks", kind: "deterministic", artifact: "candidates/blocks.json" },
@@ -131,6 +141,102 @@ function write(unitDir, relative, body) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`);
   return relative;
+}
+
+/** What an unfinished phase 2 can leave in a unit, and so what a re-run removes first. */
+export const EXTRAS_PHASE_LEFTOVERS = Object.freeze([
+  SNAPSHOT_FILE,
+  RUN_REPORT_FILE,
+  RECONCILED_FILE,
+]);
+
+function readMeta(path) {
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf-8")).meta ?? {}) : null;
+}
+
+/**
+ * What `build-extras` should do about a unit dir that may already hold an extras unit. Reads the
+ * disk and changes nothing; the script acts on the answer, before its first model call.
+ *
+ *   run      nothing of phase 2 is here
+ *   clean    an unfinished run left `leftovers` and no corpus.json; remove them and run again
+ *   refuse   the unit holds something a re-run would replace or contradict; `message` names the
+ *            unit, says what is there, and gives the command to run instead
+ *
+ * WHY IT EXISTS. The script had no guard at all. A second run on a finished unit spent five model
+ * calls, overwrote corpus.json with unreviewed output, and only then threw, at `writeSnapshot`. On a
+ * delivered unit that replaced a tracked, hand-reviewed file, with git as the only way back.
+ *
+ * NOTHING HERE EVER REMOVES corpus.json OR cards.json. Those are the product. The only files a
+ * `clean` names are the three in EXTRAS_PHASE_LEFTOVERS, and only when there is no corpus.json, which
+ * since the corpus is written last means the phase did not finish.
+ */
+export function extrasPhaseReentry(unitDir) {
+  const refuse = (message) => ({ action: "refuse", leftovers: [], message });
+  const cards = readMeta(join(unitDir, "cards.json"));
+  const corpus = readMeta(join(unitDir, "corpus.json"));
+  const rebuild =
+    `To rebuild it from nothing you would be discarding deck data, so do that part yourself: move ` +
+    `cards.json and corpus.json out of ${unitDir}, then run this again.`;
+
+  if (cards) {
+    const state = cards.done ? "done" : cards.reviewed ? "reviewed" : "built and prepared";
+    return refuse(
+      `${unitDir} already holds an extras unit (cards.json, ${state}). Running phase 2 again would ` +
+        `replace its corpus with unreviewed output. Nothing was run and nothing was changed. ` +
+        (cards.reviewed || cards.done
+          ? `Edit its cards in the dashboard instead. `
+          : `Carry on from where it is: node scripts/finalize-extras.mjs ${unitDir}, then its ` +
+            `corpus review. `) +
+        rebuild,
+    );
+  }
+  if (corpus && (corpus.reviewed === true || corpus.done === true)) {
+    return refuse(
+      `${unitDir} has a reviewed corpus.json. Running phase 2 again would replace it with ` +
+        `unreviewed output. Nothing was run and nothing was changed. If its cards.json is missing ` +
+        `by accident, restore it with "git restore ${join(unitDir, "cards.json")}". ${rebuild}`,
+    );
+  }
+  if (corpus) {
+    const report = finishedRun(unitDir, { phase: "extras", requiredSteps: REQUIRED_STEPS });
+    return refuse(
+      report.finished
+        ? `phase 2 already finished in ${unitDir}: its corpus.json is written and its run report ` +
+            `verifies. Nothing was run. Finish the unit with: anki-builder prepare --run ${unitDir}`
+        : `${unitDir} has a corpus.json that no finished phase 2 run accounts for ` +
+            `(${report.problems.join("; ")}). It may be an undeduped corpus left by a run that ` +
+            `failed, from when the phase wrote corpus.json before its deduplicators. Nothing was ` +
+            `run and nothing was removed. If that is what it is, delete ` +
+            `${join(unitDir, "corpus.json")} yourself and run this again.`,
+    );
+  }
+  const leftovers = EXTRAS_PHASE_LEFTOVERS.filter((file) => existsSync(join(unitDir, file)));
+  return { action: leftovers.length ? "clean" : "run", leftovers, message: null };
+}
+
+/**
+ * Whether a unit `prepare` has just run on can be handed to its corpus review.
+ *
+ * `prepare` fails open and returns normally either way, printing "is NOT ready" when a pass did not
+ * complete. A script that chains into it therefore cannot tell from the call, and `build-extras`
+ * used to print "Next: the extras corpus review" whatever had happened. This asks the unit: the same
+ * readiness the dashboard gates Mark reviewed on, plus the pass ledger.
+ *
+ * Returns `{ ready, why }`, where `why` lists what is missing.
+ */
+export function unitReadyForReview(unitDir) {
+  const meta = readMeta(join(unitDir, "cards.json"));
+  if (!meta) return { ready: false, why: ["prepare wrote no cards.json"] };
+  const readiness = lessonReadiness(meta);
+  const why = [
+    ...readiness.missing.map((pass) => `${pass.label} did not complete`),
+    ...(readiness.translateErrors.length
+      ? [`${readiness.translateErrors.length} item(s) failed to translate`]
+      : []),
+    ...failedPasses(meta).map(([name, reason]) => `${name} failed${reason ? ` (${reason})` : ""}`),
+  ];
+  return { ready: why.length === 0, why };
 }
 
 /**

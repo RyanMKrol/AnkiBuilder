@@ -11,6 +11,10 @@ import {
   finishRun,
   readRun,
   verifyRun,
+  finishedRun,
+  reviewedWorkIn,
+  clearUnfinishedRun,
+  unansweredReason,
 } from "../../src/agents/runReport.js";
 
 function withUnitDir(fn) {
@@ -121,5 +125,83 @@ test("a failure must carry a reason, and a non-terminal status is refused outrig
   assert.throws(
     () => recordStep(run, okStep({ status: STEP_STATUS.FAILED, reason: null })),
     /failed without a reason/,
+  );
+});
+
+test("a phase that never closed its report is not finished, and neither is another phase's report", () => {
+  withUnitDir((dir) => {
+    // Nothing reaches the disk until finishRun, so a run that stops early leaves no report at all.
+    const run = startRun({ phase: "base", unitDir: dir });
+    writeFileSync(join(dir, "out.json"), "[]");
+    recordStep(run, okStep({ artifact: "out.json" }));
+    assert.equal(existsSync(join(dir, RUN_REPORT_FILE)), false);
+    const before = finishedRun(dir, { phase: "base", requiredSteps: ["tables"] });
+    assert.equal(before.finished, false);
+    assert.match(before.problems[0], /stopped early/);
+
+    finishRun(run);
+    assert.equal(finishedRun(dir, { phase: "base", requiredSteps: ["tables"] }).finished, true);
+    assert.equal(finishedRun(dir, { phase: "extras", requiredSteps: ["tables"] }).finished, false);
+    assert.equal(finishedRun(dir, { phase: "base", requiredSteps: ["dedup"] }).finished, false);
+
+    // Verified against the files every time it is asked, not once when it was written.
+    rmSync(join(dir, "out.json"));
+    assert.equal(finishedRun(dir, { phase: "base", requiredSteps: ["tables"] }).finished, false);
+  });
+});
+
+test("clearing an unfinished run removes only the named files that exist, and says which", () => {
+  withUnitDir((dir) => {
+    writeFileSync(join(dir, "as-generated.json"), "{}");
+    writeFileSync(join(dir, "keep.json"), "{}");
+    assert.deepEqual(clearUnfinishedRun(dir, ["as-generated.json", "run-report.json"]), [
+      "as-generated.json",
+    ]);
+    assert.ok(existsSync(join(dir, "keep.json")));
+  });
+});
+
+test("nothing is cleared from a unit that holds reviewed work", () => {
+  withUnitDir((dir) => {
+    writeFileSync(join(dir, "as-generated.json"), "{}");
+    assert.equal(reviewedWorkIn(dir), null);
+
+    writeFileSync(join(dir, "corpus.json"), JSON.stringify({ meta: { reviewed: false } }));
+    assert.equal(reviewedWorkIn(dir), null, "an unreviewed corpus is not reviewed work");
+
+    writeFileSync(join(dir, "corpus.json"), JSON.stringify({ meta: { reviewed: true } }));
+    assert.match(reviewedWorkIn(dir), /reviewed corpus\.json/);
+    assert.throws(() => clearUnfinishedRun(dir, ["as-generated.json"]), /refusing to remove/);
+
+    rmSync(join(dir, "corpus.json"));
+    writeFileSync(join(dir, "cards.json"), "{}");
+    assert.match(reviewedWorkIn(dir), /cards\.json/);
+    assert.throws(() => clearUnfinishedRun(dir, ["as-generated.json"]), /refusing to remove/);
+    assert.ok(existsSync(join(dir, "as-generated.json")));
+  });
+});
+
+test("an ok step that carries a reason is a note, so it is printed rather than only filed", () => {
+  withUnitDir((dir) => {
+    writeFileSync(join(dir, "out.json"), "[]");
+    const run = startRun({ phase: "base", unitDir: dir });
+    recordStep(
+      run,
+      okStep({ step: "semantic-dedup", artifact: "out.json", reason: "2 group(s) left uncut" }),
+    );
+    recordStep(run, okStep({ step: "tables", artifact: "out.json" }));
+    finishRun(run);
+    const { ok, notes } = verifyRun(readRun(dir));
+    assert.equal(ok, true, "a reason on an ok step is not a problem");
+    assert.deepEqual(notes, ["semantic-dedup: 2 group(s) left uncut"]);
+  });
+});
+
+test("the reason for unanswered work is null when everything was answered", () => {
+  assert.equal(unansweredReason([], "gap(s) were neither filled nor declined", "x.json"), null);
+  assert.equal(unansweredReason(undefined, "gap(s)", "x.json"), null);
+  assert.equal(
+    unansweredReason(["a", "b"], "gap(s) were neither filled nor declined", '"unfilled" in x.json'),
+    '2 gap(s) were neither filled nor declined; listed in "unfilled" in x.json',
   );
 });

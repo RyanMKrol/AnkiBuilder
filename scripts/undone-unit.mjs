@@ -26,8 +26,15 @@ import { assertMutationAllowed, MutationRefused } from "../src/audit/state.js";
 import { rebuildBookDir, rebuildRunDir } from "../src/deck/rebuild.js";
 import { loadBookMeta } from "../src/corpus/epubLibrary.js";
 import { loadCourseMeta } from "../src/cli/outputPaths.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const args = process.argv.slice(2);
+// An unknown flag stops the run here. `--force` is listed only so it reaches its own refusal
+// below, which says what replaced it.
+checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--force-delivered", "--no-rebuild", "--force"],
+});
 const forceDelivered = args.includes("--force-delivered");
 const rebuild = !args.includes("--no-rebuild");
 const positional = args.filter((a) => !a.startsWith("--"));

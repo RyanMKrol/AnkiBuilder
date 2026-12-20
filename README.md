@@ -3,9 +3,9 @@
 A CLI that turns vocabulary — from a real-life lesson, a book, or a ready-made word list — into a
 studyable Anki deck, complete with translations, pronunciation guides, and spoken audio.
 
-> **Status:** built autonomously by an implementation harness (`.harness/`), one verified task at
-> a time. See [`.harness/README.md`](./.harness/README.md) for how it's built, or
-> [Implementation status](#implementation-status) below for what's done.
+> **Status:** see [Implementation status](#implementation-status) below for what's done. The
+> project was first built by an autonomous harness (`.harness/`), which is retired: work now
+> happens by hand or in ordinary agent sessions, following [`CLAUDE.md`](./CLAUDE.md).
 
 ## How it works
 
@@ -173,9 +173,17 @@ session's half-finished edit, or a file the dashboard wrote that something else 
 the delivery is refused before Anki is touched, and the refusal names the files. It also refuses
 when the checkout is not on `main`, or `main` has commits nobody pushed. Untracked files are left
 alone and never block. The push runs the pre-push CI hook, so it takes a minute, and the dashboard
-refuses edits until it finishes. A failed push leaves the commit local and says so. The CLI
-(`scripts/deliver-to-anki.mjs`) does not commit; a session that delivers from the CLI commits its
-own work.
+refuses edits until it finishes. A failed push leaves the commit local and says so. A delivery runs
+for minutes, so of the files that change while it runs only the ones it reports writing (the
+delivered markers) count as the dashboard's. Any other tracked file that changed in that time is
+left uncommitted: Anki has the delivery, the result names the file, and the next click is refused
+until it is dealt with. The CLI (`scripts/deliver-to-anki.mjs`) does not commit; a session that
+delivers from the CLI commits its own work.
+
+The button's preview and its result also carry one advisory preflight line: `Preflight clean.`, or
+how many blocking findings the audit has (FAIL, and ACK nobody has accepted), counted per
+collection, with the first few named. It is advice. It never disables the button or refuses a
+delivery, and an audit that cannot run is reported in the same line.
 
 The button delivers **every** collection, so a collection whose Anki deck has been deliberately
 deleted (its material absorbed elsewhere, or the deck abandoned) needs `"retired": true` in its own
@@ -199,9 +207,14 @@ same snapshot layout, written to `anki-backups/<stamp>-<label>/`, refused on the
 never pruned, since labelled snapshots are exempt from pruning. To roll a
 deck back, use `node scripts/restore-anki-backup.mjs --list` then
 `... <stamp> [deckName] --yes` — it deletes the live deck first and imports the snapshot, because a
-plain re-import does not overwrite existing scheduling and silently restores nothing. It refuses outright if two cards in a deck share an `id`,
+plain re-import does not overwrite existing scheduling and silently restores nothing. Before the
+first delete it checks that every backup file is a readable package with notes in it, refuses a
+probe profile, and backs up the live decks into `anki-backups/<now>-pre-restore/`; if an import then
+fails it names the deleted deck and the file that holds it (`src/anki/restoreBackup.js`). Deliver refuses outright if two cards in a deck share an `id`,
 because the note key is `abid:<card.id>` deck-wide: two such cards would resolve to one Anki note and
-the later one would quietly overwrite the earlier. See the
+the later one would quietly overwrite the earlier. It also refuses a card it would add or update
+whose `audio` names a clip that is not on disk, listing each one. Both refusals, and the one for a
+card with no audio at all, come before the sync, the backup and any write. See the
 [skill](./.claude/skills/build-anki-deck/SKILL.md) for details.
 
 To study new cards from a few chosen chapters each day, set the top-level deck's new cards/day to 0
@@ -323,13 +336,25 @@ npm run build
 naming the paths, if the suite changed anything in them, even when every test passed. The suite has
 no business writing into hand-reviewed decks, the dedup library or the owner's Anki backups; it once
 did, and stayed green for months. Set `ANKI_BUILDER_ALLOW_DURABLE_WRITES=1` for the rare deliberate
-case.
+case. The same wrapper compares the repository's git config before and after, leaving out the
+`[branch "..."]` sections, which another worktree pushing a branch edits while the suite runs.
 
-Two related refusals live in the code rather than in test-author discipline: `libraryHome()` resolves
-to a throwaway tmpdir under `node --test`, and `fetchElevenLabsTts` throws instead of calling the
-paid API when a test forgets to inject a `fetchImpl`.
+Four related guards live in the code rather than in test-author discipline. `libraryHome()` resolves
+to a throwaway tmpdir under `node --test`. `fetchElevenLabsTts` throws instead of calling the paid
+API when a test forgets to inject a `fetchImpl`. `createAnkiConnect` does the same for the live Anki
+collection: a client built without a `fetchImpl` refuses at its first call
+(`ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS=1` lifts it for a deliberate check). A real delivery,
+a standalone backup and the "+N new" safety net all refuse to default their `backupRoot` to
+`anki-backups/`, since they write snapshots there and prune old ones; a test passes a tmpdir, and a
+dry run needs none. `createDeckServer` likewise refuses to default its `outputRoot` to `output/`,
+and leaves the "+N new" backup root to that same refusal. All four also hold when a test file is run directly (`node test/foo.test.js`), which sets no `NODE_TEST_CONTEXT`:
+`underTestRunner()` in `src/util/testEnv.js` treats an entry script named `*.test.js` as a test
+context too. A process that such a test spawns is not covered, so a test that spawns the CLI passes
+it scratch paths.
 
-Before and after editing any prompt in `docs/`, run its eval fixture and read the diff:
+Five older passes have eval fixtures (none of the v2 agent roles does: check a role prompt with
+`node scripts/shadow-run.mjs` instead, as PIPELINE.md describes). Before and after editing one of
+those five prompts, run its fixture and read the diff:
 
 ```sh
 node scripts/eval-pass.mjs --list             # the five fixtures and what each one reads
@@ -347,12 +372,26 @@ Anything under `scripts/` that rewrites a unit's `cards.json` or `corpus.json` g
 The timestamp is the point. An unstamped `.bak` gives you the state before the _first_ run of a tool
 and nothing else, so undoing the second run means throwing away the first run's work too. Stamped
 backups accumulate, so `node scripts/prune-baks.mjs` (dry by default, `--apply` to delete, `--keep N`
-per unit) ages them out.
+per unit) ages them out. Name a directory to prune only that one; with none it walks all of
+`output/`. Naming one without `--keep` used to be ignored, so the whole of `output/` was pruned.
+
+The scripts that spend, delete or touch Anki refuse a flag they do not know, through
+`checkScriptArgs` (`src/cli/scriptArgs.js`): they name the flag, list the ones they accept and exit
+non-zero before doing anything, and `--help` prints the header comment. Flags used to be read with
+`args.includes("--dry")`, so `--dry-run` matched nothing and the real run went ahead. Covered:
+`build-base`, `build-extras`, `build-audio`, `final-review`, `build-reading`, `clean-audio`,
+`prune-baks`, `undone-unit`, `finalize-extras`, `extras-order`, `generate-kanji-tts`,
+`remaster-epub`, `glyph-images` and `restore-anki-backup`. `deliver-to-anki`, `backup-anki-decks`
+and `queue-new-cards` already refused with their own code. The remaining scripts still ignore one.
+
+Fourteen scripts under `scripts/` are spent migrations: each ran once against the live decks and is
+kept as a record (its header starts `// SPENT:`). A spent one exits 1 and explains itself unless it
+is given `--i-know-this-is-spent`. `test/scripts/spentMigrations.test.js` lists them.
 
 ### The final review: `node scripts/final-review.mjs`
 
-One Opus pass over a finished chapter, after both corpus gates and before any audio is bought. It is
-the step that reads the CHAPTER against the built cards, which is the question the other loops do
+One Opus pass at each corpus gate: on the base unit before its review is signed off, and on both
+units after the extras review, before any audio is bought. It is the step that reads the CHAPTER against the built cards, which is the question the other loops do
 not ask: `preflight` computes facts and declines to judge them, the coverage adversary re-derives
 the chapter's items for a code-side diff, the learning pass attributes a reviewer's edits back to a
 role. All of them are narrow on purpose.
@@ -420,18 +459,42 @@ unglossed instances and 5 glossed ones. Verbs are also found a second way, by th
 ます entry the deck would card, which catches a verb whose kana happen to sit inside an unrelated
 word (おきます inside おおきい, missed for weeks until 2026-10-30).
 
+A second ACK check reads each Japanese card's kana against its own romaji. `small-kana`
+(`src/audit/checks/romanization.js`) is for books converted from page images, where the scan can
+turn a small kana into a large one: しょくじ (`shokuji`, "meal") arrives as しよくじ. The romaji is
+made from the word that was meant, so the two disagree. A large や, ゆ or よ after an i-column kana
+is two syllables, and the check flags the card when the romaji does not spell both (`shiyo`,
+`kiya`). びよういん (`biyōin`) and おみやげ (`omiyage`) pass. It cannot see a wrong kana whose romaji
+agrees with it, or a lost small っ. On the live decks the pattern occurs 77 times and none is
+flagged; on Lesson 16 of Busy People as first built it flags the eight cards that had the damage.
+
+One FAIL check is about git and not about cards. `reviewed-untracked`
+(`src/audit/checks/tracked.js`) names any `cards.json` or `corpus.json` of a reviewed or done unit
+that git does not track. Git is the only backup the reviewed JSON has, and a new unit's files stay
+untracked until somebody adds them, which nothing used to notice. An unreviewed unit is not
+reported, an ignored file is not reported, and a folder that is not inside a git work tree (or a
+machine with no git) gets a skip with the reason. It asks git once per collection, about that
+collection's own unit files only.
+
 Every run opens with a coverage line (collections by kind, units by shape, directories nobody could
 place, checks skipped for want of input), so "clean" can never mean "I did not look".
 
 Some of what it prints is deliberately not a finding at all. A handful of INFO checks exist to make
 legitimate but invisible states legible: which done units carry no record of the pre-review passes
-(a permanent carve-out — waiving it retroactively would unreview finished work), which units' own
-provenance disagrees with their collection's marker, where `corpus.json` and `cards.json` have
+(a permanent carve-out — waiving it retroactively would unreview finished work), where a course's
+lesson numbers have a gap, where `corpus.json` and `cards.json` have
 drifted apart, whether a collection's package writes namespaced or bare note guids, and the
 collection's own state line — `authored / reviewed / done / packaged / delivered`. That last one is
 computed by `src/audit/state.js`, which is also what every mutating tool now asks before it writes:
 `--force` covers a unit a human signed off, and a separate `--force-delivered` covers a collection
 whose cards are already in Anki with real scheduling.
+
+One of those states blocks. A unit whose `epubHash` or `courseSlug` names a different source than
+the `book.json` or `course.json` of the collection it sits in is a FAIL of the `unit-marker` check.
+A chapter in that state dedups against another book's library and saves its reviewed corpus into
+it. It was a note until 2026-12, and no scanned collection has an instance. The retired
+`nihongo-101-course-n5` has one (`lesson-0`), which shows only when preflight is pointed at that
+folder directly.
 
 Four INFO checks come from the 2026-10 QA learner pass. They tell whoever fixes cards where to look,
 and never block:
@@ -455,11 +518,27 @@ npm run preflight                      # every collection under output/
 node scripts/preflight.mjs <dir>       # one book / course / template deck
 node scripts/preflight.mjs --all --verbose        # print passing checks too
 node scripts/preflight.mjs --all --scope unit     # one scope
-node scripts/preflight.mjs --all --accept --note "why this instance is fine"
+node scripts/preflight.mjs <dir> --only <check-id> --accept --note "why this instance is fine"
 ```
 
+`--accept` records what the run reported, so the last form accepts one check's findings in one
+collection. `--all --accept` still works and accepts everything unreviewed everywhere, which is
+rarely what was judged. The report prints the scoped command under each unreviewed finding. An
+unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used to run nothing and
+print `preflight clean`), and a run that selects no checks says so instead of saying clean. A long
+report piped to `tail` or `grep` now arrives whole; it used to be cut off before the verdict.
+
+An acceptance is never removed, so one can outlive its finding: the card was fixed or cut and the
+entry in `.preflight-accepted.json` now matches nothing. Each collection's section ends with a note
+counting those (`N accepted finding(s) no longer match anything`), and `--verbose` lists them with
+the message that was accepted. It is a note and not a finding, it never blocks, and nothing edits
+the file. An acceptance is only judged when its check ran and looked, so `--only` and a skipped
+check leave it out (`src/audit/staleAccepted.js`). The first run counted 17 of 138.
+
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
-commands can no longer disagree about which directories are units.
+commands can no longer disagree about which directories are units. Both schemas require `meta`,
+`items`, `meta.targetLanguage` and `meta.sourceType`. `cards.json` used to require none of them, so
+an empty object validated.
 
 `npm run check` is `ci && validate:decks && preflight`: the full gate over tracked code and on-disk
 deck state. Run it before handing over a review link and before a deliver. It is deliberately NOT in
@@ -503,9 +582,9 @@ operator has to override on the day it lands is worse than no gate.
 
 - [`docs/PIPELINE.md`](./docs/PIPELINE.md) — how each stage works internally: dedup logic, prompt
   wiring, caching, file formats.
-- [`.harness/docs/HARNESS.md`](./.harness/docs/HARNESS.md) — the autonomous build loop that
-  develops this project.
-- [`CLAUDE.md`](./CLAUDE.md) — working conventions for contributing (by hand or via the harness).
+- [`CLAUDE.md`](./CLAUDE.md): working conventions for contributing.
+- [`.harness/docs/HARNESS.md`](./.harness/docs/HARNESS.md): the retired build loop that first
+  built this project, kept as a historical record.
 
 ## Implementation status
 
@@ -542,10 +621,16 @@ What is built, newest last:
       runs only the last of those still gets a ledger. A FAIL-tier preflight check refuses to let a
       unit with an incomplete pass reach a review gate, and `anki-builder resume --run <dir>` reads that ledger back and re-runs exactly
       what failed — `--dry` first for the plan. A refusal from the usage limit is recognised, never
-      retried, and trips a breaker so the passes queued behind it don't spawn at all. The whole-book
+      retried, and trips a breaker so the passes queued behind it don't spawn at all. Any other
+      failed call is retried once, five seconds later (it used to be retried at once). The whole-book
       taught index is its own command (`anki-builder epub taught-index <hash>`) rather than something
       a lesson build fires unannounced
 - [x] Translation stage (Claude — one Sonnet-medium call per group, no batching)
+- [x] Every corpus item field has a recorded decision about whether `translate` copies it onto the
+      card (`test/model/corpusFieldCarry.test.js`). The test fails when the corpus schema gains a
+      field the table does not mention, when a field declared carried does not arrive, and when it
+      is not in the cards schema. `fillInBlank`, `alternateOf` and `repeatOf` are recorded as not
+      carried and undecided
 - [x] One pinned romanization spec per language (`src/translate/romajiStyle.js`): each rule is the
       prose injected into all three romanizing prompts AND the detector `preflight`'s `romaji-style`
       check runs, in the same object, so neither can drift from the other. Rules no regex can decide
@@ -578,7 +663,9 @@ What is built, newest last:
       disturb); a human unsuspend is respected forever via the per-ordinal `dir-suspended::<ord>`
       tag. Applying it to already-delivered notes is opt-in AND **currently refused**, gated on two
       unrun behaviour probes it names. Stated consequence: the `.apkg` keeps both card rows, so it no
-      longer reproduces the delivered deck card-for-card
+      longer reproduces the delivered deck card-for-card. The cards schema validates the field as a
+      list of whole numbers from 0 up; until 2026-12-20 it rejected every value, `[1]` included,
+      because the validator had no branch for an array on a card
 - [x] A notes truth-check at Gate 1 (`note-claims`): every note asserting a decomposition,
       derivation, distinction or identity, with — for each target-script form the claim names —
       whether this collection teaches a card for it. Deterministic list, human verdict. Every other
@@ -664,7 +751,19 @@ What is built, newest last:
       disables all editing
 - [x] Deliver commits what it shipped: the dashboard's Deliver to Anki commits and pushes the files
       the dashboard wrote, and refuses (before touching Anki) when the checkout holds changes it did
-      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`)
+      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`). Of what
+      changes during the delivery itself, only the files the delivery reports writing are the
+      dashboard's; anything else is left uncommitted and named
+- [x] Deliver refuses from disk first: duplicate ids, a card with no audio, and a card to be added
+      or updated whose named clip file is missing are all refused before the sync, the backup and
+      any write, on the preview too (`assertDeliverableFromDisk` in `src/anki/deliver.js`)
+- [x] Deliver shows an advisory preflight line: the dashboard's preview and result name the
+      audit's blocking findings per collection, without the `.apkg` checks, and never block
+      (`src/anki/deliverPreflight.js`)
+- [x] Restore checks before it deletes: `scripts/restore-anki-backup.mjs` reads every backup file,
+      refuses a probe profile, and snapshots the live decks into `<now>-pre-restore/` before the
+      first delete; a failed import names the deleted deck and the file holding it
+      (`src/anki/restoreBackup.js`)
 - [x] `prepare` — translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson notes as
       ONE stage, chained automatically from `assemble` (`--no-prepare` opts out), so a lesson has no
       resting state between "assembled" and "reviewable". Idempotent and fail-open per step; keeps its
@@ -731,6 +830,19 @@ What is built, newest last:
       prompt and be unknown to the next. Chapters 0-16 keep their v1 conventions and are not
       rewritten; that is a stated non-goal. Design and acceptance criteria:
       `docs/designs/v2-goals-2026-09.md`
+- [x] A phase that stopped early is never taken for a finished one. Phase 1 counts as finished only
+      when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
+      written after the last step. Re-running `assemble` on a unit where the phase threw runs the
+      whole phase again, after removing and naming the files the failed run left. It refuses to
+      remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
+      an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
+      stopped early leaves none and `prepare` and `resume` refuse the unit. `build-extras.mjs`
+      refuses an extras unit that is already built before it spends anything, cleans up after a
+      failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
+      reviewable. The gap filler's cards go through the reconciler's per-item repairs (category,
+      volunteered fields, unique id) like every other card. A coverage adversary that returns no
+      enumeration is asked once more and then stops the phase, and the counts of gaps left unfilled
+      and of dedup verdicts not returned are printed as notes.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline
@@ -764,6 +876,31 @@ What is built, newest last:
       meets "May I sit here?" and "A watch" meets "Watch". Round-bracketed cues such as "(casual)"
       still separate two cards. Target groups are compared exactly as before
       (`englishCollisionKey`, `src/cards/extrasTools.js`)
+- [x] The exercise miner says when it did not run (2026-12-20). With no numbered blocks it makes no
+      model call, and that step is now recorded as `skipped` with the reason instead of `ok` with
+      nothing in and nothing out. If the chapter prints exercise headings the book config does not
+      describe, the reason is a `NOTE:` that counts them, in the run report and in the notes
+      `build-extras.mjs` prints. A book that heads its exercises with printed text can now describe
+      them: a `numberedBlockMarkers` entry takes `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
+      as well as the image form (`parseNumberedBlocks`, `src/corpus/chapterOutline.js`).
+- [x] The extras miners match section and block names loosely (2026-12-20). The example-sentence
+      miner and the exercise miner compare the names in a reply on `sectionTitleKey`, so curly
+      quotes that came back straight or a furigana-gap space no longer refuse a finished reply, and
+      a heading the chapter repeats is listed once in the prompt and accounted for once
+      (`distinctTitles`, `src/corpus/chapterOutline.js`).
+- [x] A repeated table verdict no longer refuses the reply (2026-12-20). The table specialist
+      giving one table the same verdict twice is collapsed to one and listed under `repeated` in
+      `candidates/tables.json`. Two different verdicts for one table are still refused.
+- [x] `assemble --lang` is checked before anything is written (2026-12-20). It must be an ISO
+      639-1 code (`ja`, `es`); a language name is refused, where it used to build a unit that none
+      of the language rules applied to. For a book that already has a collection the language in
+      `book.json` is used when `--lang` is left out, a `--lang` that disagrees with it is refused,
+      and `book.json` is never rewritten with a null language.
+- [x] The extras prompts no longer state what a book teaches (2026-12-20). The example-sentence
+      miner, the inventive author and the gap author said a noun-modifying verb clause "is not
+      taught in this book", which was true of Busy People Book 1 only. They now say a grammar frame
+      counts as taught when something the prompt gives them uses it, and name that clause as the one
+      most likely to slip in.
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -9,36 +9,7 @@ import {
   openDashboardGit,
   describeRefusal,
 } from "../../src/server/dashboardGit.js";
-
-// A scratch checkout with its own bare remote, both in the temp dir. Hooks are pointed at an empty
-// folder so the repo's own pre-push hook (which runs the whole CI suite) never fires here.
-function scratchRepo() {
-  const base = mkdtempSync(join(tmpdir(), "dash-git-"));
-  const remote = join(base, "remote.git");
-  const work = join(base, "work");
-  const hooks = join(base, "no-hooks");
-  mkdirSync(hooks);
-  const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf-8" });
-  git(base, "init", "--quiet", "--bare", "--initial-branch=main", remote);
-  git(base, "clone", "--quiet", remote, work);
-  for (const [k, v] of [
-    ["user.name", "Test"],
-    ["user.email", "test@example.com"],
-    ["core.hooksPath", hooks],
-    ["commit.gpgsign", "false"],
-  ]) {
-    git(work, "config", k, v);
-  }
-  git(work, "checkout", "--quiet", "-b", "main");
-  mkdirSync(join(work, "output"));
-  writeFileSync(join(work, "output", "cards.json"), '{"v":1}\n');
-  writeFileSync(join(work, "output", "other.json"), '{"v":1}\n');
-  writeFileSync(join(work, "src.js"), "export {};\n");
-  git(work, "add", ".");
-  git(work, "commit", "--quiet", "-m", "init");
-  git(work, "push", "--quiet", "-u", "origin", "main");
-  return { work, remote, git: (...args) => git(work, ...args) };
-}
+import { scratchRepo } from "../support/scratchRepo.js";
 
 // What the server does around every dashboard write.
 async function dashboardWrite(dg, fn) {
@@ -168,6 +139,51 @@ test("a push the remote rejects because it moved on is rebased and retried", asy
   const result = await dg.commitAndPush(gate.commitPaths, "deliver");
   assert.equal(result.pushed, true, result.pushError);
   assert.equal(readFileSync(join(work, "output", "other.json"), "utf-8"), '{"v":"theirs"}\n');
+});
+
+test("recordPaths attributes only the named paths, so anything else that changed stays foreign", async () => {
+  // A delivery's window is minutes long. Whatever else changes in it (an agent session editing a
+  // tracked file in the same checkout) must not become the dashboard's, or Deliver commits it.
+  const { work } = scratchRepo();
+  const dg = createDashboardGit({ repoRoot: work });
+  const before = await dg.snapshot();
+  writeFileSync(join(work, "output", "cards.json"), '{"v":"delivered"}\n');
+  writeFileSync(join(work, "src.js"), "export const session = 1;\n");
+  // One absolute path and the same file again as git names it: both spellings are accepted.
+  await dg.recordPaths(before, [join(work, "output", "cards.json"), "output/cards.json"]);
+
+  const gate = await dg.assess();
+  assert.equal(gate.ok, false);
+  assert.deepEqual(gate.commitPaths, ["output/cards.json"]);
+  assert.deepEqual(
+    gate.foreign.map((f) => f.path),
+    ["src.js"],
+  );
+});
+
+test("recordPaths leaves a named path alone when its content did not change", async () => {
+  const { work } = scratchRepo();
+  const dg = createDashboardGit({ repoRoot: work });
+  // Someone else's uncommitted edit, already there when the delivery starts.
+  writeFileSync(join(work, "output", "other.json"), '{"v":"session"}\n');
+  const before = await dg.snapshot();
+  await dg.recordPaths(before, ["output/other.json"]);
+
+  const gate = await dg.assess();
+  assert.deepEqual(gate.commitPaths, [], "naming a path is not enough to own it");
+  assert.equal(gate.foreign[0].path, "output/other.json");
+});
+
+test("recordPaths ignores a path outside the repo, and one the dashboard owned keeps its record", async () => {
+  const { work } = scratchRepo();
+  const dg = createDashboardGit({ repoRoot: work });
+  await dashboardWrite(dg, () => writeFileSync(join(work, "output", "cards.json"), '{"v":2}\n'));
+  const before = await dg.snapshot();
+  await dg.recordPaths(before, [join(tmpdir(), "somewhere-else.json")]);
+
+  const gate = await dg.assess();
+  assert.equal(gate.ok, true, describeRefusal(gate));
+  assert.deepEqual(gate.commitPaths, ["output/cards.json"]);
 });
 
 test("outside a git work tree there is no dashboard git, so delivery commits nothing", async () => {

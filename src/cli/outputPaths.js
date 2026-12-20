@@ -146,7 +146,8 @@ export function loadBookMarker(bookDir) {
  * with no need to re-locate the original file on disk. Idempotent: the copy is skipped
  * when `book.epub` already exists (same "don't regenerate what's already there" spirit as
  * registerEpub / the audio cache), while the marker is refreshed each call so it tracks
- * the most recent build's `targetLanguage`. Returns the destination EPUB path.
+ * the most recent build's `targetLanguage`. A call that passes no language keeps the one the
+ * marker already has. Returns the destination EPUB path.
  */
 export function materializeBookInOutput(
   outputRoot,
@@ -199,6 +200,11 @@ export function materializeBookInOutput(
   // until the next chapter was built. Where no deckName is set the title is also the Anki parent
   // deck, which is a second reason it must not change under a delivered collection by itself.
   let title;
+  // The language already declared, kept when this call brings none. `targetLanguage || null` used
+  // to be written unconditionally, so one build that forgot `--lang` nulled a field the dashboard
+  // (the audio end marker) and deliver (the note type) both read. `assemble` now settles the
+  // language before it gets here; this is the same guard at the write, for every other caller.
+  let declaredLanguage = null;
   const existingKind = folderDeckKind(outputRoot, slug);
   if (existsSync(markerPath)) {
     try {
@@ -208,6 +214,9 @@ export function materializeBookInOutput(
       if (typeof existing.deckName === "string") deckName = existing.deckName;
       if (existing.newCardsPerLesson !== undefined) newCardsPerLesson = existing.newCardsPerLesson;
       if (typeof existing.title === "string" && existing.title.trim()) title = existing.title;
+      if (typeof existing.targetLanguage === "string" && existing.targetLanguage.trim()) {
+        declaredLanguage = existing.targetLanguage;
+      }
     } catch {
       guidNamespace = null;
     }
@@ -225,7 +234,7 @@ export function materializeBookInOutput(
         title: title ?? (getBookTitle(dest) || null),
         slug,
         epubHash,
-        targetLanguage: targetLanguage || null,
+        targetLanguage: targetLanguage || declaredLanguage || null,
         guidNamespace,
         ...(requestedKind !== SPEAKING_LISTENING ? { deckKind: requestedKind } : {}),
         ...(deckName ? { deckName } : {}),

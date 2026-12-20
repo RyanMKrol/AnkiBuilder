@@ -94,7 +94,7 @@ signal here, and am I confident enough to write it down?
 | --- | --- |
 | `vocabularyTableClass` | one class on `<table>` far more common than the rest. Open a chapter and confirm those tables really are vocabulary before you write it. |
 | `vocabularySubRowClass` | a class inside tables marking rows that CONTINUE the entry above rather than starting a new one. Rarer, and easy to get wrong; leave it unset unless you have looked. |
-| `numberedBlockMarkers` | image stems appearing in runs across many chapters, e.g. `enum` and `wnum`. Each entry is `{ filenamePrefix, label }`, and the label is what the block is called in the book's own words. |
+| `numberedBlockMarkers` | image stems appearing in runs across many chapters, e.g. `enum` and `wnum`. Each entry is `{ filenamePrefix, label }`, and the label is what the block is called in the book's own words. A book that heads its exercises with printed text instead (`EXERCISE 1`, `EXERCISE 2`) takes `{ headingText, label }`: `headingText` is the words before the number, as printed. Without either, the extras phase cannot run its exercise miner and says so in its notes. |
 | `lessonLabelWords` | the words this book's lesson labels begin with. Usually two or three, with a long tail of front-matter words to ignore. |
 
 **A remastered book has two answers already.** Its pages were written by the remaster, which marks

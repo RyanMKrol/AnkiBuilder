@@ -3,7 +3,9 @@ import { Buffer } from "buffer";
 import { realpathSync } from "fs";
 import { dirname, resolve, sep } from "path";
 import { createAnkiConnect } from "../anki/ankiConnect.js";
-import { deliverToAnki, resolveDecks } from "../anki/deliver.js";
+import { underTestRunner } from "../util/testEnv.js";
+import { deliverToAnki, deliveryWrittenPaths, resolveDecks } from "../anki/deliver.js";
+import { advisoryPreflight, preflightFailure } from "../anki/deliverPreflight.js";
 import { queueIntoDecks, queueStatus, withSafetyNet } from "../anki/queueNewCards.js";
 import { ADAPTERS } from "./adapters/index.js";
 import { unitBuildState } from "./adapters/stage.js";
@@ -92,8 +94,21 @@ function readBodyCapped(req, cap) {
   });
 }
 
+// Golden rule 6, in the code. The dashboard writes to the root it serves (Mark reviewed, card edits,
+// audio), and the default root is the real output/. So under a test context a server built with no
+// outputRoot is refused, the same way a delivery with no backupRoot is (src/anki/deliver.js).
+function defaultOutputRoot() {
+  if (underTestRunner()) {
+    throw new Error(
+      "createDeckServer was given no outputRoot under the test runner, and the default is the " +
+        "real output/ folder, which the dashboard writes to. Pass outputRoot (a tmpdir).",
+    );
+  }
+  return "output";
+}
+
 export function createDeckServer({
-  outputRoot = "output",
+  outputRoot = defaultOutputRoot(),
   adapters = ADAPTERS,
   editable = true,
   getLanguageFont = defaultGetLanguageFont,
@@ -123,9 +138,16 @@ export function createDeckServer({
   // without an Anki.
   deliver = deliverToAnki,
   createClient = createAnkiConnect,
+  // The advisory preflight shown with a delivery (src/anki/deliverPreflight.js). It only ever
+  // describes: whatever it returns or throws, the delivery goes ahead.
+  preflight = advisoryPreflight,
   // Where the "+N new" button's backups and log go (src/anki/queueNewCards.js). A test passes a
-  // tmpdir: the real one holds the owner's snapshots.
-  backupRoot = resolve(process.env.ANKI_BUILDER_BACKUP_ROOT || "anki-backups"),
+  // tmpdir: the real one holds the owner's snapshots. With neither this nor the variable set it
+  // stays undefined, so withSafetyNet applies its own default, which is anki-backups/ in a real
+  // run and a refusal under a test context.
+  backupRoot = process.env.ANKI_BUILDER_BACKUP_ROOT
+    ? resolve(process.env.ANKI_BUILDER_BACKUP_ROOT)
+    : undefined,
 } = {}) {
   const adapterFor = (type) => adapters.find((a) => a.type === type) || null;
   let delivering = false;
@@ -508,7 +530,13 @@ export function createDeckServer({
   // With `git` set, both the preview and the real run first check the checkout (./dashboardGit.js):
   // anything dirty the dashboard did not write refuses the delivery before Anki is touched. After a
   // real delivery the files the dashboard wrote are committed and pushed, and `report.git` says how
-  // that went. A delivery that succeeded is never reported as failed because the push did not.
+  // that went. A delivery that succeeded is never reported as failed because the push did not. A
+  // tracked file something else changed while the delivery ran is not committed: Anki has the
+  // delivery, `report.git` names the file, and the next click refuses until it is dealt with.
+  //
+  // `report.preflight` is the audit's blocking findings over this output root, as one line for
+  // the preview and the result. It is advisory: it runs once per request, after the deliverer has
+  // answered, and nothing it finds or fails at can refuse or undo a delivery.
   async function handleDeliver(req, res) {
     const dry = new URL(req.url, "http://localhost").searchParams.get("dry") === "1";
     if (git) {
@@ -517,16 +545,38 @@ export function createDeckServer({
     }
     let report;
     const before = git && !dry ? await git.snapshot() : null;
+    // The deliverer writes too (the delivered markers), and those writes are the dashboard's. Only
+    // those: a delivery runs for minutes, so "whatever changed while it ran" would also sweep up an
+    // agent session's edit to a tracked file in this checkout and commit it as delivered. Anything
+    // the delivery does not report having written stays foreign, and the commit step refuses on it.
+    let written = [];
     try {
       report = await deliver(outputRoot, "all", { client: createClient(), dry });
+      written = deliveryWrittenPaths(report);
     } catch (e) {
+      // A delivery that failed partway still wrote the markers of the decks it finished.
+      written = e.writtenPaths ?? [];
       throw httpError(502, e.message);
     } finally {
-      // The deliverer writes too (the delivered marker), and those writes are the dashboard's.
-      if (before) await git.record(before);
+      if (before) {
+        await git.recordPaths(
+          before,
+          written.map((p) => resolve(p)),
+        );
+      }
     }
+    report.preflight = advisory();
     if (git) report.git = dry ? await git.assess() : await commitDelivery();
     sendJson(res, report);
+  }
+
+  // Never throws: by the time this runs on a real delivery, Anki already has it.
+  function advisory() {
+    try {
+      return preflight(outputRoot);
+    } catch (e) {
+      return preflightFailure(e);
+    }
   }
 
   // The "+N new" button: a finished unit's Anki deck, named by the same resolver Deliver uses, so the

@@ -30,8 +30,66 @@ test("a run with nothing to say ends in 'preflight clean' and nothing else", () 
   const { root, cleanup } = makeOutputRoot();
   try {
     writeUnit(root, "epubs/book/chapter-1", { items: [card("a")] });
-    const text = lines(audit({ outputRoot: root, checks: [] }));
+    const quiet = defineCheck({
+      id: "quiet",
+      title: "quiet",
+      scope: "collection",
+      tier: "FAIL",
+      run: () => ({ findings: [] }),
+    });
+    const text = lines(audit({ outputRoot: root, checks: [quiet] }));
     assert.match(text, /preflight clean$/);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a run that selected no checks says so, and never says 'clean'", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeUnit(root, "epubs/book/chapter-1", { items: [card("a")] });
+    const text = lines(audit({ outputRoot: root, checks: [] }));
+    assert.match(text, /0 check\(s\) declared/);
+    assert.match(text, /no checks were selected, so nothing was checked$/);
+    assert.doesNotMatch(text, /preflight clean/);
+  } finally {
+    cleanup();
+  }
+});
+
+test("the accept hint is a whole command: the directory, the check, then --accept", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeUnit(root, "epubs/book/chapter-1", { items: [card("a")] });
+    const ack = (id, scope) =>
+      defineCheck({
+        id,
+        title: id,
+        scope,
+        tier: "ACK",
+        run: () => ({ findings: [{ key: "k", message: "judgement call" }] }),
+      });
+    const text = lines(
+      audit({
+        outputRoot: root,
+        checks: [ack("per-book", "collection"), ack("whole-root", "workspace")],
+      }),
+    );
+    const book = join(root, "epubs", "book");
+    // The old hint named no target at all, so running it printed the usage message.
+    assert.ok(
+      text.includes(
+        `accept these with:  node scripts/preflight.mjs ${book} --only per-book --accept --note "why these are fine"`,
+      ),
+      text,
+    );
+    // A workspace-scope acknowledgement lives at the root, which only --all addresses.
+    assert.ok(
+      text.includes(
+        `accept these with:  node scripts/preflight.mjs --all ${root} --only whole-root --accept --note "why these are fine"`,
+      ),
+      text,
+    );
   } finally {
     cleanup();
   }

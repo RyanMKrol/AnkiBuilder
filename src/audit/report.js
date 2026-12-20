@@ -11,7 +11,7 @@
 
 const TIER_MARK = { FAIL: "✗", ACK: "!", INFO: "·" };
 
-export function formatReport({ coverage, results }, { verbose = false } = {}) {
+export function formatReport({ coverage, results, staleAccepted = [] }, { verbose = false } = {}) {
   const lines = [];
   lines.push(...coverageLines(coverage));
 
@@ -20,17 +20,26 @@ export function formatReport({ coverage, results }, { verbose = false } = {}) {
     if (!byTarget.has(result.target)) byTarget.set(result.target, []);
     byTarget.get(result.target).push(result);
   }
+  // A collection's leftover acceptances are printed in that collection's own section, which has to
+  // exist for that even when none of its checks has anything to say.
+  const staleByTarget = new Map(staleAccepted.map((stale) => [stale.label, stale]));
+  for (const label of staleByTarget.keys()) if (!byTarget.has(label)) byTarget.set(label, []);
 
   for (const [target, group] of byTarget) {
     const interesting = group.filter(
       (r) => r.findings.length || r.notes.length || r.skipped || verbose,
     );
-    if (!interesting.length) continue;
+    const stale = staleByTarget.get(target);
+    if (!interesting.length && !stale) continue;
     lines.push("", `── ${target} ${"─".repeat(Math.max(0, 56 - target.length))}`);
     for (const result of interesting) lines.push(...resultLines(result, { verbose }));
+    if (stale) lines.push(...staleAcceptedLines(stale, { verbose }));
   }
 
-  lines.push("", ...verdictLines(results, { verbose }));
+  lines.push(
+    "",
+    ...verdictLines(results, { verbose, checksDeclared: coverage.checksDeclared ?? null }),
+  );
   return lines;
 }
 
@@ -85,9 +94,7 @@ function resultLines(result, { verbose }) {
         `  ${mark} ${label}${result.unreviewed.length} UNREVIEWED of ${result.findings.length} [ACK]`,
       );
       for (const finding of result.unreviewed) lines.push(`      ${finding.message}`);
-      lines.push(
-        `      accept these with:  node scripts/preflight.mjs --accept --only ${result.id}`,
-      );
+      lines.push(`      accept these with:  ${acceptCommand(result)}`);
     } else if (result.findings.length) {
       lines.push(`  ✓ ${label}${result.findings.length} finding(s), all acknowledged [ACK]`);
     } else if (verbose) {
@@ -107,7 +114,49 @@ function resultLines(result, { verbose }) {
   return lines;
 }
 
-function verdictLines(results, { verbose = false } = {}) {
+/**
+ * The NOTE for one acknowledgement file's leftover acceptances: a count always, the list under
+ * `--verbose`. It is printed with the note mark and is not a finding, so it is in no tier, in no
+ * count in the verdict, and cannot block. It names what is there and prescribes nothing: whether to
+ * remove a leftover acceptance is a human's decision, and nothing here edits the file.
+ */
+function staleAcceptedLines({ entries }, { verbose }) {
+  const label = "accepted findings".padEnd(22);
+  const lines = [
+    `  · ${label}${entries.length} accepted finding(s) no longer match anything` +
+      (verbose ? "" : " (--verbose lists them)"),
+  ];
+  if (!verbose) return lines;
+  for (const { checkId, key, at, message, why } of entries) {
+    const when = typeof at === "string" ? `  (accepted ${at.slice(0, 10)})` : "";
+    lines.push(`      ${checkId}  ${key}${when}: ${why}`);
+    if (message) lines.push(`          was: ${message}`);
+  }
+  return lines;
+}
+
+/**
+ * The command that accepts one result's unreviewed findings, runnable exactly as printed.
+ *
+ * It names the directory and the check, so it accepts these findings and no others. The hint used
+ * to be `preflight.mjs --accept --only <id>`, which names no target and exits with the usage
+ * message, and the obvious repair (`--all --accept`) records every unreviewed finding in every
+ * collection under one note. The note text is a placeholder that is safe to run but should be
+ * replaced with the actual reason.
+ */
+function acceptCommand(result) {
+  const dir = /^[\w@%+=:,./-]+$/.test(result.acceptDir)
+    ? result.acceptDir
+    : `'${result.acceptDir.replaceAll("'", `'\\''`)}'`;
+  // A workspace-scope acknowledgement lives at the output root, which only --all addresses.
+  const target = result.scope === "workspace" ? `--all ${dir}` : dir;
+  return (
+    `node scripts/preflight.mjs ${target} --only ${result.id} ` +
+    `--accept --note "why these are fine"`
+  );
+}
+
+function verdictLines(results, { verbose = false, checksDeclared = null } = {}) {
   const failures = results.filter((r) => r.tier === "FAIL" && r.findings.length);
   const unreviewed = results.filter((r) => r.tier === "ACK" && r.unreviewed.length);
   const failCount = failures.reduce((n, r) => n + r.findings.length, 0);
@@ -120,6 +169,9 @@ function verdictLines(results, { verbose = false } = {}) {
       ? [`${infoCount} INFO finding(s) not listed — re-run with --verbose. INFO never blocks.`]
       : [];
 
+  // Zero checks selected is not a pass. `--scope workspace` selects none today, and "clean" there
+  // would say something was looked at.
+  if (checksDeclared === 0) return ["no checks were selected, so nothing was checked"];
   if (!failCount && !ackCount) return ["preflight clean", ...infoLine];
   const parts = [];
   if (failCount) parts.push(`${failCount} FAIL finding(s) in ${failures.length} check run(s)`);

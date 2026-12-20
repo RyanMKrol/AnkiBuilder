@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ORPHAN_TAG, deliverToAnki, syncDeckContent } from "../../src/anki/deliver.js";
 import { noteTypeSpec } from "../../src/deck/collection.js";
 
@@ -227,9 +230,13 @@ test("deliverToAnki refuses --refile before it syncs, backs up or creates a deck
       },
     },
   );
+  // A real run must name its backup root: the default is refused under the test runner because it
+  // is the owner's real anki-backups/. This one is never created, since the gate comes first.
+  const backupRoot = join(tmpdir(), `refile-gate-${process.pid}-never-written`);
   await assert.rejects(
-    () => deliverToAnki("/nonexistent", "all", { client, refile: true, sync: true }),
+    () => deliverToAnki("/nonexistent", "all", { client, refile: true, sync: true, backupRoot }),
     /--refile .* is gated on live-Anki behaviour probes/,
   );
   assert.deepEqual(calls, []);
+  assert.equal(existsSync(backupRoot), false, "the gate comes before the backup");
 });

@@ -8,9 +8,13 @@ import {
   REQUIRED_STEPS,
   runExtrasPhase,
   extrasUnitMeta,
+  extrasPhaseReentry,
+  unitReadyForReview,
 } from "../../src/agents/extrasPhase.js";
+import { clearUnfinishedRun } from "../../src/agents/runReport.js";
 import { readSnapshot } from "../../src/agents/snapshot.js";
 import { writeVerdicts } from "../../src/agents/imageVerdicts.js";
+import { gapHandles } from "../../src/agents/gapAuthor.js";
 
 const HTML = `<h2>KEY SENTENCES</h2><img src="e-I.jpg"/><h2>EXERCISES</h2><img src="e-II.jpg"/>`;
 const BASE = [
@@ -303,6 +307,129 @@ test("no transcriptions file: the phase runs as before and the run report says s
   });
 });
 
+// ---------------------------------------------------------------------------------------------
+// The exercise miner's no-op. With no numbered blocks it makes no call, and that used to be recorded
+// as `ok`, 0 in, 0 out, 0 ms: the same line a chapter with no exercises and a book whose exercises
+// the config does not describe both produce.
+// ---------------------------------------------------------------------------------------------
+
+// Busy People Book 2's shape: exercises headed by text, one as <h3> and one as a styled <div><p>.
+const TEXT_HEADED_HTML =
+  `<h3>VOCABULARY</h3><p>これ</p>` +
+  `<h3 class="heading_s1kh"><span class="class_s21">EXERCISE 1</span></h3><p>これはペンです</p>` +
+  `<div class="heading_s1kh1"><p class="class_sy"><span class="class_s25">EXERCISE 2</span></p></div>`;
+
+// The REAL exercise miner, so "no call was made" is a fact about it; everything after it is faked.
+// The gap author declines every gap, because with one miner silent the gap list is not empty.
+const runExerciseMinerOnly = (ctx, { chapterHtml, meta }) => {
+  const calls = [];
+  const result = runExtrasPhase({
+    unitDir: ctx.unitDir,
+    chapterFilePath: ctx.chapterFile,
+    chapterHtml,
+    baseItems: BASE,
+    targetLanguage: "ja",
+    meta,
+    agents: {
+      mineFillInBlanks: agents.mineFillInBlanks,
+      mineExampleSentences: agents.mineExampleSentences,
+      authorInventedPractice: agents.authorInventedPractice,
+      runClaude: (prompt) => {
+        calls.push(prompt);
+        return JSON.stringify({
+          items: [{ id: "e1", target: "これはペンです", english: "This is a pen." }],
+          blocks: [
+            { block: "EXERCISE 1", mined: 1 },
+            { block: "EXERCISE 2", mined: 0 },
+          ],
+          skipped: [],
+        });
+      },
+      authorGapFills: ({ gaps }) => ({
+        items: [],
+        unfillable: gapHandles(gaps).map((gap) => ({ gap, reason: "declined by the test" })),
+        notes: null,
+        unteachable: [],
+      }),
+      deduplicateCorpus: () => ({
+        groups: [],
+        skipped: null,
+        excluded: [],
+        distinct: [],
+        unaccounted: [],
+      }),
+      deduplicateAgainstEarlier: () => ({
+        candidates: [],
+        skipped: null,
+        flagged: [],
+        cleared: [],
+        unaccounted: [],
+      }),
+    },
+  });
+  return { result, calls };
+};
+
+test("no blocks: the exercise miner is recorded as skipped, with the reason, not as ok", () => {
+  withUnit((ctx) => {
+    const { result, calls } = runExerciseMinerOnly(ctx, {
+      chapterHtml: `<h2>KEY SENTENCES</h2><p>これはペンです</p>`,
+      meta: { hints: {} },
+    });
+
+    assert.deepEqual(calls, [], "no model call was made");
+    const step = result.run.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(step.status, "skipped");
+    assert.match(step.reason, /no numbered blocks/);
+    assert.doesNotMatch(step.reason, /NOTE/, "a chapter with no exercises is not a warning");
+    assert.equal(result.verdict.ok, true, result.verdict.problems.join("; "));
+    assert.ok(result.verdict.notes.some((n) => /^exercise-miner: skipped/.test(n)));
+  });
+});
+
+test("no blocks but the chapter prints exercise headings: a NOTE in the report and the verdict", () => {
+  withUnit((ctx) => {
+    const { result, calls } = runExerciseMinerOnly(ctx, {
+      chapterHtml: TEXT_HEADED_HTML,
+      meta: { hints: {} },
+    });
+
+    assert.deepEqual(calls, [], "no model call was made");
+    const step = result.run.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(step.status, "skipped");
+    assert.match(step.reason, /^NOTE: this chapter appears to have 2 exercise section\(s\)/);
+    assert.match(step.reason, /the book config names no block markers/);
+
+    // A note, never a problem: the phase still hands over a reviewable unit.
+    assert.equal(result.verdict.ok, true, result.verdict.problems.join("; "));
+    const note = result.verdict.notes.find((n) => /^exercise-miner: skipped/.test(n));
+    assert.match(note, /NOTE: this chapter appears to have 2 exercise section\(s\)/);
+
+    // And it is in the report on disk, which is what a later reader has.
+    const onDisk = JSON.parse(readFileSync(join(ctx.unitDir, "run-report.json"), "utf-8"));
+    const saved = onDisk.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(saved.status, "skipped");
+    assert.match(saved.reason, /EXERCISE 1, EXERCISE 2/);
+  });
+});
+
+test("a headingText marker gives the miner its blocks, so it runs and is recorded ok", () => {
+  withUnit((ctx) => {
+    const { result, calls } = runExerciseMinerOnly(ctx, {
+      chapterHtml: TEXT_HEADED_HTML,
+      meta: { hints: { numberedBlockMarkers: [{ headingText: "EXERCISE", label: "EXERCISE" }] } },
+    });
+
+    assert.equal(calls.length, 1, "the miner was called once");
+    assert.match(calls[0], /"EXERCISE 1"/);
+    assert.match(calls[0], /"EXERCISE 2"/);
+    const step = result.run.steps.find((s) => s.step === "exercise-miner");
+    assert.equal(step.status, "ok");
+    assert.deepEqual(step.counts, { in: 2, out: 1 });
+    assert.equal(result.verdict.ok, true, result.verdict.problems.join("; "));
+  });
+});
+
 test("gaps are computed AFTER the miners, so a hole one filled is not a hole", () => {
   const at = (id) => EXTRAS_PHASE_STEPS.findIndex((s) => s.id === id);
   for (const miner of ["exercise-miner", "fill-in-blank-miner", "example-sentence-miner"]) {
@@ -415,4 +542,270 @@ test("a multi-file lesson's span carries over, so the extras unit spans the same
     extrasUnitMeta({ chapterNumber: 38, chapterLabel: "L16" }).lastChapterNumber,
     undefined,
   );
+});
+
+// Both deduplicators stubbed, so what each does to the corpus is known exactly.
+const cuttingDedups = {
+  deduplicateCorpus: ({ items }) => {
+    const cut = items.find((i) => i.id === "f1");
+    cut.excluded = true;
+    cut.excludedBy = "semantic-dedup";
+    cut.excludedReason = "duplicate of e1";
+    return {
+      items,
+      groups: [{ key: "pen" }],
+      excluded: [{ id: "f1", keep: "e1", reason: "duplicate of e1" }],
+      distinct: [],
+      unaccounted: [],
+      skipped: false,
+    };
+  },
+  deduplicateAgainstEarlier: ({ items }) => ({
+    items,
+    candidates: [],
+    flagged: [],
+    cleared: [],
+    unaccounted: [],
+    skipped: true,
+  }),
+};
+
+const runWith = (ctx, overrides) =>
+  runExtrasPhase({
+    unitDir: ctx.unitDir,
+    chapterFilePath: ctx.chapterFile,
+    chapterHtml: HTML,
+    baseItems: BASE,
+    targetLanguage: "ja",
+    meta: {
+      hints: { numberedBlockMarkers: [{ filenamePrefix: "e", label: "EXERCISES" }] },
+      unit: { chapterNumber: 15, chapterLabel: "Lesson 2 (Extras)", baseChapterLabel: "Lesson 2" },
+    },
+    agents: { ...agents, ...overrides },
+  });
+
+test("a clean run's corpus.json is the deduped corpus, byte for byte", () => {
+  // Pinned to the exact bytes because this file is a contract: `prepare` reads it next, and it is
+  // tracked in git once the unit is reviewed. Written when the corpus moved to being written once,
+  // at the end, to show the move changed nothing about what a clean run leaves.
+  withUnit((ctx) => {
+    const { items, verdict } = runWith(ctx, cuttingDedups);
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.equal(items.find((i) => i.id === "f1").excluded, true);
+    const expected = {
+      meta: {
+        targetLanguage: "ja",
+        sourceType: "epub",
+        reviewed: false,
+        chapterNumber: 15,
+        chapterLabel: "Lesson 2 (Extras)",
+        baseChapterLabel: "Lesson 2",
+        phase: "extras",
+      },
+      items: [
+        { id: "e1", target: "これはペンです", english: "This is a pen." },
+        {
+          id: "f1",
+          target: "それはペンです",
+          english: "That is a pen.",
+          excluded: true,
+          excludedBy: "semantic-dedup",
+          excludedReason: "duplicate of e1",
+        },
+        { id: "x1", target: "これはほんです", english: "This is a book." },
+      ],
+    };
+    assert.equal(
+      readFileSync(join(ctx.unitDir, "corpus.json"), "utf-8"),
+      `${JSON.stringify(expected, null, 2)}\n`,
+    );
+  });
+});
+
+test("a deduplicator that throws leaves no corpus.json for prepare to pick up", () => {
+  // The bug this guards: corpus.json was written at the reconcile step, so a dedup that timed out
+  // left an undeduped corpus, and `prepare` and `resume` need nothing else to carry on.
+  for (const failing of ["deduplicateCorpus", "deduplicateAgainstEarlier"]) {
+    withUnit((ctx) => {
+      assert.throws(
+        () =>
+          runWith(ctx, {
+            ...cuttingDedups,
+            [failing]: () => {
+              throw new Error("claude timed out after 900000 ms");
+            },
+          }),
+        /timed out/,
+      );
+      assert.equal(existsSync(join(ctx.unitDir, "corpus.json")), false, failing);
+      assert.equal(existsSync(join(ctx.unitDir, "run-report.json")), false, failing);
+      // What it does leave: the merge as reconciled, and the snapshot taken before the cuts.
+      assert.ok(existsSync(join(ctx.unitDir, "candidates", "reconciled.json")));
+      assert.ok(existsSync(join(ctx.unitDir, "as-generated.json")));
+    });
+  }
+});
+
+test("a run that does not verify writes no corpus.json either", () => {
+  withUnit((ctx) => {
+    const { verdict } = runWith(ctx, {
+      ...cuttingDedups,
+      deduplicateAgainstEarlier: (input) => {
+        rmSync(join(ctx.unitDir, "candidates", "gaps.json"));
+        return cuttingDedups.deduplicateAgainstEarlier(input);
+      },
+    });
+    assert.equal(verdict.ok, false);
+    assert.equal(existsSync(join(ctx.unitDir, "corpus.json")), false);
+  });
+});
+
+test("the snapshot is still taken after everything that adds and before anything that cuts", () => {
+  withUnit((ctx) => {
+    runWith(ctx, cuttingDedups);
+    const snap = readSnapshot(ctx.unitDir);
+    assert.equal(snap.counts.items, 3);
+    assert.ok(
+      snap.items.every((i) => !i.excluded),
+      "the baseline holds no dedup cut",
+    );
+  });
+});
+
+// --- re-entry: what build-extras does about a unit dir that already holds something -------------
+
+const timedOut = {
+  ...cuttingDedups,
+  deduplicateCorpus: () => {
+    throw new Error("claude timed out after 900000 ms");
+  },
+};
+const writeUnitFile = (ctx, name, meta) =>
+  writeFileSync(join(ctx.unitDir, name), JSON.stringify({ meta, items: [] }));
+
+test("an empty unit dir, or one that does not exist yet, just runs", () => {
+  withUnit((ctx) => {
+    assert.deepEqual(extrasPhaseReentry(ctx.unitDir), {
+      action: "run",
+      leftovers: [],
+      message: null,
+    });
+    assert.equal(extrasPhaseReentry(join(ctx.unitDir, "nope")).action, "run");
+  });
+});
+
+test("a failed run's leftovers are named for removal, and the run after it completes", () => {
+  withUnit((ctx) => {
+    assert.throws(() => runWith(ctx, timedOut), /timed out/);
+
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "clean");
+    assert.deepEqual(reentry.leftovers, ["as-generated.json", "candidates/reconciled.json"]);
+
+    // Without the removal the second run reaches writeSnapshot after five agent calls and throws.
+    assert.deepEqual(clearUnfinishedRun(ctx.unitDir, reentry.leftovers), reentry.leftovers);
+    const { verdict } = runWith(ctx, cuttingDedups);
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.ok(existsSync(join(ctx.unitDir, "corpus.json")));
+  });
+});
+
+test("a finished phase is not run twice: the answer is prepare", () => {
+  withUnit((ctx) => {
+    runWith(ctx, cuttingDedups);
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "refuse");
+    assert.match(reentry.message, /already finished/);
+    assert.ok(reentry.message.includes(`anki-builder prepare --run ${ctx.unitDir}`));
+  });
+});
+
+test("a corpus.json no finished run accounts for is refused, and never removed", () => {
+  // What a unit that failed BEFORE the corpus was written last looks like: an undeduped corpus.json
+  // and a snapshot, with no report. corpus.json is the product, so a person removes it, not a script.
+  withUnit((ctx) => {
+    writeUnitFile(ctx, "corpus.json", { reviewed: false, phase: "extras" });
+    writeFileSync(join(ctx.unitDir, "as-generated.json"), "{}");
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "refuse");
+    assert.deepEqual(reentry.leftovers, []);
+    assert.match(reentry.message, /no finished phase 2 run accounts for/);
+    assert.match(reentry.message, /delete .*corpus\.json yourself/);
+  });
+});
+
+test("a unit with cards.json, or a reviewed corpus, is refused and names the unit", () => {
+  for (const [file, meta, expected] of [
+    ["cards.json", { reviewed: true, done: true }, /cards\.json, done/],
+    ["cards.json", { reviewed: true }, /cards\.json, reviewed/],
+    ["cards.json", { reviewed: false }, /finalize-extras\.mjs/],
+    ["corpus.json", { reviewed: true }, /reviewed corpus\.json/],
+  ]) {
+    withUnit((ctx) => {
+      // Leftovers beside it change nothing: reviewed work is never cleaned around.
+      writeFileSync(join(ctx.unitDir, "as-generated.json"), "{}");
+      writeUnitFile(ctx, file, meta);
+      const reentry = extrasPhaseReentry(ctx.unitDir);
+      assert.equal(reentry.action, "refuse", file);
+      assert.deepEqual(reentry.leftovers, []);
+      assert.ok(reentry.message.includes(ctx.unitDir), "names the unit");
+      assert.match(reentry.message, expected);
+      assert.match(reentry.message, /Nothing was run/);
+    });
+  }
+});
+
+test("the closing line asks the unit whether prepare left it reviewable", () => {
+  withUnit((ctx) => {
+    assert.deepEqual(unitReadyForReview(ctx.unitDir), {
+      ready: false,
+      why: ["prepare wrote no cards.json"],
+    });
+
+    writeUnitFile(ctx, "cards.json", { phase: "extras", notesEnhanced: true });
+    assert.equal(unitReadyForReview(ctx.unitDir).ready, true);
+
+    // The note pass failed open: prepare returned normally and withheld the marker.
+    writeUnitFile(ctx, "cards.json", { phase: "extras" });
+    const missing = unitReadyForReview(ctx.unitDir);
+    assert.equal(missing.ready, false);
+    assert.match(missing.why.join("; "), /cross-lesson notes did not complete/);
+
+    // A failure an earlier stage left on the ledger.
+    writeUnitFile(ctx, "cards.json", {
+      phase: "extras",
+      notesEnhanced: true,
+      passes: { romanization: { status: "failed", reason: "usage limit" } },
+    });
+    assert.deepEqual(unitReadyForReview(ctx.unitDir).why, ["romanization failed (usage limit)"]);
+  });
+});
+
+test("verdicts a deduplicator did not return are counted on its step and in the notes", () => {
+  withUnit((ctx) => {
+    const { run: report, verdict } = runWith(ctx, {
+      deduplicateCorpus: (input) => ({
+        ...cuttingDedups.deduplicateCorpus(input),
+        unaccounted: [{ group: 2, reason: "no verdict returned" }],
+      }),
+      deduplicateAgainstEarlier: (input) => ({
+        ...cuttingDedups.deduplicateAgainstEarlier(input),
+        unaccounted: [{ candidate: 1 }, { candidate: 4 }, { candidate: 5 }],
+      }),
+    });
+    const reasonOf = (id) => report.steps.find((s) => s.step === id).reason;
+    assert.match(reasonOf("semantic-dedup"), /1 look-alike group\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /3 candidate\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /"unaccounted" in candidates\//);
+    assert.equal(verdict.ok, true, "reported, never fatal");
+    assert.ok(verdict.notes.some((n) => n.startsWith("backward-dedup: 3 candidate")));
+  });
+});
+
+test("a deduplicator that answered for everything leaves its step without a reason", () => {
+  withUnit((ctx) => {
+    const { run: report } = runWith(ctx, cuttingDedups);
+    assert.equal(report.steps.find((s) => s.step === "semantic-dedup").reason, null);
+    assert.equal(report.steps.find((s) => s.step === "backward-dedup").reason, null);
+  });
 });

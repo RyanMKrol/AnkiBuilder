@@ -23,6 +23,9 @@
 //
 // Usage: node scripts/migrate-deck-numbering.mjs [--dry] [--endpoint http://127.0.0.1:8765]
 
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
+
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");
 const endpoint = (() => {

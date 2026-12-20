@@ -6,6 +6,7 @@ import {
   runClaudeWithPromptAsync,
   resetQuotaState,
   looksLikeQuotaExhaustion,
+  retryDelayMs,
 } from "../../src/util/runClaude.js";
 
 // The core refuses to run under the test runner unless explicitly allowed — these tests
@@ -516,5 +517,106 @@ test("the breaker trips on the CLI's real session-limit wording, not just on 'us
     );
     assert.equal(laterSpawns, 0, "the passes queued behind it do not spawn either");
     resetQuotaState();
+  });
+});
+
+// --- the wait before the retry ---
+
+test("the retry waits first: one sleep, between the failed call and the second one", () => {
+  // The retry used to be immediate, so a throttle or a dropped connection was retried while it
+  // was still in force.
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "1234" }, () => {
+    resetQuotaState();
+    const events = [];
+    const out = runClaudeWithPrompt("p", {
+      spawn: () => {
+        events.push("spawn");
+        return events.length === 1 ? { status: 1, stdout: "", stderr: "transient" } : ok("second");
+      },
+      sleep: (ms) => events.push(`sleep ${ms}`),
+    });
+    assert.equal(out, "second");
+    assert.deepEqual(events, ["spawn", "sleep 1234", "spawn"]);
+  });
+});
+
+test("a call that succeeds first time never sleeps", () => {
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "1234" }, () => {
+    resetQuotaState();
+    const sleeps = [];
+    runClaudeWithPrompt("p", { spawn: () => ok(), sleep: (ms) => sleeps.push(ms) });
+    assert.deepEqual(sleeps, []);
+  });
+});
+
+test("a quota refusal neither waits nor retries: the breaker is unchanged", () => {
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "1234" }, () => {
+    resetQuotaState();
+    let spawns = 0;
+    const sleeps = [];
+    const options = {
+      spawn: () => {
+        spawns++;
+        return { status: 1, stdout: "You've hit your session limit · resets 3am", stderr: "" };
+      },
+      sleep: (ms) => sleeps.push(ms),
+    };
+    assert.throws(() => runClaudeWithPrompt("p", options), /usage limit appears to be reached/);
+    // And the next call is refused without spawning, exactly as before.
+    assert.throws(() => runClaudeWithPrompt("p", options), /usage limit appears to be reached/);
+    assert.equal(spawns, 1);
+    assert.deepEqual(sleeps, []);
+    resetQuotaState();
+  });
+});
+
+test("the wait is 5 seconds for a real run, zero under the test runner, and overridable", () => {
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: undefined }, () => {
+    assert.equal(retryDelayMs(), 0, "the suite must not sit through real backoffs");
+  });
+  // What a real run gets. Asked for directly: what counts as "under test" is testEnv.js's
+  // business, and unsetting variables here to fake a real run would track its definition.
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: undefined }, () => {
+    assert.equal(retryDelayMs({ underTest: false }), 5000);
+    assert.equal(retryDelayMs({ underTest: true }), 0);
+  });
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "250" }, () => assert.equal(retryDelayMs(), 250));
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "0" }, () => assert.equal(retryDelayMs(), 0));
+  // Nonsense falls back to the default instead of becoming NaN or a negative wait.
+  for (const bad of ["soon", "-5", ""]) {
+    withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: bad }, () => assert.equal(retryDelayMs(), 0, bad));
+  }
+});
+
+test("the default sleeper really blocks for the delay", () => {
+  withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "40" }, () => {
+    resetQuotaState();
+    let calls = 0;
+    const started = Date.now();
+    runClaudeWithPrompt("p", {
+      spawn: () => (++calls === 1 ? { status: 1, stdout: "", stderr: "transient" } : ok()),
+    });
+    assert.equal(calls, 2);
+    assert.ok(Date.now() - started >= 35, "the retry came back before the wait was over");
+  });
+});
+
+test("async: the retry waits too, through an awaited sleeper", async () => {
+  await withEnv({ ANKI_BUILDER_LLM_RETRY_DELAY_MS: "1234" }, async () => {
+    resetQuotaState();
+    const events = [];
+    const out = await runClaudeWithPromptAsync("p", {
+      spawnImpl: () => {
+        events.push("spawn");
+        return events.length === 1
+          ? fakeChild({ code: 1, stderr: "transient" })
+          : fakeChild({ stdout: "second" });
+      },
+      sleep: async (ms) => {
+        events.push(`sleep ${ms}`);
+      },
+    });
+    assert.equal(out, "second");
+    assert.deepEqual(events, ["spawn", "sleep 1234", "spawn"]);
   });
 });

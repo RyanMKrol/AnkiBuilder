@@ -26,10 +26,12 @@ import {
   unitMarkerCheck,
 } from "./state.js";
 import { templateExemptionsCheck, sourceTypeCheck, unmatchedDirsCheck } from "./templates.js";
+import { reviewedUntrackedCheck } from "./tracked.js";
 import {
   romajiStyleCheck,
   inlineRomanizationCheck,
   romajiConsistencyCheck,
+  smallKanaCheck,
 } from "./romanization.js";
 import {
   answerableAloneCheck,
@@ -104,6 +106,7 @@ const SPEAKING_AND_SHARED_CHECKS = [
   sourceTypeCheck,
   corpusDriftCheck,
   romajiStyleCheck,
+  smallKanaCheck,
   answerableAloneCheck,
   productionLengthCheck,
   builderNoteCheck,
@@ -117,6 +120,7 @@ const SPEAKING_AND_SHARED_CHECKS = [
   guidNamespaceCheck,
   readinessExemptionsCheck,
   unitMarkerCheck,
+  reviewedUntrackedCheck,
   cardIdsCheck,
   collisionsCheck,
   inlineRomanizationCheck,

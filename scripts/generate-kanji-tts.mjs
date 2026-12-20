@@ -25,8 +25,15 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { generateUnitKanjiTts } from "../src/cards/kanjiTts.js";
 import { writeUnitJson } from "../src/util/unitWrite.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const args = process.argv.slice(2);
+// An unknown flag stops the run here, before any model call.
+checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--apply", "--force"],
+  valueFlags: ["--run"],
+});
 const valueOf = (flag) => {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : null;

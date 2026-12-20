@@ -18,6 +18,12 @@
 // module, so the review cannot quietly rebase its own baseline. A second write is a bug in a phase
 // script, and it should say so rather than silently making the diff read clean.
 //
+// THE ONE TIME A SNAPSHOT IS REMOVED. A phase that threw after taking its snapshot leaves one behind,
+// and it is the baseline of a corpus nobody ever reviewed. The phase's re-entry function
+// (`basePhaseReentry`, `extrasPhaseReentry`) has it removed by name and logged before the phase runs
+// again, and refuses when the unit has cards or a reviewed corpus (`clearUnfinishedRun`,
+// src/agents/runReport.js). That is a removal, never an overwrite, and `force` is not how it is done.
+//
 // NOT TRACKED IN GIT, deliberately. It is build scratch with a defined lifetime: written by a phase
 // script, consumed by the learning pass, meaningless afterwards. `.gitignore` already excludes
 // everything under `output/` that is not explicitly re-included, so it stays out without an edit.

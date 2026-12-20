@@ -32,6 +32,16 @@ finished" rather than "In review", and re-running `assemble` (or `prepare` direc
 
 ### `assemble`
 
+**`--lang` is a language code.** It must be a two-letter ISO 639-1 code (`ja`, `es`; case is
+ignored and the lowercase code is what gets stored). A language name such as `Japanese` is refused
+before anything is read or written, because every language table is keyed by code and a name built
+a unit none of them applied to. For an `--epub` or `--book` build under `--output-root`, the
+language is then settled against the collection's `book.json` before that file is rewritten
+(`settleBookLanguage`, `src/cli/commands/assemble.js`): a `--lang` that disagrees with the declared
+language is refused, an omitted `--lang` takes the declared one, and an omitted `--lang` on a book
+that declares none is refused. `materializeBookInOutput` never writes null over a language the
+marker already has. The other sources still require `--lang`.
+
 Four sources:
 
 - `--template <name> --lang <language>`: bundled word lists (language-agnostic; `--lang` picks the
@@ -1606,9 +1616,11 @@ reaches every language's prompts including the generic romanization one, which a
 to containing no Japanese: that test caught the first draft, which used Japanese examples. A rule
 illustrated in one script reads as a rule about that script.
 
-The full rulebook stays where it was, at
-`.claude/skills/build-anki-deck/references/card-authoring-rules.md`. Most of its five hundred lines
-concern a single pass, and a rule earns a place in the shared file only by being cross-pass.
+The longer reference stays where it was, at
+`.claude/skills/build-anki-deck/references/card-authoring-rules.md`. Most of it concerns a single
+pass, and a rule earns a place in the shared file only by being cross-pass. Neither file is a subset
+of the other: the shared file holds rules the reference does not restate, so a session writing cards
+by hand reads both.
 
 ### Onboarding a book: evidence, not conclusions
 
@@ -1667,10 +1679,27 @@ misspelling costs nothing to discover.
 list defaults to the only extraction it can have, and asking for the phase there is an error rather
 than a silent downgrade.
 
-**A re-run reuses the phase's output.** `assemble` is this project's resume command, so re-running
-it on a half-built lesson has to be cheap. The phase writes its merged items to `phase-corpus.json`,
-and the presence of `as-generated.json` beside it is what says the phase finished; a phase corpus
-without a snapshot is a crash between the reconcile step and the snapshot, and it runs again.
+**A re-run reuses a finished phase, and runs an unfinished one again from the start.** `assemble`
+is this project's resume command, so re-running it on a half-built lesson has to be cheap. Phase 1
+is finished when two things are true (`basePhaseReentry`, `src/agents/basePhase.js`): its
+`run-report.json` is closed and still verifies against the files it names, and `phase-corpus.json`
+is on disk. Both are written after the last step. The report has one writer, `finishRun`, so a phase
+that threw or was killed leaves none, and `phase-corpus.json` is written once, after the report has
+verified.
+
+This used to read "the presence of `as-generated.json` beside the phase corpus is what says the phase
+finished", and that was wrong. Both files were on disk before either deduplicator ran, so a dedup
+that timed out left a unit the next `assemble` reused as complete: no gap-filler cards, neither
+dedup, no source order, and no error. The reconcile step now writes its merge to
+`candidates/reconciled.json`, so the final name only ever holds the final corpus.
+
+An unfinished phase is never continued. The next `assemble` removes what it left
+(`as-generated.json`, `run-report.json`, `phase-corpus.json`, `candidates/reconciled.json`, whichever
+exist), logs each file it removed, and runs all the steps again. Removing the snapshot is safe in
+exactly this state: it is the baseline of a corpus nobody reviewed. So it is refused, with the
+command to run instead, when the unit has a `cards.json` or a reviewed `corpus.json`. A unit that
+already has `corpus.json` never gets this far, because `assemble` reuses that file before it looks
+at the phase.
 
 **`corpus.json` has exactly one writer, and that is the point of the separate name.** It used to be
 written by the phase as well, so a crash between the phase and the stamping left a corpus with no
@@ -1827,6 +1856,28 @@ It refuses an unreviewed base unit. Phase 2 exists to show approved vocabulary a
 earlier means every sentence rests on words a human may still cut, which is how v1's extras units
 ended up audited against a card set that no longer existed.
 
+**The extras `corpus.json` is written once, at the very end**, after both deduplicators have run and
+the run report has verified. The reconcile step writes its merge to `candidates/reconciled.json`
+instead. It used to write `corpus.json` itself, before either dedup, and `prepare` and `resume` ask
+nothing more of an extras unit than that file, so a dedup that timed out left an undeduped corpus
+that the documented recovery went on to prepare. A phase that stops early now leaves no
+`corpus.json`, and both commands refuse the unit because of it. The snapshot rule is unchanged:
+`as-generated.json` is taken after everything that adds and before anything that cuts.
+
+**What the script does about a unit that already holds something** is decided by
+`extrasPhaseReentry` (`src/agents/extrasPhase.js`) before the first model call, and `--dry` gets the
+same answer. It refuses, naming the unit and the command to run instead, when the unit has a
+`cards.json`, a reviewed `corpus.json`, or an unreviewed `corpus.json` (a finished phase wants
+`prepare`, not a second run). When there is no `corpus.json` and only a failed run's leftovers
+(`as-generated.json`, `run-report.json`, `candidates/reconciled.json`), it removes those by name,
+logs each one, and runs every step again. It never removes `corpus.json` or `cards.json`. Before
+this guard a second run on a delivered unit spent five agent calls, overwrote the tracked
+`corpus.json` with unreviewed output and then threw at the snapshot.
+
+The script's closing `Next: the extras corpus review` line is printed only when `prepare` left the
+unit reviewable (`unitReadyForReview`). `prepare` fails open and returns normally, so the script asks
+the unit, and exits 2 with what is missing otherwise.
+
 The order carries three constraints, each asserted by a test:
 
 - **The three miners run before the gaps are computed.** A gap is only real if a miner did not
@@ -1939,8 +1990,15 @@ check.
 
 ### Phase 1 as one ordered script
 
-`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` takes a chapter to a reviewable
-base-vocabulary corpus. `--dry` prints the steps and what each would write, and spends nothing.
+`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` runs phase 1 on its own and
+stops at `phase-corpus.json`. `--dry` prints the steps and what each would write, and spends nothing.
+
+It is a way to look at what the agents produce, not the way a lesson is built. `assemble` runs the
+same phase as its extraction step and then does what a reviewable unit also needs: the unit's
+identity, the forward flags, the sort, `corpus.json` and `prepare`. The script says so when it
+finishes, and prints the `assemble --run <unitDir>` command, which finds the finished phase and
+reuses it. It makes the same re-entry decision as `assemble` and refuses a unit that holds reviewed
+work.
 
 **The steps are data** (`BASE_PHASE_STEPS`, `src/agents/basePhase.js`), and the script only drives
 them. An ordering constraint that lives inside a script is one nothing can assert; three of the
@@ -1961,7 +2019,7 @@ constraints here are load-bearing and a test pins each:
 | 4   | table specialist         | agent         | `candidates/tables.json`     |
 | 5   | chapter reader           | agent         | `candidates/chapter.json`    |
 | 6   | image specialist         | agent         | `candidates/images.json`     |
-| 7   | reconcile                | deterministic | `corpus.json`                |
+| 7   | reconcile                | deterministic | `candidates/reconciled.json` |
 | 8   | snapshot                 | deterministic | `as-generated.json`          |
 | 9   | coverage adversary       | agent         | `candidates/coverage.json`   |
 
@@ -2026,6 +2084,14 @@ twelve than against one of two hundred.
 **It decides nothing.** Its output is candidate gaps for a human at the review gate, and `confidence`
 travels with each so a reviewer can start where the evidence is strongest.
 
+**An empty answer is not an answer.** A reply with no `items` list used to be read as an empty
+enumeration: zero gaps, the gap filler skipped, every step ok. So did an empty list against a corpus
+that holds cards, which is the specialists finding vocabulary in a chapter this reader then says has
+none. `readEnumeration` treats both the way `runRole` treats a reply that does not parse: the same
+prompt is sent once more, and a second such reply stops the phase with both replies in the unit's
+`agent-logs/`. Zero gaps from a real enumeration is still the answer to hope for. The phase passes
+the adversary the corpus's size, a number, for that one check; it never reaches the prompt.
+
 ### Phase 2 roles, and the vocabulary rule they are all held to
 
 Phase 2 runs **after** the base corpus review, so every extras role is fed vocabulary a human has
@@ -2060,10 +2126,14 @@ every card for the chapter's contrast rule was lost with it.
 
 **Grammar is held to the same rule as words.** The example-sentence miner, the inventive author and
 the gap author are each told that a sentence uses only grammar frames its chapter or an earlier one
-teaches, with the frame this book never teaches as the named example: a verb clause modifying a noun,
-as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"). The cross-lesson
-note pass has the matching rule for notes: a note explains a word only with words the learner has
-met, or glosses what it introduces.
+teaches, and that a frame counts as taught only when something the prompt gives them uses it: the
+chapter, the base cards, the earlier lessons. For the miner the book's own Key Sentences and grammar
+examples settle it, and the test falls on dialogue lines. The named example is the frame that slips in most
+easily, a verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets
+my mother gives me"). The prompts used to say that frame "is not taught in this book". That was true
+of Busy People Book 1 and is false of Book 2, whose Lesson 12 teaches it, and a standing prompt must
+not assert what a particular book teaches. The cross-lesson note pass has the matching rule for
+notes: a note explains a word only with words the learner has met, or glosses what it introduces.
 
 **The rule is checked again after the fact, on the finished deck.** The extras roles' own report
 only sees one run's output, and the additions pathway (class-note retrofits) runs no such step at
@@ -2191,6 +2261,31 @@ list teaches must be skipped, and naming which and why is how a reviewer tells "
 in it" apart from "this role quietly lowered its standards". A block may be accounted for by either
 list, so skipping is never indistinguishable from never arriving.
 
+Its blocks come only from the book's `numberedBlockMarkers`, and with no blocks it makes no model
+call. That step is recorded as `skipped` with the reason, never as `ok` with zero in and zero out,
+which is how it read for a chapter with no exercises and for a book whose exercises the config did
+not describe. When the chapter has no blocks but prints exercise headings anyway
+(`findExerciseHeadings`), the reason opens with `NOTE:` and says how many, and that the miner did not
+run. It is a note in the run report and in the notes `build-extras.mjs` prints, not a problem that
+fails the phase. On the eight Book 1 units built this way the exercise miner alone supplied 121 of
+669 extras cards, so the note is worth acting on: add a marker to the book's `book.json` and rebuild.
+
+#### How the two miners match the names they account for
+
+The exercise miner accounts for block labels and the example-sentence miner for section titles, and
+both compare what came back on `sectionTitleKey` (`src/corpus/chapterOutline.js`), as the chapter
+reader and the reading agents do. A title round-trips through a model with differences that say
+nothing about whether it was read: the parser leaves a space where each furigana reading was, and
+curly quotes come back straight. Busy People Book 2 has headings like
+`“Going somewhere to do something” 「 ~ に 行 きます」` (ni ikimasu, "go to do"), which has both, and
+an exact match refused the example-sentence miner's whole reply over it.
+
+A name the chapter repeats is listed once and accounted for once (`distinctTitles`). Book 2 prints
+"VOCABULARY" seven to nine times a chapter, and a list that repeats a title under the rule "every
+listed section appears exactly once" has no honest answer. Collapsing is the right reading for these
+two roles because the headings a chapter repeats are boxes they take nothing from. The chapter
+reader is different and still counts occurrences.
+
 ### Alternate readings are split in code, before the merge
 
 A cell like `ゼロ ／ れい` teaches two readings. The first live shadow run showed both ways of
@@ -2243,6 +2338,12 @@ listed in `droppedFields`. A `category` that is not on the list becomes `Other` 
 `run-report.json`. The second exists because Lesson 20's inventive author wrote "Daily Life" with the
 list in its prompt, and `prepare` then died on the schema. Both phases call the same function, so
 this covers phase 1 and phase 2.
+
+**The gap filler's cards get the same repairs** (`normalizeForCorpus`, the per-item half of
+`reconcile`). They join the corpus after the merge and used to be pushed on as written, so they
+missed all three: the category repair, the dropped fields, and the id made unique against the cards
+already there. The filler is shown the corpus's targets and English but not its ids, so a reused id
+is easy, and it was caught nowhere. What was repaired is on the `gap-filler` step's reason line.
 
 `agreement` is recorded as evidence for the review gate, never applied as a threshold in code.
 
@@ -2306,9 +2407,15 @@ covered. So a table nobody judged and a table holding nothing have to be disting
 output, or the same silence returns wearing a model's name.
 
 `assertAccountedFor` enforces it: a response missing a verdict for any table it was given is
-**rejected rather than merged**, as is a verdict for a table that was never sent, or a table judged
-twice, or a verdict outside the fixed set. The prompt states the rule and the code checks it, because
-a rule stated only in a prompt holds until the day it does not.
+**rejected rather than merged**, as is a table given two different verdicts, or a verdict outside the
+fixed set. The prompt states the rule and the code checks it, because a rule stated only in a prompt
+holds until the day it does not.
+
+Two slips are dropped and reported instead of refused, because neither hides a table nobody judged
+and refusing the reply over either discards every item the specialist extracted. A verdict for a
+table that was never sent goes to `unaskedFor`. The same verdict given twice for one table is
+collapsed to the first and the table's index goes to `repeated`. Both lists are in
+`candidates/tables.json`.
 
 Three things the prompt is explicit about, each from a real miss in this deck:
 
@@ -2338,6 +2445,14 @@ any hole in them, because a gap is a block nobody read. Those markers used to be
 `(enum|wnum)` regex mapped to two hardcoded labels. They now come from `book.json`'s
 `hints.numberedBlockMarkers`, so a publisher that numbers its blocks differently is describable
 rather than unsupported.
+
+A marker takes one of two forms. `{ "filenamePrefix": "enum", "label": "EXERCISES" }` is a block
+headed by a roman-numeral image (`enum-VII.jpg`). `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
+is a block headed by printed words and a number (`EXERCISE 3`, `PRACTICE IV`). The text form matches
+any element whose whole text is those words and a number, heading tag or not, because Japanese for
+Busy People Book 2 prints 36 of its 63 lesson exercise headings as `<h3>` and the other 27 as a
+styled `<div><p>`. The words are matched as the book prints them, case included. A run numbered in
+digits has its holes reported in digits.
 
 **A book with no markers gets no checklist, and the script says so in words.** That distinction is
 the whole reason this signal was demoted to a bonus in the first place: an empty result must read as
@@ -2413,6 +2528,15 @@ Each phase script writes a `run-report.json` into the unit dir
 counts and the artifact it produced. `verifyRun` then checks the report **against the files**, and
 that is what the main thread reads. Never the log.
 
+The report is written once, by `finishRun`, after the last step. A phase that throws partway leaves
+no report at all, and `finishedRun` reads that absence as "this phase did not finish".
+
+**An ok step that carries a reason is a note**, and `assemble`, `build-base` and `build-extras`
+print the notes. That is how three lists that were only ever written to candidate files get read:
+the gaps the filler neither filled nor declined (`unfilled`), and the groups or candidates each
+deduplicator returned no usable verdict for (`unaccounted`). When one is not empty its count is the
+step's reason. None of them fails the run.
+
 The distinction matters because a log is prose a step writes about itself, and a step that skipped
 its work writes the same prose as one that did it. A report is a set of claims each naming a file.
 
@@ -2472,6 +2596,10 @@ and timeout — and each pass now has its own knobs rather than sharing one with
 radius is nothing like it. Chapter extraction, whose misses are silent and unrecoverable, used to
 share a knob with the pedagogical sort, which is a permutation that is checked mechanically and fails
 open.
+
+The one retry waits five seconds before it spawns again (`ANKI_BUILDER_LLM_RETRY_DELAY_MS` changes
+that), because the failures it exists for are still in force a moment later. A quota refusal is
+never retried and never waits.
 
 Resolution order, most specific wins:
 
@@ -2533,11 +2661,24 @@ Two of those defaults are deliberate departures from Sonnet-medium-10-minutes:
 
 ## Per-pass eval fixtures
 
-Every prompt in `docs/` is edited by hand, and nothing else in the repo can tell an improvement from
-a regression. Chapter extraction is the worst case: an item the prompt stops picking up is never seen
-by anyone again, so a narrowed rule or a reworded precedence line can cost a whole class of cards and
-leave no trace downstream. The fixtures exist so that a prompt edit is an **observed** change rather
-than a plausible one.
+**What these cover today.** Five passes that predate the v2 phases: the single-pass chapter
+extraction (`assemble --extraction v1`), the forward-flag review, the pedagogical sort, lesson-word
+categories, and the fill-in-the-blank semantic de-dup. Only `extraction` has a recording, made on
+2026-08-14, so the other four run with `--live` or not at all.
+
+**What they do not cover.** No v2 agent role (`src/agents/roles.js`) has a fixture, whether a
+specialist, a miner, an author, a deduplicator, the coverage adversary or the final review. The check
+for a phase role's prompt, or for a rule in `docs/card-rules-shared.md`, is
+`node scripts/shadow-run.mjs` (see
+[Shadow-running phase 1](#shadow-running-phase-1-against-a-corpus-a-human-already-reviewed)): after
+the edit, run it over a reviewed unit and read what it now misses and what it now adds (`--extras`
+runs phase 2 as well). It spends agent calls, so `--dry` first, and it reads Busy People Book 1 only
+(the path is fixed in the script). The final review and the reading roles have no such check.
+
+Every prompt in `docs/` is edited by hand. Chapter extraction is the worst case: an item the prompt
+stops picking up is never seen by anyone again, so a narrowed rule or a reworded precedence line can
+cost a whole class of cards and leave no trace downstream. The fixtures exist so that an edit to one
+of the five prompts above is an **observed** change rather than a plausible one.
 
 ```sh
 node scripts/eval-pass.mjs --list                    # what fixtures exist and what each one reads
@@ -2605,7 +2746,9 @@ output/epubs/<book-slug>/
                                   #   with `--book <slug>` (no need to re-find the original file)
   book.json                      # { title, slug, epubHash, targetLanguage } — written by
                                   #   materializeBookInOutput, read back by listBooks for book
-                                  #   discovery (the course.json analogue for books)
+                                  #   discovery (the course.json analogue for books). The
+                                  #   language is settled before the write: see "--lang is a
+                                  #   language code" below
   chapter-0/corpus.json, cards.json, audio/    # ordinary per-chapter artifacts,
   chapter-1/...                                               #   unchanged in shape
   <book-slug>.apkg               # single merged book-level package (`deck --book-dir`)
@@ -2661,8 +2804,8 @@ Unlike a book or course, a template yields exactly one unit per `(template, lang
 `<language>` folder IS the run directory — there's no `chapter-<seq>`/`lesson-<seq>` level and no
 book-level `deck --book-dir` merge (nothing to merge; the `deck --run` output is already final).
 The path is a pure deterministic function of `(template, language)` (`resolveTemplateRunDir`), both
-segments slugified so `--lang ja` and `--lang Japanese` become stable folder names (`ja`,
-`japanese`); re-assembling the same pair reuses the folder via assemble's "corpus.json already
+segments slugified (`assemble` only ever passes it a language code, so the folder is `ja` or `es`);
+re-assembling the same pair reuses the folder via assemble's "corpus.json already
 exists — reusing" guard. A template built with a plain `--run <dir>` (no `--output-root`) still
 lands wherever you point it, unchanged.
 
@@ -2677,7 +2820,14 @@ so a finished lesson is never stranded behind an in-progress sibling. Every page
 (`pageChrome` in `pages.js`): the full header plus a slim `.topbar` that pins once the header
 scrolls out, carrying the back link, the page title, and (editable servers) the **Deliver to Anki**
 button. Deliver is global — it pushes every managed deck over AnkiConnect from whichever page you
-press it on (`DELIVER_SCRIPT` is class-wired, one flow driving both button instances). There is
+press it on (`DELIVER_SCRIPT` is class-wired, one flow driving both button instances). In a git
+checkout it then commits and pushes the files the dashboard wrote (`src/server/dashboardGit.js`).
+Ordinary dashboard writes are attributed by what changed during the request (`record`); the delivery
+is attributed by the paths its report names (`recordPaths` with `deliveryWrittenPaths`), because it
+runs long enough for something else to edit the checkout. Both the preview and the real run attach
+`report.preflight`: the audit's blocking tiers over the served root, run once per request by
+`advisoryPreflight` (`src/anki/deliverPreflight.js`) after the deliverer has answered. It is advice
+only and can neither refuse nor fail a delivery. There is
 **no download action** —
 the server is local, so the single group `.apkg` is already on disk. A built lesson's **Open** goes to
 the unit-scoped Review view: the audio-review page is a superset of read-only Browse (same cards +
@@ -2693,9 +2843,10 @@ editing. Actions are per-lesson and link to the **unit-scoped** views:
   page with no ~16 MB Artifact ceiling. No editing.
 - **Review** — `GET /review/:type/:id` (whole deck) or `GET /review/:type/:id/:unit` (one lesson)
   (`renderReviewPage`): the guided, editable per-stage workflow (see
-  [Dashboard editing](#dashboard-editing-serve-editable-by-default) below). Corpus is English-only,
-  translate adds target + romaji, audio adds players + generate/pick + **Mark done**; provenance flags
-  badge on every stage. An out-of-range `:unit` (no matching lesson) 404s.
+  [Dashboard editing](#dashboard-editing-the-review-view-review-editable-by-default) below). The
+  corpus stage shows English, target and romaji in one table; the audio stage adds players,
+  generate/pick and **Mark done**; provenance flags badge on both. An out-of-range `:unit` (no
+  matching lesson) 404s.
 - **Card faces** — `GET /faces/:type/:id` (whole deck) or `GET /faces/:type/:id/:unit` (one lesson)
   (`renderFacesPage`, linked from the Review lede): every card rendered through the note type's real
   `qfmt`/`afmt` (`src/deck/cardTemplates.js`) and real CSS (`src/deck/cardStyles.js`), against the

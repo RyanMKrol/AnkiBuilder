@@ -18,6 +18,8 @@
 // and the enhance pass, which also clears restatement notes going forward.
 //
 // Usage: node scripts/strip-restatement-notes.mjs [--dry] [file ...]   (no files → scans output/ cards.json)
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { writeUnitJson } from "../src/util/unitWrite.js";

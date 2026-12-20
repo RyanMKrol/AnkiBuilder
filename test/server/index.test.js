@@ -30,6 +30,7 @@ function fixture() {
       // "Mark done" now refuses a lesson that never passed the corpus review.
       meta: {
         targetLanguage: "ja",
+        sourceType: "epub",
         chapterNumber: 1,
         chapterLabel: "Lesson One",
         reviewed: true,
@@ -155,6 +156,7 @@ test("multi-lesson deck heading links to the deck-level review (all cards on one
       JSON.stringify({
         meta: {
           targetLanguage: "ja",
+          sourceType: "epub",
           chapterNumber: 2,
           chapterLabel: "Lesson Two",
           reviewed: true,
@@ -188,6 +190,7 @@ test("home page splits decks into 'Not finished' / 'In review' / 'Built' with di
       JSON.stringify({
         meta: {
           targetLanguage: "ja",
+          sourceType: "epub",
           chapterNumber: 1,
           chapterLabel: "C1",
           enriched: true,
@@ -208,7 +211,7 @@ test("home page splits decks into 'Not finished' / 'In review' / 'Built' with di
     writeFileSync(
       join(half, "chapter-0", "corpus.json"),
       JSON.stringify({
-        meta: { targetLanguage: "ja", chapterNumber: 1, chapterLabel: "H1" },
+        meta: { targetLanguage: "ja", sourceType: "epub", chapterNumber: 1, chapterLabel: "H1" },
         items: [{ id: "a", english: "one", category: "Numbers", notes: null, target: null }],
       }),
     );
@@ -441,7 +444,12 @@ test("a book mixing an unfinished lesson with a corpus-review lesson renders bot
     writeFileSync(
       join(book, "chapter-0", "corpus.json"),
       JSON.stringify({
-        meta: { targetLanguage: "ja", chapterNumber: 1, chapterLabel: "Unfinished Ch" },
+        meta: {
+          targetLanguage: "ja",
+          sourceType: "epub",
+          chapterNumber: 1,
+          chapterLabel: "Unfinished Ch",
+        },
         items: [{ id: "a", english: "one", category: "Numbers", target: "いち", ttsText: "いち" }],
       }),
     );
@@ -449,7 +457,12 @@ test("a book mixing an unfinished lesson with a corpus-review lesson renders bot
     writeFileSync(
       join(book, "chapter-1", "cards.json"),
       JSON.stringify({
-        meta: { targetLanguage: "ja", chapterNumber: 2, chapterLabel: "Corpus Ch" },
+        meta: {
+          targetLanguage: "ja",
+          sourceType: "epub",
+          chapterNumber: 2,
+          chapterLabel: "Corpus Ch",
+        },
         items: [
           { id: "b", english: "two", category: "Numbers", target: "に", pronunciation: "ni" },
         ],
@@ -1075,7 +1088,12 @@ function addTranslateChapter(root) {
   writeFileSync(
     join(ch, "cards.json"),
     JSON.stringify({
-      meta: { targetLanguage: "ja", chapterNumber: 2, chapterLabel: "Lesson Two" },
+      meta: {
+        targetLanguage: "ja",
+        sourceType: "epub",
+        chapterNumber: 2,
+        chapterLabel: "Lesson Two",
+      },
       items: [
         { id: "c", english: "three", target: "さん", pronunciation: "san", category: "Numbers" },
       ],
@@ -1857,6 +1875,7 @@ function withChapterPair(root, { extrasReviewed = true } = {}) {
       JSON.stringify({
         meta: {
           targetLanguage: "ja",
+          sourceType: "epub",
           // The book's own file number, deliberately NOT the folder's 2. On a real book the two
           // never agree (Busy People's Lesson 21 is file 47), and while this fixture had them equal
           // the chapter page filtered on one and its Mark done posted the other: the page loaded

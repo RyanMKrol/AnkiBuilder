@@ -20,6 +20,8 @@
 // stage regenerated it. Its audio is new, and it needs hearing.
 //
 // Usage: node scripts/migrate-mark-inherited-audio.mjs [--dry]
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync } from "fs";
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";

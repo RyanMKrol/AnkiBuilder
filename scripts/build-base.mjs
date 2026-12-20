@@ -10,7 +10,12 @@
 // three of the constraints here are load-bearing (raw material before judgement, the merge before
 // the snapshot, the adversary last and never shown the corpus).
 //
-// ⚠️ It SPENDS: four agent steps, one of them pinned to a higher model. --dry first.
+// WHAT IT IS FOR. Running phase 1 on its own, to look at what the agents produce. It is NOT how a
+// lesson is built: `anki-builder assemble` runs this same phase as its extraction step and then does
+// everything a reviewable unit also needs (the unit's identity, the forward flags, the sort,
+// corpus.json, prepare). This script stops at phase-corpus.json, and says so when it finishes.
+//
+// ⚠️ It SPENDS: seven agent steps, one of them pinned to a higher effort. --dry first.
 import { existsSync, readFileSync, mkdirSync } from "fs";
 import { dirname, resolve } from "path";
 import {
@@ -19,12 +24,17 @@ import {
   loadBookHints,
 } from "../src/corpus/epubLibrary.js";
 import { BASE_PHASE_STEPS, runBasePhase } from "../src/agents/basePhase.js";
+import { basePhaseReentry, PHASE_CORPUS_FILE } from "../src/agents/basePhase.js";
+import { clearUnfinishedRun, reviewedWorkIn } from "../src/agents/runReport.js";
 import { loadEarlierUnitItems } from "../src/cards/earlierUnits.js";
 import { ROLES } from "../src/agents/roles.js";
 import { assertSpeakingSourceHash } from "../src/remaster/speakingSource.js";
 import { assertCollectionKind } from "../src/cli/outputPaths.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const argv = process.argv.slice(2);
+// An unknown flag stops the run here. `--dry-run` used to match nothing and build for real.
+checkScriptArgs(argv, { script: import.meta.url, flags: ["--dry"], valueFlags: ["--lang"] });
 const positional = argv.filter((a) => !a.startsWith("--"));
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");
@@ -63,6 +73,34 @@ try {
 
 const hints = loadBookHints(epubHash);
 
+// ── what is already in the unit, decided before anything spends ─────────────────────────────────
+//
+// The same decision `assemble` makes (`basePhaseReentry`), plus one refusal of this script's own:
+// it has no business in a unit that already holds reviewed work, where a fresh snapshot would be
+// taken for the baseline that review was made against. `--dry` gets the same answer.
+const held = reviewedWorkIn(unitDir);
+if (held) {
+  console.error(
+    `${unitDir} ${held}. This script only runs phase 1 into a unit that has not been built. ` +
+      `Nothing was run.`,
+  );
+  process.exit(2);
+}
+const reentry = basePhaseReentry(unitDir);
+if (reentry.action === "reuse") {
+  console.log(
+    `phase 1 already finished in ${unitDir} (its run report verifies). Nothing to run. ` +
+      `Its corpus is ${PHASE_CORPUS_FILE}.`,
+  );
+  process.exit(0);
+}
+if (reentry.action === "clean") {
+  console.log(
+    `an earlier phase 1 run did not finish here (${reentry.reason}). ` +
+      `${dry ? `A real run removes ${reentry.leftovers.join(", ")} first` : "Running it again"}.`,
+  );
+}
+
 if (dry) {
   console.log(`unit:    ${unitDir}`);
   console.log(`chapter: ${chapterFilePath}`);
@@ -81,6 +119,12 @@ if (dry) {
     `\n${spends} of ${BASE_PHASE_STEPS.length} steps spend. Re-run without --dry to build.`,
   );
   process.exit(0);
+}
+
+if (reentry.action === "clean") {
+  for (const file of clearUnfinishedRun(unitDir, reentry.leftovers)) {
+    console.log(`  removed ${file}, left by the unfinished run`);
+  }
 }
 
 mkdirSync(unitDir, { recursive: true });
@@ -124,4 +168,12 @@ if (!result.verdict.ok) {
   process.exit(2);
 }
 for (const note of result.verdict.notes) console.log(`  · ${note}`);
-console.log(`\nverified against its own artifacts. Next: the corpus review for ${unitDir}`);
+// It used to end "Next: the corpus review", which was never true of this script: there is no
+// corpus.json and no cards.json here, and the review gate reads cards.json.
+console.log(
+  `\nverified against its own artifacts. This wrote ${PHASE_CORPUS_FILE} only, so ${unitDir} is NOT ` +
+    `reviewable yet.\n` +
+    `  build the unit with:  anki-builder assemble --epub <book.epub> --chapter-number ` +
+    `${chapterNumber} --lang ${targetLanguage} --run ${unitDir}\n` +
+    `  (it finds this finished phase, reuses it, and goes on to corpus.json and prepare)`,
+);

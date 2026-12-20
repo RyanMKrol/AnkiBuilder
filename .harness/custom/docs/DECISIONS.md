@@ -1,17 +1,18 @@
 # DECISIONS.md — settled choices, and what would reopen them
 
 **These are not limitations.** Each one is a choice that was made deliberately, for a reason that
-still holds. They live here so nobody re-litigates them, and so
-[`LIMITATIONS.md`](./LIMITATIONS.md) can stay a queue of things someone might actually act on.
+still holds. They live here so nobody re-litigates them.
 
 The distinction is whether there is work waiting. "The delivery add ceiling is a fixed 200, not a
 proportion" is settled: the number is arbitrary on purpose and a proportion would be worse. "The
-template path has never been built end to end" is not settled, it is a gap, and it belongs in
-LIMITATIONS.
+template path has never been built end to end" is not settled, it is a gap, and it does not belong
+here. There is no limitations log to put it in either (see "This project keeps no limitations log"
+below): a gap is fixed where it is enforced, per golden rule 5 in `CLAUDE.md`.
 
 **An entry here can still be wrong.** If the reason a decision was made stops holding, reopen it:
-move it back to LIMITATIONS with what changed. That is a normal thing to do, and it is why each
-entry says what its reasoning rests on rather than just what was decided.
+tell the owner what changed and take the entry out once the question is open again. That is a normal
+thing to do, and it is why each entry says what its reasoning rests on rather than just what was
+decided.
 
 Several of these were ruled on directly by the owner and should not be reopened without asking:
 collections are isolated (2026-08-14), the `Reading` note-type field is never rendered (2026-08-14),
@@ -191,6 +192,10 @@ To list what is here: `grep '^## ' .harness/custom/docs/DECISIONS.md`
   typo behind a deck rebuild whose only escape is `--no-verify`.
 - **Impact:** the deterministic gate is only as reliable as the habit of running it. Nothing forces
   it before a review link is handed over or before a deliver; the skill doc says to, and that is all.
+  Since 2026-12-20 the dashboard's Deliver button shows the blocking findings as one advisory line
+  (`src/anki/deliverPreflight.js`). That follows this entry and does not change it: the line prints
+  and never blocks, also because the button delivers every collection at once and a refusal would
+  let one finding stop an unrelated delivery.
 - **Status:** open
 - **When to revisit:** if the gate is skipped in practice, add the preflight half to the hook as
   ADVISORY: print, never contribute a non-zero exit.
@@ -611,6 +616,10 @@ per-source boolean should become an explicit per-source table.
   `migrate-absorption-to-additions.mjs`, `migrate-reading-to-ttstext.mjs`,
   `backfill-audio-text-hash.mjs`, `add-verb-forms-family.mjs`, `enhance-card-notes.mjs`,
   `strip-restatement-notes.mjs`, `split-front-hint.mjs`, `jumble-number-runs.mjs`.
+- **A spent one also refuses to run** (2026-12-20). Its first import is `src/cli/refuseSpent.js`,
+  which exits 1 with an explanation unless `--i-know-this-is-spent` is passed. The header alone
+  stopped nobody: several of these write by default, and two change the live Anki collection when
+  run with no arguments. The same test checks the import from source.
 - **What would reopen it:** `scripts/` growing large enough that the two kinds are hard to tell
   apart by eye, at which point the folder split becomes worth its cost.
 

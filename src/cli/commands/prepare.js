@@ -372,6 +372,10 @@ async function runPrepareInner(flags, ctx) {
         ? "phase 2 mines this chapter's drills into its extras unit; a base unit is vocabulary only"
         : "phase 2's own miners produced this unit's sentences",
     );
+    // True by construction, not by hope: the extras phase writes corpus.json once, after both of its
+    // deduplicators have run (src/agents/extrasPhase.js), so a unit that reached this line was
+    // deduped. When the phase wrote the corpus first, a dedup that threw left this reason on a unit
+    // nothing had deduped.
     notePass("semanticDedup", PASS_SKIPPED, "phase 2 dedups its own miners' output");
   }
   if (!passOutcomes.some((o) => o.name === "semanticDedup")) {

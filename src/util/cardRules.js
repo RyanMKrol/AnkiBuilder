@@ -12,9 +12,10 @@
 // `{{CARD_RULES}}` marker or is deliberately exempt, and a test enumerates every prompt in `docs/`
 // and insists each is one or the other. A new pass added later cannot quietly opt out by being new.
 //
-// WHY IT IS A SUBSET. The full rulebook is five hundred lines and most of it concerns one pass. This
-// is prepended to every card-writing call, so its length is multiplied by a dozen; a rule earns its
-// place here only by being cross-pass, and every line in the file is one a pass has actually broken.
+// WHY IT IS SHORT. `card-authoring-rules.md` is about six hundred lines and most of it concerns one
+// pass. This is prepended to every card-writing call, so its length is multiplied by a dozen; a rule
+// earns its place here only by being cross-pass, and every line in the file is one a pass has
+// actually broken. It is not a subset of that file: it holds rules the reference does not restate.
 
 import { readFileSync } from "fs";
 import { dirname, join, resolve } from "path";

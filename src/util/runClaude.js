@@ -1,5 +1,5 @@
 import { spawnSync, spawn } from "child_process";
-import { assertExternalCallAllowed } from "./testEnv.js";
+import { assertExternalCallAllowed, isTestEnv } from "./testEnv.js";
 import { MODEL_RANK, capabilityRank } from "./modelRank.js";
 
 // One core for every `claude -p` call in the pipeline. Sonnet at medium effort was
@@ -13,6 +13,38 @@ const DEFAULT_EFFORT = "medium";
 // passes raise it for themselves (see `defaults` below and the table in PIPELINE.md).
 // Override with <SCOPE>_TIMEOUT_MS or ANKI_BUILDER_LLM_TIMEOUT_MS.
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
+
+// How long the one retry waits before it spawns again. The retry used to be immediate, and the
+// failures it exists for (a server-side throttle, a dropped connection) are the ones still in
+// force a millisecond later, so it mostly spent a second call to fail the same way. Five seconds
+// is short beside a pass that runs for minutes. ANKI_BUILDER_LLM_RETRY_DELAY_MS overrides it.
+const DEFAULT_RETRY_DELAY_MS = 5000;
+
+/**
+ * The wait before the retry, in milliseconds.
+ *
+ * Zero under the test runner, so the suite's retry tests do not each sit for five seconds. The
+ * override is honoured there too, which is how the tests exercise a real wait. `underTest` is a
+ * parameter only so a test can ask what a real run would get.
+ */
+export function retryDelayMs({ underTest = isTestEnv() } = {}) {
+  const setting = process.env.ANKI_BUILDER_LLM_RETRY_DELAY_MS;
+  if (setting !== undefined && setting !== "") {
+    const value = Number(setting);
+    if (Number.isFinite(value) && value >= 0) return value;
+  }
+  return underTest ? 0 : DEFAULT_RETRY_DELAY_MS;
+}
+
+// The sync runner cannot await a timer: it is called from synchronous pass code and blocks on
+// spawnSync already. Atomics.wait on a buffer nobody else holds is a plain blocking sleep.
+function sleepSync(ms) {
+  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function sleepAsync(ms) {
+  return ms > 0 ? new Promise((done) => setTimeout(done, ms)) : Promise.resolve();
+}
 
 function firstSet(...values) {
   return values.find((value) => value !== undefined && value !== "");
@@ -147,19 +179,26 @@ export function resetPinOrderCheck() {
  *   ARG_MAX limit when passed as an argument.
  * - Each call has a timeout (default 10 min) and ONE retry on any failure (spawn
  *   error, non-zero exit, timeout), since a transient CLI hiccup shouldn't fail a
- *   whole prepare pass whose siblings all succeeded.
+ *   whole prepare pass whose siblings all succeeded. The retry waits `retryDelayMs()`
+ *   first. A quota refusal is never retried and never waits.
  * - Model/effort/timeout resolution, most specific wins: the pass's own scope
  *   (e.g. ANKI_BUILDER_EXTRACT_MODEL) → its family scope (ANKI_BUILDER_EPUB_LLM_MODEL) →
  *   the unified ANKI_BUILDER_LLM_MODEL → the pass's own built-in default → Sonnet-medium.
  *   See `resolvePinning` and the per-pass table in docs/PIPELINE.md.
  *
  * `scopeEnvPrefix` is the env prefix (or list of prefixes, narrowest first) to honor;
- * `defaults` is that pass's own built-in `{ model, effort, timeoutMs }`. `spawn` is
- * injectable for tests only.
+ * `defaults` is that pass's own built-in `{ model, effort, timeoutMs }`. `spawn` and
+ * `sleep` are injectable for tests only.
  */
 export function runClaudeWithPrompt(
   prompt,
-  { scopeEnvPrefix, defaults, maxBuffer = 20 * 1024 * 1024, spawn = spawnSync } = {},
+  {
+    scopeEnvPrefix,
+    defaults,
+    maxBuffer = 20 * 1024 * 1024,
+    spawn = spawnSync,
+    sleep = sleepSync,
+  } = {},
 ) {
   assertExternalCallAllowed("spawn `claude -p`");
   assertPinOrder();
@@ -170,6 +209,9 @@ export function runClaudeWithPrompt(
 
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Only the retry waits, and only after a failure that was not a quota refusal: that one
+    // throws below and never comes back round the loop.
+    if (attempt > 0) sleep(retryDelayMs());
     try {
       return invokeOnce(prompt, { model, effort, timeout, maxBuffer, spawn });
     } catch (error) {
@@ -309,10 +351,18 @@ function invokeOnce(prompt, { model, effort, timeout, maxBuffer, spawn }) {
  * resolution, but built on `spawn` so it never blocks the event loop. This is what a
  * SERVER-side caller must use: the dashboard runs one single-threaded HTTP handler, and a
  * spawnSync model call in it froze every page, player and edit for the duration.
+ *
+ * The retry waits `retryDelayMs()` first, as the sync runner's does, through an awaited timer.
  */
 export async function runClaudeWithPromptAsync(
   prompt,
-  { scopeEnvPrefix, defaults, maxBuffer = 20 * 1024 * 1024, spawnImpl = spawn } = {},
+  {
+    scopeEnvPrefix,
+    defaults,
+    maxBuffer = 20 * 1024 * 1024,
+    spawnImpl = spawn,
+    sleep = sleepAsync,
+  } = {},
 ) {
   assertExternalCallAllowed("spawn `claude -p`");
   assertPinOrder();
@@ -327,6 +377,7 @@ export async function runClaudeWithPromptAsync(
 
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await sleep(retryDelayMs());
     try {
       return await invokeOnceAsync(prompt, { model, effort, timeout, maxBuffer, spawnImpl });
     } catch (error) {

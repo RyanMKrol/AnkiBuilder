@@ -23,8 +23,11 @@ import { loadEarlierUnitItems } from "../src/cards/earlierUnits.js";
 import { ROLES } from "../src/agents/roles.js";
 import { assertSpeakingSourceHash } from "../src/remaster/speakingSource.js";
 import { assertCollectionKind } from "../src/cli/outputPaths.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const argv = process.argv.slice(2);
+// An unknown flag stops the run here. `--dry-run` used to match nothing and build for real.
+checkScriptArgs(argv, { script: import.meta.url, flags: ["--dry"], valueFlags: ["--lang"] });
 const positional = argv.filter((a) => !a.startsWith("--"));
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");

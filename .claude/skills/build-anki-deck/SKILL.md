@@ -404,6 +404,11 @@ script that says it spends money reads as money spent, and the only symptom was 
 `audio` field. Before reporting a stage done, count the thing it was supposed to produce: clips on
 disk, cards with the field set, units in the package build's own line.
 
+**The dry flag is `--dry`, and a flag a script does not know stops it.** The scripts that spend,
+delete or touch Anki exit non-zero with `unknown flag <flag>. Nothing was done.` and the list of
+flags they do know. `--dry-run` used to match nothing, so `build-extras.mjs ... --dry-run` ran the
+paid phase. `--help` on any of them prints the usage and does nothing else.
+
 **Do not report a lesson to the user until `assemble` has returned.** Its last line is
 `prepare: <runDir> is ready for the corpus review` — that, not `wrote corpus with N item(s)`, is the
 point at which you hand over. If it says `is NOT ready` instead, run the command it names: a

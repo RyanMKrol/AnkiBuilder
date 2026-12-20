@@ -362,6 +362,15 @@ backups accumulate, so `node scripts/prune-baks.mjs` (dry by default, `--apply` 
 per unit) ages them out. Name a directory to prune only that one; with none it walks all of
 `output/`. Naming one without `--keep` used to be ignored, so the whole of `output/` was pruned.
 
+The scripts that spend, delete or touch Anki refuse a flag they do not know, through
+`checkScriptArgs` (`src/cli/scriptArgs.js`): they name the flag, list the ones they accept and exit
+non-zero before doing anything, and `--help` prints the header comment. Flags used to be read with
+`args.includes("--dry")`, so `--dry-run` matched nothing and the real run went ahead. Covered:
+`build-base`, `build-extras`, `build-audio`, `final-review`, `build-reading`, `clean-audio`,
+`prune-baks`, `undone-unit`, `finalize-extras`, `extras-order`, `generate-kanji-tts`,
+`remaster-epub`, `glyph-images` and `restore-anki-backup`. `deliver-to-anki`, `backup-anki-decks`
+and `queue-new-cards` already refused with their own code. The remaining scripts still ignore one.
+
 Fourteen scripts under `scripts/` are spent migrations: each ran once against the live decks and is
 kept as a record (its header starts `// SPENT:`). A spent one exits 1 and explains itself unless it
 is given `--i-know-this-is-spent`. `test/scripts/spentMigrations.test.js` lists them.

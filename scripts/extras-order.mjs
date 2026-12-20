@@ -18,8 +18,15 @@ import { join, resolve, basename } from "path";
 import { orderExtrasUnit } from "../src/cards/extrasTools.js";
 import { assertMutationAllowed, MutationRefused } from "../src/audit/state.js";
 import { writeUnitJson } from "../src/util/unitWrite.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const args = process.argv.slice(2);
+// An unknown flag stops the run here, before anything is read or written.
+checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--apply", "--force", "--force-delivered"],
+  valueFlags: ["--seed"],
+});
 const apply = args.includes("--apply");
 const force = args.includes("--force");
 const forceDelivered = args.includes("--force-delivered");

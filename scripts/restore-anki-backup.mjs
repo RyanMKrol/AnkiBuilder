@@ -19,9 +19,12 @@
 import { readdirSync, existsSync, readFileSync } from "fs";
 import { join, resolve } from "path";
 import { createAnkiConnect } from "../src/anki/ankiConnect.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const backupRoot = resolve(process.env.ANKI_BUILDER_BACKUP_ROOT || "anki-backups");
 const args = process.argv.slice(2);
+// An unknown flag stops the run here, before AnkiConnect is contacted.
+checkScriptArgs(args, { script: import.meta.url, flags: ["--yes", "--list"] });
 const yes = args.includes("--yes");
 const positional = args.filter((a) => !a.startsWith("--"));
 

@@ -173,9 +173,12 @@ session's half-finished edit, or a file the dashboard wrote that something else 
 the delivery is refused before Anki is touched, and the refusal names the files. It also refuses
 when the checkout is not on `main`, or `main` has commits nobody pushed. Untracked files are left
 alone and never block. The push runs the pre-push CI hook, so it takes a minute, and the dashboard
-refuses edits until it finishes. A failed push leaves the commit local and says so. The CLI
-(`scripts/deliver-to-anki.mjs`) does not commit; a session that delivers from the CLI commits its
-own work.
+refuses edits until it finishes. A failed push leaves the commit local and says so. A delivery runs
+for minutes, so of the files that change while it runs only the ones it reports writing (the
+delivered markers) count as the dashboard's. Any other tracked file that changed in that time is
+left uncommitted: Anki has the delivery, the result names the file, and the next click is refused
+until it is dealt with. The CLI (`scripts/deliver-to-anki.mjs`) does not commit; a session that
+delivers from the CLI commits its own work.
 
 The button delivers **every** collection, so a collection whose Anki deck has been deliberately
 deleted (its material absorbed elsewhere, or the deck abandoned) needs `"retired": true` in its own
@@ -676,7 +679,9 @@ What is built, newest last:
       disables all editing
 - [x] Deliver commits what it shipped: the dashboard's Deliver to Anki commits and pushes the files
       the dashboard wrote, and refuses (before touching Anki) when the checkout holds changes it did
-      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`)
+      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`). Of what
+      changes during the delivery itself, only the files the delivery reports writing are the
+      dashboard's; anything else is left uncommitted and named
 - [x] `prepare` — translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson notes as
       ONE stage, chained automatically from `assemble` (`--no-prepare` opts out), so a lesson has no
       resting state between "assembled" and "reviewable". Idempotent and fail-open per step; keeps its

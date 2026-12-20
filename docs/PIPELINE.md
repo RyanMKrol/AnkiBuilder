@@ -2747,7 +2747,11 @@ so a finished lesson is never stranded behind an in-progress sibling. Every page
 (`pageChrome` in `pages.js`): the full header plus a slim `.topbar` that pins once the header
 scrolls out, carrying the back link, the page title, and (editable servers) the **Deliver to Anki**
 button. Deliver is global — it pushes every managed deck over AnkiConnect from whichever page you
-press it on (`DELIVER_SCRIPT` is class-wired, one flow driving both button instances). There is
+press it on (`DELIVER_SCRIPT` is class-wired, one flow driving both button instances). In a git
+checkout it then commits and pushes the files the dashboard wrote (`src/server/dashboardGit.js`).
+Ordinary dashboard writes are attributed by what changed during the request (`record`); the delivery
+is attributed by the paths its report names (`recordPaths` with `deliveryWrittenPaths`), because it
+runs long enough for something else to edit the checkout. There is
 **no download action** —
 the server is local, so the single group `.apkg` is already on disk. A built lesson's **Open** goes to
 the unit-scoped Review view: the audio-review page is a superset of read-only Browse (same cards +

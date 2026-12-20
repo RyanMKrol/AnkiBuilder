@@ -498,6 +498,21 @@ function writeDeliveredMarker(deck, { cardIds = [] } = {}) {
 }
 
 /**
+ * Every file a delivery wrote under the output root, read off its report.
+ *
+ * The delivered marker is the only one: a delivery reads the deck files and writes to Anki and to
+ * the backup folder, which is elsewhere and gitignored. The dashboard commits what Deliver shipped,
+ * and it attributes to itself exactly the paths this returns (src/server/index.js, handleDeliver).
+ * So a new file written under the output root has to be reported here as well, or the dashboard
+ * treats it as someone else's edit and refuses the owner's next delivery. A test holds that line
+ * (test/server/deliverAttribution.test.js): it delivers inside a scratch git repo and fails on any
+ * changed file this does not name.
+ */
+export function deliveryWrittenPaths(report) {
+  return (report?.markerWrites ?? []).map((m) => m.path).filter(Boolean);
+}
+
+/**
  * Every deck whose cards use a note type, and how many cards that is.
  *
  * NOT a cross-collection comparison of the kind CLAUDE.md's "Collections are isolated" rule forbids:
@@ -1687,15 +1702,24 @@ export async function deliverToAnki(
 
   // 6. CONTENT SYNC (per deck)
   for (const deck of deliverable) {
-    const result = await syncDeckContent(client, deck, dry, {
-      maxAdds,
-      allowBulkAdd,
-      refile,
-      suspendOrphans,
-      suspendDelivered,
-      reSuspendHumanUnsuspended,
-      log,
-    });
+    let result;
+    try {
+      result = await syncDeckContent(client, deck, dry, {
+        maxAdds,
+        allowBulkAdd,
+        refile,
+        suspendOrphans,
+        suspendDelivered,
+        reSuspendHumanUnsuspended,
+        log,
+      });
+    } catch (error) {
+      // The decks before this one were delivered and their markers are on disk, but the report
+      // that lists them is about to be lost with the throw. The dashboard needs those paths to
+      // know the markers are its own (see deliveryWrittenPaths), so they ride on the error.
+      error.writtenPaths = deliveryWrittenPaths(report);
+      throw error;
+    }
     report.content.push(result);
     if (!dry) {
       // The marker write happens AFTER the notes are written, so it must never throw: that would

@@ -4,7 +4,7 @@ import { realpathSync } from "fs";
 import { dirname, resolve, sep } from "path";
 import { createAnkiConnect } from "../anki/ankiConnect.js";
 import { underTestRunner } from "../util/testEnv.js";
-import { deliverToAnki, resolveDecks } from "../anki/deliver.js";
+import { deliverToAnki, deliveryWrittenPaths, resolveDecks } from "../anki/deliver.js";
 import { queueIntoDecks, queueStatus, withSafetyNet } from "../anki/queueNewCards.js";
 import { ADAPTERS } from "./adapters/index.js";
 import { unitBuildState } from "./adapters/stage.js";
@@ -526,7 +526,9 @@ export function createDeckServer({
   // With `git` set, both the preview and the real run first check the checkout (./dashboardGit.js):
   // anything dirty the dashboard did not write refuses the delivery before Anki is touched. After a
   // real delivery the files the dashboard wrote are committed and pushed, and `report.git` says how
-  // that went. A delivery that succeeded is never reported as failed because the push did not.
+  // that went. A delivery that succeeded is never reported as failed because the push did not. A
+  // tracked file something else changed while the delivery ran is not committed: Anki has the
+  // delivery, `report.git` names the file, and the next click refuses until it is dealt with.
   async function handleDeliver(req, res) {
     const dry = new URL(req.url, "http://localhost").searchParams.get("dry") === "1";
     if (git) {
@@ -535,13 +537,25 @@ export function createDeckServer({
     }
     let report;
     const before = git && !dry ? await git.snapshot() : null;
+    // The deliverer writes too (the delivered markers), and those writes are the dashboard's. Only
+    // those: a delivery runs for minutes, so "whatever changed while it ran" would also sweep up an
+    // agent session's edit to a tracked file in this checkout and commit it as delivered. Anything
+    // the delivery does not report having written stays foreign, and the commit step refuses on it.
+    let written = [];
     try {
       report = await deliver(outputRoot, "all", { client: createClient(), dry });
+      written = deliveryWrittenPaths(report);
     } catch (e) {
+      // A delivery that failed partway still wrote the markers of the decks it finished.
+      written = e.writtenPaths ?? [];
       throw httpError(502, e.message);
     } finally {
-      // The deliverer writes too (the delivered marker), and those writes are the dashboard's.
-      if (before) await git.record(before);
+      if (before) {
+        await git.recordPaths(
+          before,
+          written.map((p) => resolve(p)),
+        );
+      }
     }
     if (git) report.git = dry ? await git.assess() : await commitDelivery();
     sendJson(res, report);

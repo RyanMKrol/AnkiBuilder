@@ -24,6 +24,7 @@ function fakeGit({ ok = true, commitPaths = ["output/x/cards.json"] } = {}) {
     repoRoot: "/scratch",
     snapshot: async () => (calls.push("snapshot"), new Map()),
     record: async () => void calls.push("record"),
+    recordPaths: async (_before, paths) => void calls.push(["recordPaths", paths]),
     assess: async () => (calls.push("assess"), gate),
     commitAndPush: async (paths) => (
       calls.push("commit"),
@@ -58,7 +59,12 @@ const fakeDeliver =
   (log) =>
   async (_root, _sel, { dry }) => {
     log.push(dry ? "deliver-dry" : "deliver");
-    return { content: [], structure: [], backupDir: "/b" };
+    return {
+      content: [],
+      structure: [],
+      backupDir: "/b",
+      markerWrites: dry ? [] : [{ ok: true, path: "/scratch/output/x/anki-delivered.json" }],
+    };
   };
 
 test("a delivery commits and pushes what the dashboard wrote, after Anki has it", async () => {
@@ -74,7 +80,37 @@ test("a delivery commits and pushes what the dashboard wrote, after Anki has it"
       pushed: true,
     });
   });
-  assert.deepEqual(log, ["assess", "snapshot", "deliver", "record", "assess", "commit"]);
+  // The delivery is recorded by the paths it reports, never by "everything that changed": it runs
+  // for minutes, and someone else's edit in that window is not the dashboard's.
+  assert.deepEqual(log, [
+    "assess",
+    "snapshot",
+    "deliver",
+    ["recordPaths", ["/scratch/output/x/anki-delivered.json"]],
+    "assess",
+    "commit",
+  ]);
+});
+
+test("a delivery that fails partway still records the markers it wrote before failing", async () => {
+  const git = fakeGit();
+  const failing = async () => {
+    git.calls.push("deliver");
+    const error = new Error("the second deck refused");
+    error.writtenPaths = ["/scratch/output/x/anki-delivered.json"];
+    throw error;
+  };
+  await withServer({ git, deliver: failing, createClient: () => ({}) }, async (url) => {
+    const { status, body } = await post(url, "/api/anki/deliver");
+    assert.equal(status, 502);
+    assert.match(body.error, /second deck refused/);
+  });
+  assert.deepEqual(git.calls, [
+    "assess",
+    "snapshot",
+    "deliver",
+    ["recordPaths", ["/scratch/output/x/anki-delivered.json"]],
+  ]);
 });
 
 test("the preview reports what would be committed and commits nothing", async () => {

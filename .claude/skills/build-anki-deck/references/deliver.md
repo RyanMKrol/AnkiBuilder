@@ -77,6 +77,15 @@ sitting uncommitted blocks the owner's Deliver button, and a dashboard edit to a
 edited is refused as mixed rather than committed with yours folded in. Deliver from the CLI and you
 commit your own work, as always (stage explicit paths).
 
+A delivery runs for minutes, and the check above only covers the moment it starts. The delivery
+writes one kind of file, each collection's `anki-delivered.json`, and only those are counted as the
+dashboard's own. If a tracked file changes while the delivery is running, Anki still gets the
+delivery, but nothing is committed: the result says `NOT committed` and names the file, and the next
+click is refused until that file is committed or discarded. The markers go out with the next
+delivery that does commit. Before 2026-12-20 everything that changed during the delivery was treated
+as the dashboard's, so a session edit made in that window was committed and pushed to `main` inside
+the delivery commit.
+
 If the button refuses a file the owner alone edited in the dashboard, check it before overriding:
 diff it field by field against `HEAD` and confirm every change is an audio or dashboard field. The
 journal (`.git/anki-builder-dashboard-writes.json`) stores a plain SHA-1 of each file, not git's

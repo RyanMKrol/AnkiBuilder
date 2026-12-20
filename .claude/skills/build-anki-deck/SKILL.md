@@ -410,6 +410,13 @@ is still fine and still picks up `prepare`'s remaining steps, but it recovers `p
 ONLY, so reach for `resume` first. The dashboard lists an unfinished lesson under **Not finished**,
 never under In review.
 
+The one case `resume` cannot help with is phase 1 itself stopping (an agent timed out, a usage
+window closed), because the unit has no `corpus.json` yet and `resume` says so. Re-run the same
+`assemble` command. It runs the whole phase again, and first prints each leftover file it removed
+(`removed as-generated.json, left by the unfinished run`). It never picks a half-run phase up where
+it stopped, and it refuses to remove anything from a unit that has a `cards.json` or a reviewed
+`corpus.json`.
+
 The forms, per source. All print `resolved run directory: …`; **capture that path**, it's the
 `<runDir>` for every later `translate`/`audio`/`deck` call, and re-running the same form reuses the
 same folder:

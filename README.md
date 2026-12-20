@@ -731,6 +731,11 @@ What is built, newest last:
       prompt and be unknown to the next. Chapters 0-16 keep their v1 conventions and are not
       rewritten; that is a stated non-goal. Design and acceptance criteria:
       `docs/designs/v2-goals-2026-09.md`
+- [x] A phase that stopped early is never taken for a finished one. Phase 1 counts as finished only
+      when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
+      written after the last step. Re-running `assemble` on a unit where the phase threw runs the
+      whole phase again, after removing and naming the files the failed run left. It refuses to
+      remove anything from a unit that has cards or a reviewed corpus.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline

@@ -24,8 +24,9 @@
 // the end, so a step that returned cheerfully and wrote nothing is caught here rather than at a
 // review gate.
 
-import { mkdirSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
+import { writeFileAtomic } from "../util/atomicWrite.js";
 import { parseTables, annotateWithHints } from "../corpus/chapterTables.js";
 import { parseHeadings } from "../corpus/chapterOutline.js";
 import { resolveChapterImages } from "../corpus/chapterImages.js";
@@ -44,11 +45,20 @@ import {
 import { writeVerdicts } from "./imageVerdicts.js";
 import { fillCoverageGaps, GAP_FILLS_FILE, ROLE_ID as GAP_FILLER_ROLE } from "./gapFiller.js";
 import { missingCarriedForms } from "../cards/carriedForms.js";
-import { writeSnapshot } from "./snapshot.js";
+import { writeSnapshot, SNAPSHOT_FILE } from "./snapshot.js";
 import { deduplicateCorpus, DEDUP_FILE } from "./semanticDeduplicator.js";
 import { deduplicateAgainstEarlier, BACKWARD_FILE } from "./backwardDeduplicator.js";
 import { logDirFor, withRunLogDir } from "./runLog.js";
-import { startRun, recordStep, finishRun, verifyRun, STEP_STATUS } from "./runReport.js";
+import {
+  startRun,
+  recordStep,
+  finishRun,
+  verifyRun,
+  finishedRun,
+  reviewedWorkIn,
+  RUN_REPORT_FILE,
+  STEP_STATUS,
+} from "./runReport.js";
 
 /**
  * The phase, in order. `kind` says who does the work; `artifact` is what the step must leave behind
@@ -65,8 +75,20 @@ import { startRun, recordStep, finishRun, verifyRun, STEP_STATUS } from "./runRe
  * ledger, and a crash before the stamping writes none.
  *
  * With one writer, "is this corpus finished?" is answered by the filename.
+ *
+ * AND IT IS WRITTEN ONCE, LAST. The reconcile step used to write this file too, before the gap
+ * filler and both deduplicators, and the end of the phase rewrote it. A dedup that threw in between
+ * left the reconcile-time contents under the final name, and a re-run reused them as the finished
+ * corpus. Now the reconcile step writes `RECONCILED_FILE` instead, and this name is written in one
+ * place: the end of `runBasePhaseInner`, after the report is closed and has verified.
  */
 export const PHASE_CORPUS_FILE = "phase-corpus.json";
+
+/**
+ * What the reconcile step leaves behind: the merge of the three specialists, before the gap filler
+ * adds to it and before either deduplicator cuts from it. A record of that step, never the corpus.
+ */
+export const RECONCILED_FILE = "candidates/reconciled.json";
 
 export const BASE_PHASE_STEPS = Object.freeze([
   { id: "tables", kind: "deterministic", artifact: "candidates/tables-raw.json" },
@@ -91,7 +113,7 @@ export const BASE_PHASE_STEPS = Object.freeze([
     role: "imageSpecialist",
     artifact: "candidates/images.json",
   },
-  { id: "reconcile", kind: "deterministic", artifact: PHASE_CORPUS_FILE },
+  { id: "reconcile", kind: "deterministic", artifact: RECONCILED_FILE },
   { id: "coverage-adversary", kind: "agent", role: "coverageAdversary", artifact: COVERAGE_FILE },
   { id: "gap-filler", kind: "agent", role: "gapFiller", artifact: GAP_FILLS_FILE },
   { id: "snapshot", kind: "deterministic", artifact: "as-generated.json" },
@@ -279,16 +301,9 @@ function runBasePhaseInner({
         imageResult.value.items.length,
       out: merged.items.length,
     },
-    artifact: writeRelative(unitDir, PHASE_CORPUS_FILE, {
-      meta: {
-        targetLanguage,
-        sourceType: "epub",
-        reviewed: false,
-        ...(meta?.unit ?? {}),
-        phase: "base",
-      },
-      items: merged.items,
-    }),
+    // NOT the phase corpus: see RECONCILED_FILE. The gap filler has not added to this yet and
+    // neither deduplicator has cut from it.
+    artifact: writeRelative(unitDir, RECONCILED_FILE, { items: merged.items }),
   });
 
   // --- the adversary: enumerate independently, diff in code -----------------------------------
@@ -435,21 +450,29 @@ function runBasePhaseInner({
     if (typeof at === "number") item.sourceOrder = at;
   }
 
-  // The corpus is rewritten because the exclusions are part of it. The SNAPSHOT is not: it was taken
-  // before this ran, on purpose, and `writeSnapshot` refuses a second write anyway.
-  writeRelative(unitDir, PHASE_CORPUS_FILE, {
-    meta: {
-      targetLanguage,
-      sourceType: "epub",
-      reviewed: false,
-      ...(meta?.unit ?? {}),
-      phase: "base",
-    },
-    items: merged.items,
-  });
-
   finishRun(run, now ? { now } : {});
   const verdict = verifyRun(run, { unitDir, requiredSteps: REQUIRED_STEPS });
+
+  // THE ONLY WRITE OF THE PHASE CORPUS, and it comes after the report is closed and has verified.
+  // So the file's presence means every step ran and left its artifact, and a phase that threw
+  // anywhere above leaves no file under this name at all. A run that does not verify writes none
+  // either: the caller reports the problems, and the next run starts the phase again.
+  //
+  // The SNAPSHOT is not rewritten: it was taken before the deduplicators ran, on purpose.
+  if (verdict.ok) {
+    const corpus = {
+      meta: {
+        targetLanguage,
+        sourceType: "epub",
+        reviewed: false,
+        ...(meta?.unit ?? {}),
+        phase: "base",
+      },
+      items: merged.items,
+    };
+    writeFileAtomic(join(unitDir, PHASE_CORPUS_FILE), `${JSON.stringify(corpus, null, 2)}\n`);
+  }
+
   return {
     run,
     verdict,
@@ -467,6 +490,51 @@ function runBasePhaseInner({
 function writeRelative(unitDir, relative, body) {
   writeArtifact(unitDir, relative, body);
   return relative;
+}
+
+/**
+ * What an unfinished phase 1 can leave in a unit, and so what a re-run removes first.
+ *
+ * The snapshot is on the list because `writeSnapshot` refuses a second write, and it is safe to
+ * remove here for a reason worth stating: a snapshot from a phase that never finished is not a
+ * baseline anyone reviewed against. The report and the phase corpus are on it because a stale copy of
+ * either beside a fresh partial run is exactly the state that reads as finished.
+ */
+export const BASE_PHASE_LEFTOVERS = Object.freeze([
+  SNAPSHOT_FILE,
+  RUN_REPORT_FILE,
+  PHASE_CORPUS_FILE,
+  RECONCILED_FILE,
+]);
+
+/**
+ * What to do about phase 1 in a unit that may already hold some of it. Reads the disk and changes
+ * nothing; `extractBaseCorpus` acts on the answer.
+ *
+ *   reuse    the phase finished: its report is closed and verifies, and the phase corpus is there
+ *   run      nothing of the phase is here
+ *   clean    an unfinished run left `leftovers`; remove them and run the phase from the start
+ *   refuse   an unfinished run left `leftovers`, but the unit holds reviewed work (`held`), so
+ *            nothing may be removed and a person has to decide
+ *
+ * FINISHED IS THE REPORT AND THE CORPUS TOGETHER. The corpus alone would do for a unit built by this
+ * code, since it is written last. The report is asked as well because a unit that failed before
+ * that was true can hold a reconcile-time `phase-corpus.json`, and no failed run has ever left a
+ * report.
+ */
+export function basePhaseReentry(unitDir) {
+  const report = finishedRun(unitDir, { phase: "base", requiredSteps: REQUIRED_STEPS });
+  const hasCorpus = existsSync(join(unitDir, PHASE_CORPUS_FILE));
+  if (report.finished && hasCorpus) {
+    return { action: "reuse", leftovers: [], reason: null, held: null };
+  }
+  const leftovers = BASE_PHASE_LEFTOVERS.filter((file) => existsSync(join(unitDir, file)));
+  if (!leftovers.length) return { action: "run", leftovers, reason: null, held: null };
+  const reason = report.finished
+    ? `its report verifies but ${PHASE_CORPUS_FILE} was never written`
+    : report.problems.join("; ");
+  const held = reviewedWorkIn(unitDir);
+  return { action: held ? "refuse" : "clean", leftovers, reason, held };
 }
 
 /**

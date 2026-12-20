@@ -1667,10 +1667,27 @@ misspelling costs nothing to discover.
 list defaults to the only extraction it can have, and asking for the phase there is an error rather
 than a silent downgrade.
 
-**A re-run reuses the phase's output.** `assemble` is this project's resume command, so re-running
-it on a half-built lesson has to be cheap. The phase writes its merged items to `phase-corpus.json`,
-and the presence of `as-generated.json` beside it is what says the phase finished; a phase corpus
-without a snapshot is a crash between the reconcile step and the snapshot, and it runs again.
+**A re-run reuses a finished phase, and runs an unfinished one again from the start.** `assemble`
+is this project's resume command, so re-running it on a half-built lesson has to be cheap. Phase 1
+is finished when two things are true (`basePhaseReentry`, `src/agents/basePhase.js`): its
+`run-report.json` is closed and still verifies against the files it names, and `phase-corpus.json`
+is on disk. Both are written after the last step. The report has one writer, `finishRun`, so a phase
+that threw or was killed leaves none, and `phase-corpus.json` is written once, after the report has
+verified.
+
+This used to read "the presence of `as-generated.json` beside the phase corpus is what says the phase
+finished", and that was wrong. Both files were on disk before either deduplicator ran, so a dedup
+that timed out left a unit the next `assemble` reused as complete: no gap-filler cards, neither
+dedup, no source order, and no error. The reconcile step now writes its merge to
+`candidates/reconciled.json`, so the final name only ever holds the final corpus.
+
+An unfinished phase is never continued. The next `assemble` removes what it left
+(`as-generated.json`, `run-report.json`, `phase-corpus.json`, `candidates/reconciled.json`, whichever
+exist), logs each file it removed, and runs all the steps again. Removing the snapshot is safe in
+exactly this state: it is the baseline of a corpus nobody reviewed. So it is refused, with the
+command to run instead, when the unit has a `cards.json` or a reviewed `corpus.json`. A unit that
+already has `corpus.json` never gets this far, because `assemble` reuses that file before it looks
+at the phase.
 
 **`corpus.json` has exactly one writer, and that is the point of the separate name.** It used to be
 written by the phase as well, so a crash between the phase and the stamping left a corpus with no
@@ -1961,7 +1978,7 @@ constraints here are load-bearing and a test pins each:
 | 4   | table specialist         | agent         | `candidates/tables.json`     |
 | 5   | chapter reader           | agent         | `candidates/chapter.json`    |
 | 6   | image specialist         | agent         | `candidates/images.json`     |
-| 7   | reconcile                | deterministic | `corpus.json`                |
+| 7   | reconcile                | deterministic | `candidates/reconciled.json` |
 | 8   | snapshot                 | deterministic | `as-generated.json`          |
 | 9   | coverage adversary       | agent         | `candidates/coverage.json`   |
 
@@ -2412,6 +2429,9 @@ Each phase script writes a `run-report.json` into the unit dir
 (`src/agents/runReport.js`): one entry per step, with its status, role, model, effort, duration,
 counts and the artifact it produced. `verifyRun` then checks the report **against the files**, and
 that is what the main thread reads. Never the log.
+
+The report is written once, by `finishRun`, after the last step. A phase that throws partway leaves
+no report at all, and `finishedRun` reads that absence as "this phase did not finish".
 
 The distinction matters because a log is prose a step writes about itself, and a step that skipped
 its work writes the same prose as one that did it. A report is a set of claims each naming a file.

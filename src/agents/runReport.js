@@ -18,7 +18,7 @@
 // "the image step found nothing" is a sentence someone can read, and "the image step never ran" is
 // an error, and neither can be mistaken for the other.
 
-import { existsSync, readFileSync, statSync } from "fs";
+import { existsSync, readFileSync, rmSync, statSync } from "fs";
 import { join, isAbsolute } from "path";
 import { writeFileAtomic } from "../util/atomicWrite.js";
 
@@ -30,8 +30,11 @@ export const STEP_STATUS = Object.freeze({ OK: "ok", FAILED: "failed", SKIPPED: 
 const TERMINAL = new Set(Object.values(STEP_STATUS));
 
 /**
- * Starts a report for one phase. Steps are appended as they finish, so a run killed halfway leaves
- * a report of what it got through rather than nothing at all.
+ * Starts a report for one phase. Steps are appended IN MEMORY as they finish, and nothing reaches
+ * the disk until `finishRun`. So a run that throws or is killed halfway leaves NO `run-report.json`,
+ * and that absence is what `finishedRun` below reads as "this phase never got to its end". (This
+ * comment used to claim the opposite, that a killed run leaves a report of what it got through. It
+ * never did: `finishRun` is the only writer.)
  */
 export function startRun({ phase, unitDir, now = () => new Date().toISOString() }) {
   return { phase, unitDir, startedAt: now(), finishedAt: null, steps: [] };
@@ -70,7 +73,12 @@ export function recordStep(
   return run;
 }
 
-/** Closes the report and writes it into the unit dir. Returns the path written. */
+/**
+ * Closes the report and writes it into the unit dir. Returns the path written.
+ *
+ * The only writer of `run-report.json`, and a phase calls it after its last step. A report on disk
+ * therefore means every step returned, which is half of what `finishedRun` asks.
+ */
 export function finishRun(run, { now = () => new Date().toISOString() } = {}) {
   run.finishedAt = now();
   const path = join(run.unitDir, RUN_REPORT_FILE);
@@ -82,6 +90,80 @@ export function finishRun(run, { now = () => new Date().toISOString() } = {}) {
 export function readRun(unitDir) {
   const path = join(unitDir, RUN_REPORT_FILE);
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : null;
+}
+
+/**
+ * Whether `phase` ran to its end in this unit: a report exists, it is that phase's, it was closed,
+ * and it still verifies against the files it names.
+ *
+ * WHY THIS AND NOT A FILE'S PRESENCE. A re-run of `assemble` used to call phase 1 finished when the
+ * snapshot and the phase corpus were both on disk. Both are written partway through, before either
+ * deduplicator, so a dedup that timed out left a unit the next run reused as complete: no gap-filler
+ * cards, no dedup, no source order, and nothing failed. The report is written once, after the last
+ * step, so it cannot exist for a phase that stopped early.
+ *
+ * Returns `{ finished, run, problems }`. `problems` says why not, in `verifyRun`'s words.
+ */
+export function finishedRun(unitDir, { phase, requiredSteps = [] } = {}) {
+  const run = readRun(unitDir);
+  if (!run) {
+    return {
+      finished: false,
+      run: null,
+      problems: [`no ${RUN_REPORT_FILE}: the phase stopped early`],
+    };
+  }
+  if (run.phase !== phase) {
+    return {
+      finished: false,
+      run,
+      problems: [`${RUN_REPORT_FILE} is for phase "${run.phase}", not "${phase}"`],
+    };
+  }
+  const verdict = verifyRun(run, { unitDir, requiredSteps });
+  return { finished: verdict.ok, run, problems: verdict.problems };
+}
+
+/**
+ * Why a unit's phase artifacts must not be removed, or null when they may be.
+ *
+ * A unit with `cards.json`, or with a corpus a human signed off, holds work that the snapshot beside
+ * it may be the baseline for. Removing that snapshot to let a phase run again would make the
+ * learning pass diff the review against a corpus the reviewer never saw.
+ */
+export function reviewedWorkIn(unitDir) {
+  if (existsSync(join(unitDir, "cards.json"))) return "has a cards.json";
+  const corpusPath = join(unitDir, "corpus.json");
+  if (existsSync(corpusPath)) {
+    const meta = JSON.parse(readFileSync(corpusPath, "utf-8")).meta ?? {};
+    if (meta.reviewed === true || meta.done === true) return "has a reviewed corpus.json";
+  }
+  return null;
+}
+
+/**
+ * Removes what an UNFINISHED phase left in a unit, so the phase can run again. Returns the relative
+ * paths it actually removed, for the caller to log one by one.
+ *
+ * It deletes files, so it checks for itself rather than trusting its caller: a unit holding reviewed
+ * work is refused here as well as in each phase's re-entry function (`basePhaseReentry`,
+ * `extrasPhaseReentry`). The list is explicit rather than "everything in the directory" on purpose.
+ * `candidates/` is overwritten step by step as the phase re-runs, and `agent-logs/` holds the
+ * transcript of the run that failed, which is the one worth keeping.
+ */
+export function clearUnfinishedRun(unitDir, files) {
+  const held = reviewedWorkIn(unitDir);
+  if (held) {
+    throw new Error(`refusing to remove phase artifacts from ${unitDir}: the unit ${held}`);
+  }
+  const removed = [];
+  for (const relative of files) {
+    const path = join(unitDir, relative);
+    if (!existsSync(path)) continue;
+    rmSync(path);
+    removed.push(relative);
+  }
+  return removed;
 }
 
 function artifactPath(unitDir, artifact) {

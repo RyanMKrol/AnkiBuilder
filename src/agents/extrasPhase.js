@@ -28,7 +28,7 @@
 import { mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { parseNumberedBlocks, parseHeadings } from "../corpus/chapterOutline.js";
-import { mineExercises } from "./exerciseMiner.js";
+import { mineExercises, describeUnminedExercises } from "./exerciseMiner.js";
 import { mineFillInBlanks } from "./fillInBlankMiner.js";
 import { mineExampleSentences } from "./exampleSentenceMiner.js";
 import { computeGaps } from "./coverageGaps.js";
@@ -205,15 +205,21 @@ function runExtrasPhaseInner({
   // --- the three miners: what the book prints and implies -------------------------------------
   const exercises = pass(() => impl.mineExercises({ chapterFilePath, blocks, ...mining }));
   unteachable.push(...exercises.value.unteachable);
+  // SKIPPED, not OK-with-zero, when the miner made no call for want of blocks. The reason says
+  // whether the chapter simply has no exercises or has some the book config does not describe, and
+  // the second is a NOTE the operator must see: it reaches the run report and the verdict's notes.
+  const notMined = exercises.value.notRun ? describeUnminedExercises(chapterHtml, markers) : null;
   recordStep(run, {
     step: "exercise-miner",
     role: "exerciseMiner",
-    status: STEP_STATUS.OK,
+    status: notMined ? STEP_STATUS.SKIPPED : STEP_STATUS.OK,
     // A block it named that it was not given: kept as a note rather than a refusal, because the
     // miner reading one section wide is not the same failure as a block it never reached.
-    reason: exercises.value.unaskedFor?.length
-      ? `reported ${exercises.value.unaskedFor.length} block(s) it was not given: ${exercises.value.unaskedFor.join(", ")}`
-      : null,
+    reason:
+      notMined ??
+      (exercises.value.unaskedFor?.length
+        ? `reported ${exercises.value.unaskedFor.length} block(s) it was not given: ${exercises.value.unaskedFor.join(", ")}`
+        : null),
     durationMs: exercises.durationMs,
     counts: { in: blocks.length, out: exercises.value.items.length },
     artifact: write(unitDir, "candidates/exercises.json", exercises.value),

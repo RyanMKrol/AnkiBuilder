@@ -32,6 +32,16 @@ finished" rather than "In review", and re-running `assemble` (or `prepare` direc
 
 ### `assemble`
 
+**`--lang` is a language code.** It must be a two-letter ISO 639-1 code (`ja`, `es`; case is
+ignored and the lowercase code is what gets stored). A language name such as `Japanese` is refused
+before anything is read or written, because every language table is keyed by code and a name built
+a unit none of them applied to. For an `--epub` or `--book` build under `--output-root`, the
+language is then settled against the collection's `book.json` before that file is rewritten
+(`settleBookLanguage`, `src/cli/commands/assemble.js`): a `--lang` that disagrees with the declared
+language is refused, an omitted `--lang` takes the declared one, and an omitted `--lang` on a book
+that declares none is refused. `materializeBookInOutput` never writes null over a language the
+marker already has. The other sources still require `--lang`.
+
 Four sources:
 
 - `--template <name> --lang <language>`: bundled word lists (language-agnostic; `--lang` picks the
@@ -2062,10 +2072,14 @@ every card for the chapter's contrast rule was lost with it.
 
 **Grammar is held to the same rule as words.** The example-sentence miner, the inventive author and
 the gap author are each told that a sentence uses only grammar frames its chapter or an earlier one
-teaches, with the frame this book never teaches as the named example: a verb clause modifying a noun,
-as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"). The cross-lesson
-note pass has the matching rule for notes: a note explains a word only with words the learner has
-met, or glosses what it introduces.
+teaches, and that a frame counts as taught only when something the prompt gives them uses it: the
+chapter, the base cards, the earlier lessons. For the miner the book's own Key Sentences and grammar
+examples settle it, and the test falls on dialogue lines. The named example is the frame that slips in most
+easily, a verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets
+my mother gives me"). The prompts used to say that frame "is not taught in this book". That was true
+of Busy People Book 1 and is false of Book 2, whose Lesson 12 teaches it, and a standing prompt must
+not assert what a particular book teaches. The cross-lesson note pass has the matching rule for
+notes: a note explains a word only with words the learner has met, or glosses what it introduces.
 
 **The rule is checked again after the fact, on the finished deck.** The extras roles' own report
 only sees one run's output, and the additions pathway (class-note retrofits) runs no such step at
@@ -2193,6 +2207,31 @@ list teaches must be skipped, and naming which and why is how a reviewer tells "
 in it" apart from "this role quietly lowered its standards". A block may be accounted for by either
 list, so skipping is never indistinguishable from never arriving.
 
+Its blocks come only from the book's `numberedBlockMarkers`, and with no blocks it makes no model
+call. That step is recorded as `skipped` with the reason, never as `ok` with zero in and zero out,
+which is how it read for a chapter with no exercises and for a book whose exercises the config did
+not describe. When the chapter has no blocks but prints exercise headings anyway
+(`findExerciseHeadings`), the reason opens with `NOTE:` and says how many, and that the miner did not
+run. It is a note in the run report and in the notes `build-extras.mjs` prints, not a problem that
+fails the phase. On the eight Book 1 units built this way the exercise miner alone supplied 121 of
+669 extras cards, so the note is worth acting on: add a marker to the book's `book.json` and rebuild.
+
+#### How the two miners match the names they account for
+
+The exercise miner accounts for block labels and the example-sentence miner for section titles, and
+both compare what came back on `sectionTitleKey` (`src/corpus/chapterOutline.js`), as the chapter
+reader and the reading agents do. A title round-trips through a model with differences that say
+nothing about whether it was read: the parser leaves a space where each furigana reading was, and
+curly quotes come back straight. Busy People Book 2 has headings like
+`“Going somewhere to do something” 「 ~ に 行 きます」` (ni ikimasu, "go to do"), which has both, and
+an exact match refused the example-sentence miner's whole reply over it.
+
+A name the chapter repeats is listed once and accounted for once (`distinctTitles`). Book 2 prints
+"VOCABULARY" seven to nine times a chapter, and a list that repeats a title under the rule "every
+listed section appears exactly once" has no honest answer. Collapsing is the right reading for these
+two roles because the headings a chapter repeats are boxes they take nothing from. The chapter
+reader is different and still counts occurrences.
+
 ### Alternate readings are split in code, before the merge
 
 A cell like `ゼロ ／ れい` teaches two readings. The first live shadow run showed both ways of
@@ -2308,9 +2347,15 @@ covered. So a table nobody judged and a table holding nothing have to be disting
 output, or the same silence returns wearing a model's name.
 
 `assertAccountedFor` enforces it: a response missing a verdict for any table it was given is
-**rejected rather than merged**, as is a verdict for a table that was never sent, or a table judged
-twice, or a verdict outside the fixed set. The prompt states the rule and the code checks it, because
-a rule stated only in a prompt holds until the day it does not.
+**rejected rather than merged**, as is a table given two different verdicts, or a verdict outside the
+fixed set. The prompt states the rule and the code checks it, because a rule stated only in a prompt
+holds until the day it does not.
+
+Two slips are dropped and reported instead of refused, because neither hides a table nobody judged
+and refusing the reply over either discards every item the specialist extracted. A verdict for a
+table that was never sent goes to `unaskedFor`. The same verdict given twice for one table is
+collapsed to the first and the table's index goes to `repeated`. Both lists are in
+`candidates/tables.json`.
 
 Three things the prompt is explicit about, each from a real miss in this deck:
 
@@ -2340,6 +2385,14 @@ any hole in them, because a gap is a block nobody read. Those markers used to be
 `(enum|wnum)` regex mapped to two hardcoded labels. They now come from `book.json`'s
 `hints.numberedBlockMarkers`, so a publisher that numbers its blocks differently is describable
 rather than unsupported.
+
+A marker takes one of two forms. `{ "filenamePrefix": "enum", "label": "EXERCISES" }` is a block
+headed by a roman-numeral image (`enum-VII.jpg`). `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
+is a block headed by printed words and a number (`EXERCISE 3`, `PRACTICE IV`). The text form matches
+any element whose whole text is those words and a number, heading tag or not, because Japanese for
+Busy People Book 2 prints 36 of its 63 lesson exercise headings as `<h3>` and the other 27 as a
+styled `<div><p>`. The words are matched as the book prints them, case included. A run numbered in
+digits has its holes reported in digits.
 
 **A book with no markers gets no checklist, and the script says so in words.** That distinction is
 the whole reason this signal was demoted to a bonus in the first place: an empty result must read as
@@ -2620,7 +2673,9 @@ output/epubs/<book-slug>/
                                   #   with `--book <slug>` (no need to re-find the original file)
   book.json                      # { title, slug, epubHash, targetLanguage } — written by
                                   #   materializeBookInOutput, read back by listBooks for book
-                                  #   discovery (the course.json analogue for books)
+                                  #   discovery (the course.json analogue for books). The
+                                  #   language is settled before the write: see "--lang is a
+                                  #   language code" below
   chapter-0/corpus.json, cards.json, audio/    # ordinary per-chapter artifacts,
   chapter-1/...                                               #   unchanged in shape
   <book-slug>.apkg               # single merged book-level package (`deck --book-dir`)
@@ -2676,8 +2731,8 @@ Unlike a book or course, a template yields exactly one unit per `(template, lang
 `<language>` folder IS the run directory — there's no `chapter-<seq>`/`lesson-<seq>` level and no
 book-level `deck --book-dir` merge (nothing to merge; the `deck --run` output is already final).
 The path is a pure deterministic function of `(template, language)` (`resolveTemplateRunDir`), both
-segments slugified so `--lang ja` and `--lang Japanese` become stable folder names (`ja`,
-`japanese`); re-assembling the same pair reuses the folder via assemble's "corpus.json already
+segments slugified (`assemble` only ever passes it a language code, so the folder is `ja` or `es`);
+re-assembling the same pair reuses the folder via assemble's "corpus.json already
 exists — reusing" guard. A template built with a plain `--run <dir>` (no `--output-root`) still
 lands wherever you point it, unchanged.
 

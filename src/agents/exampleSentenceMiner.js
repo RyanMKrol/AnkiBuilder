@@ -27,6 +27,7 @@ import { CATEGORIES } from "../model/categories.js";
 import { teachableVocabulary, findUnteachable, vocabularyForPrompt } from "./extrasVocabulary.js";
 import { runRole } from "./runRole.js";
 import { renderFiguresBlock } from "./figureTranscriptions.js";
+import { sectionTitleKey, distinctTitles } from "../corpus/chapterOutline.js";
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 export const EXAMPLE_SENTENCE_MINER_PROMPT_PATH = resolve(
@@ -88,12 +89,15 @@ export function assertDialogueEarnsItsPlace(items) {
     );
   }
 
+  // Counted per dialogue on `sectionTitleKey`, so one dialogue named with curly quotes on one line
+  // and straight ones on the next is still one dialogue with one cap.
   const perSection = new Map();
   for (const item of dialogue) {
-    const key = item.fromSection ?? "(unnamed dialogue)";
-    perSection.set(key, (perSection.get(key) ?? 0) + 1);
+    const name = item.fromSection ?? "(unnamed dialogue)";
+    const key = sectionTitleKey(name);
+    perSection.set(key, [perSection.get(key)?.[0] ?? name, (perSection.get(key)?.[1] ?? 0) + 1]);
   }
-  const over = [...perSection].filter(([, n]) => n > DIALOGUE_CAP);
+  const over = [...perSection.values()].filter(([, n]) => n > DIALOGUE_CAP);
   if (over.length) {
     throw new Error(
       `dialogue cap of ${DIALOGUE_CAP} exceeded: ${over.map(([s, n]) => `${s} (${n})`).join(", ")}. ` +
@@ -103,13 +107,30 @@ export function assertDialogueEarnsItsPlace(items) {
   return items;
 }
 
-/** Rejects a response that did not account for every section it was given. */
+/**
+ * Rejects a response that did not account for every section it was given.
+ *
+ * Titles are compared on `sectionTitleKey`, never as raw strings. A heading round-trips through the
+ * model with small differences that are not about whether it was read: the parser leaves a space
+ * where each furigana reading was, and the book's curly quotes come back straight. Busy People
+ * Book 2 has headings like `“Going somewhere to do something” 「 ~ に 行 きます」`, which has both, and
+ * an exact match refused the whole reply over it, along with the agent steps queued behind it. The
+ * chapter reader and the reading agents already compare this way.
+ *
+ * A title the chapter prints several times is ONE section here: the miner is shown it once (see
+ * `distinctTitles`) and one mention accounts for it. This role takes sentences from Key Sentences,
+ * grammar examples and dialogues, and the headings a chapter repeats are boxes like "VOCABULARY"
+ * that it reports `mined: 0` for, so asking for nine numbered copies of that answer would be noise.
+ * Naming a title more than once is harmless and is not refused.
+ */
 export function assertSectionsAccountedFor(
   sections,
   { sections: reported = [], skipped = [] } = {},
 ) {
-  const seen = new Set([...reported.map((s) => s.section), ...skipped.map((s) => s.section)]);
-  const missing = sections.filter((s) => !seen.has(s));
+  const seen = new Set(
+    [...reported.map((s) => s.section), ...skipped.map((s) => s.section)].map(sectionTitleKey),
+  );
+  const missing = distinctTitles(sections).filter((s) => !seen.has(sectionTitleKey(s)));
   if (missing.length) {
     throw new Error(
       `example-sentence miner did not account for section(s): ${missing.join(", ")}. ` +
@@ -136,9 +157,12 @@ export function mineExampleSentences({
   }
   if (!sections.length) return { items: [], sections: [], skipped: [], unteachable: [] };
 
+  // Each heading once, however often the chapter prints it: the prompt asks for every listed
+  // section exactly once, and a list that repeats a title makes that unanswerable.
+  const listed = distinctTitles(sections);
   const prompt = renderExampleSentenceMinerPrompt({
     chapterFilePath,
-    sections,
+    sections: listed,
     baseItems,
     earlierItems,
     targetLanguage,
@@ -147,7 +171,7 @@ export function mineExampleSentences({
   const parsed = JSON.parse(
     extractJsonObjectText(runRole(ROLE_ID, prompt, runClaude ? { runClaude } : {})),
   );
-  assertSectionsAccountedFor(sections, parsed);
+  assertSectionsAccountedFor(listed, parsed);
 
   const items = (Array.isArray(parsed.items) ? parsed.items : []).map((item) => ({
     ...item,

@@ -15,7 +15,13 @@ lessons after it. A gap you cannot fill without an untaught word is left unfille
 `unfillable`. Reaching for a natural-sounding word the book has not introduced turns one gap into
 two: the hole stays, and a card nobody can study joins it.
 
-Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an earlier one teaches. A verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"), is not taught in this book, so a sentence that needs one is left out.
+Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an
+earlier one teaches. What has been taught is what this prompt shows you. A frame counts as taught
+when the chapter text below uses it in what it teaches, or a base or earlier-lesson entry uses it,
+and never because it would sound natural. The frame that slips in most easily is a verb clause
+modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me").
+Some courses teach it early and some leave it to a later volume, so look before you use one: if
+nothing below uses that frame, a sentence that needs it is left out.
 
 ## The kinds of gap, and what each wants
 

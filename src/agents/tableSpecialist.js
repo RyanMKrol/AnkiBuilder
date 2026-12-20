@@ -70,14 +70,16 @@ export function renderTableSpecialistPrompt({ tables, targetLanguage, meta = nul
 /**
  * Rejects a response that did not account for every table it was shown.
  *
- * Both directions are errors. A missing verdict is the silence this role exists to remove; a verdict
- * for a table that was never sent means the model is answering about something else, and merging
- * that would attribute entries to a table nobody can go and check.
+ * A missing verdict is the silence this role exists to remove, and it is refused. So are an unknown
+ * verdict and two different verdicts for one table. A verdict for a table that was never sent, and a
+ * verdict repeated word for word, are dropped and reported instead: neither one hides a table nobody
+ * judged, and refusing the reply over either throws away everything the specialist got right.
  */
 export function assertAccountedFor(tables, verdicts) {
   const given = new Set(tables.map((t) => t.index));
   const seen = new Map();
   const unaskedFor = [];
+  const repeated = [];
   for (const verdict of verdicts) {
     // A verdict on a table index that does not exist cannot be attached to anything, so dropping it
     // loses nothing -- unlike refusing the response, which discards every verdict the specialist got
@@ -88,8 +90,21 @@ export function assertAccountedFor(tables, verdicts) {
       unaskedFor.push(verdict.index);
       continue;
     }
+    // The same table twice. If both entries give the same verdict the model repeated itself, which
+    // changes nothing about what was judged: the first entry is kept and the repeat is reported.
+    // Refusing over it discarded every verdict and every extracted item in the reply for the sake of
+    // a line that said nothing new. Two DIFFERENT verdicts for one table is another matter. Nobody
+    // can say which the specialist meant, so that still refuses the reply.
     if (seen.has(verdict.index)) {
-      throw new Error(`table specialist judged table ${verdict.index} twice`);
+      const first = seen.get(verdict.index);
+      if (first.verdict !== verdict.verdict) {
+        throw new Error(
+          `table specialist judged table ${verdict.index} twice, as ` +
+            `${JSON.stringify(first.verdict)} and as ${JSON.stringify(verdict.verdict)}`,
+        );
+      }
+      if (!repeated.includes(verdict.index)) repeated.push(verdict.index);
+      continue;
     }
     if (!TABLE_VERDICTS.includes(verdict.verdict)) {
       throw new Error(
@@ -107,8 +122,9 @@ export function assertAccountedFor(tables, verdicts) {
     );
   }
   // Only the verdicts naming a real table, plus the indices that named none, so the run report can
-  // say the specialist answered about a table that does not exist.
-  return { verdicts: [...seen.values()], unaskedFor };
+  // say the specialist answered about a table that does not exist. `repeated` lists the tables it
+  // judged more than once with the same verdict.
+  return { verdicts: [...seen.values()], unaskedFor, repeated };
 }
 
 /**
@@ -126,15 +142,16 @@ export function judgeTables({ tables, targetLanguage, meta = null, runClaude } =
   const parsed = JSON.parse(extractJsonObjectText(raw));
 
   const verdicts = Array.isArray(parsed.tables) ? parsed.tables : [];
-  const { verdicts: judged, unaskedFor } = assertAccountedFor(tables, verdicts);
+  const { verdicts: judged, unaskedFor, repeated } = assertAccountedFor(tables, verdicts);
 
   const items = (Array.isArray(parsed.items) ? parsed.items : []).map((item) => ({
     ...item,
     producedBy: ROLE_ID,
   }));
   // `judged` rather than `verdicts`: a verdict naming a table that does not exist is dropped, and
-  // `unaskedFor` carries those indices to the run report instead.
-  return { items, tables: judged, unaskedFor };
+  // `unaskedFor` carries those indices to the run report instead. `repeated` is kept in the result,
+  // which the base phase writes to candidates/tables.json, so a collapsed repeat leaves a trace.
+  return { items, tables: judged, unaskedFor, repeated };
 }
 
 /** The prompt template, for the eval fixtures and the golden placeholder check. */

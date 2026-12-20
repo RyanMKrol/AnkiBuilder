@@ -63,30 +63,85 @@ export function parseHeadings(html) {
   }));
 }
 
+// The gap between two printed words, or between the words and their number: whitespace or a
+// non-breaking space written as an entity.
+const GAP = "(?:\\s|&#160;|&nbsp;)+";
+
 /**
- * The book's own numbered blocks, from the roman-numeral images it heads them with
- * (`…_enum-VII.jpg`, `…_wnum-II.jpg`). This numbering is the strongest coverage signal a chapter
- * carries: a hole in the run is a block nobody looked at, visible without knowing what should be
- * there.
+ * The book's own numbered blocks, found by the markers its `book.json` names. This numbering is the
+ * strongest coverage signal a chapter carries: a hole in the run is a block nobody looked at,
+ * visible without knowing what should be there.
  *
- * The marker sits INSIDE a filename, after an underscore. A `\b` before it therefore never matches
- * (`_` is a word character) — that mistake returned zero blocks for a chapter holding twelve, a
- * silent zero in the very function written to stop silent misses.
+ * A marker has a `label` (what the book calls the block) and ONE of two forms, because publishers
+ * head their blocks in two ways:
+ *
+ *  - `filenamePrefix`: the block is headed by a roman-numeral image (`…_enum-VII.jpg`,
+ *    `…_wnum-II.jpg`). The marker sits INSIDE a filename, after an underscore. A `\b` before it
+ *    therefore never matches (`_` is a word character). That mistake returned zero blocks for a
+ *    chapter holding twelve, a silent zero in the very function written to stop silent misses.
+ *  - `headingText`: the block is headed by printed text, the words in `headingText` followed by a
+ *    number (`EXERCISE 3`, `PRACTICE IV`). The match is a whole text node and not an `<h1>`-`<h6>`
+ *    element, on purpose: Japanese for Busy People Book 2 prints 36 of its 63 lesson exercise
+ *    headings as `<h3>` and the other 27 as a styled `<div><p>`, so cutting at heading elements
+ *    would have found some of a chapter's exercises and reported the chapter covered. The words are
+ *    matched as the book prints them, case included, so a sentence that mentions "exercise 3" in
+ *    passing is not a block.
+ *
+ * An entry with no `label`, or with neither form, yields nothing. The extras phase says so when a
+ * chapter ends up with no blocks (see `describeUnminedExercises` in src/agents/exerciseMiner.js).
  */
 export function parseNumberedBlocks(html, markers = []) {
   const source = String(html);
   const blocks = [];
-  for (const { filenamePrefix, label } of markers) {
-    if (!filenamePrefix || !label) continue;
-    const pattern = new RegExp(
-      `${escapeForRegExp(filenamePrefix)}-([IVXLCDM]+)\\.(?:jpg|jpeg|png|gif|svg)`,
-      "gi",
-    );
-    for (const m of source.matchAll(pattern)) {
-      blocks.push({ kind: label, numeral: m[1].toUpperCase(), at: m.index });
+  for (const { filenamePrefix, headingText, label } of markers) {
+    if (!label) continue;
+    if (filenamePrefix) {
+      const pattern = new RegExp(
+        `${escapeForRegExp(filenamePrefix)}-([IVXLCDM]+)\\.(?:jpg|jpeg|png|gif|svg)`,
+        "gi",
+      );
+      for (const m of source.matchAll(pattern)) {
+        blocks.push({ kind: label, numeral: m[1].toUpperCase(), at: m.index });
+      }
+    }
+    if (headingText && String(headingText).trim()) {
+      const words = String(headingText).trim().split(/\s+/).map(escapeForRegExp).join(GAP);
+      const pattern = new RegExp(`>\\s*${words}${GAP}(\\d+|[IVXLCDM]+)\\s*<`, "g");
+      for (const m of source.matchAll(pattern)) {
+        blocks.push({ kind: label, numeral: m[1], at: m.index });
+      }
     }
   }
   return blocks.sort((a, b) => a.at - b.at);
+}
+
+/** Does this heading text read as an exercise heading ("EXERCISES", "Exercise 3")? */
+const EXERCISE_HEADING = /^\s*exercises?\b/i;
+
+/**
+ * Headings in the chapter that read as exercise sections, as `{ title, at }` in document order.
+ *
+ * This is a guess for a NOTE and never a block list. It exists for one question: a chapter came back
+ * with no numbered blocks, so does it look like it has exercises anyway? It looks in two places
+ * because a book does: `<h1>`-`<h6>` elements whose text starts with "Exercise(s)", and any other
+ * element whose whole text is "Exercise(s)" and a number, which is how Busy People Book 2 prints
+ * the exercise headings it does not mark up as headings.
+ */
+export function findExerciseHeadings(html) {
+  const source = String(html);
+  const found = [];
+  const headingSpans = [];
+  for (const m of source.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)) {
+    headingSpans.push([m.index, m.index + m[0].length]);
+    const title = plainText(m[2]);
+    if (EXERCISE_HEADING.test(title)) found.push({ title, at: m.index });
+  }
+  const bare = new RegExp(`>\\s*(exercises?${GAP}(?:\\d+|[IVXLCDM]+))\\s*<`, "gi");
+  for (const m of source.matchAll(bare)) {
+    if (headingSpans.some(([start, end]) => m.index >= start && m.index < end)) continue;
+    found.push({ title: plainText(m[1]), at: m.index });
+  }
+  return found.sort((a, b) => a.at - b.at);
 }
 
 function escapeForRegExp(text) {
@@ -181,8 +236,14 @@ export function chapterOutline(html, { markers = [] } = {}) {
     // Gaps are judged against a run of the same LENGTH starting at I: the blocks are numbered
     // consecutively by the publisher, so I,II,III,V is five blocks' worth of numbering with four
     // present, and IV is the one to go and look for.
-    const highest = Math.max(got.length, ...got.map((r) => fromRoman(r) ?? 0));
-    const expected = Array.from({ length: highest }, (_, i) => toRoman(i + 1));
+    // A `headingText` marker can number its blocks in digits ("EXERCISE 3"), so the expected run is
+    // spelled the way the book spelled the ones it printed.
+    const inDigits = got.every((n) => /^\d+$/.test(n));
+    const valueOf = (n) => (/^\d+$/.test(n) ? Number(n) : fromRoman(n));
+    const highest = Math.max(got.length, ...got.map((n) => valueOf(n) ?? 0));
+    const expected = Array.from({ length: highest }, (_, i) =>
+      inDigits ? String(i + 1) : toRoman(i + 1),
+    );
     groups.push({ kind, numerals: got, missing: expected.filter((r) => !got.includes(r)) });
   }
 
@@ -207,4 +268,26 @@ export function sectionTitleKey(title) {
     .replace(/[\p{P}\p{S}]/gu, "")
     .replace(/\s+/g, "")
     .toLowerCase();
+}
+
+/**
+ * The titles with each one listed once, in order, in the first spelling it appeared in. Two titles
+ * are the same title when `sectionTitleKey` says so.
+ *
+ * For a role that accounts for a list of names by NAME, such as the two extras miners. A chapter can
+ * print one heading many times (Busy People Book 2 prints "VOCABULARY" seven to nine times a
+ * chapter), and a list that repeats a name while asking for each entry "exactly once" cannot be
+ * answered honestly: the reply either repeats the name, which says nothing about which occurrence it
+ * means, or breaks the rule it was given.
+ */
+export function distinctTitles(titles) {
+  const seen = new Set();
+  const out = [];
+  for (const title of titles ?? []) {
+    const key = sectionTitleKey(title);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(title);
+  }
+  return out;
 }

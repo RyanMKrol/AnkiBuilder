@@ -311,8 +311,7 @@ how the retired Nihongo 101 course got offered as a build target.
   by its *vocabulary* (read from `templates/<name>.json`), never by language. `AskUserQuestion` needs
   a second option, so pair a lone template with "None of these fit"; that choice leads to creating a
   new template (below). Then ask **which target language** to build in, since `assemble --template`
-  requires `--lang`. Prefer an ISO 639-1 code (`es`, `ja`) so the default voice lookup and ElevenLabs
-  `language_code` resolve.
+  requires `--lang`. It must be an ISO 639-1 code (`es`, `ja`): `assemble` refuses a language name.
 - **Which course? (lesson)** List existing courses (`listCourses(outputRoot)`, or read
   `output/courses/*/course.json`) plus "start a new course"; a new course needs a name and target
   language. **Skip any course whose `retired` is true** (see above).
@@ -446,6 +445,10 @@ the only extraction it can have. Asking for the phase on one of those is an erro
 
 Notes on the forms:
 
+- `<lang>` is a two-letter ISO 639-1 code (`ja`, `es`). A language name such as `Japanese` is
+  refused before anything is written. For a book that already has a collection, `--lang` may be left
+  out and the language in its `book.json` is used; a `--lang` that disagrees with `book.json` is
+  refused, so one collection cannot be built in two languages by a typo.
 - A `--lesson-number` the course has already used is refused, with the next free number in the error
   (two lessons prepared at once would otherwise both build as "Lesson N"). Pass `--force` only to
   deliberately rebuild an existing lesson.
@@ -973,7 +976,7 @@ decoration.
 | --- | --- | --- |
 | blocks | script | the chapter's numbered blocks, dumped |
 | figures | script | the base unit's picture transcriptions (`image-verdicts.json`), handed to the three miners so a picture-cued drill is answerable. `figures: skipped` in the notes means the base unit had none and the miners read the pictures blind: check the picture-cued drills by hand at gate 2 |
-| exercise miner | agent | **unbounded**: complete sentences from drills and worked examples |
+| exercise miner | agent | **unbounded**: complete sentences from drills and worked examples. It only runs on the numbered blocks the book's `numberedBlockMarkers` describe. `exercise-miner: skipped` in the notes means there were none; if the note opens with `NOTE:` the chapter prints exercise headings the book config does not describe and their drills were not mined. Stop, have the owner add a marker to the book's `book.json` (the note names the two forms), and rebuild the extras unit |
 | fill-in-the-blank miner | agent | resolved drill sentences, no blank left; at most three per frame |
 | example-sentence miner | agent | **unbounded**: Key Sentences, model sentences, dialogue lines |
 | gaps | script | `taughtNeverUsed` over the base unit's cards (a miner's sentence is a use, never a gap), the paradigm grid, particle example counts |

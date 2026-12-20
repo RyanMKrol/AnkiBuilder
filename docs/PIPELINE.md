@@ -2824,7 +2824,10 @@ press it on (`DELIVER_SCRIPT` is class-wired, one flow driving both button insta
 checkout it then commits and pushes the files the dashboard wrote (`src/server/dashboardGit.js`).
 Ordinary dashboard writes are attributed by what changed during the request (`record`); the delivery
 is attributed by the paths its report names (`recordPaths` with `deliveryWrittenPaths`), because it
-runs long enough for something else to edit the checkout. There is
+runs long enough for something else to edit the checkout. Both the preview and the real run attach
+`report.preflight`: the audit's blocking tiers over the served root, run once per request by
+`advisoryPreflight` (`src/anki/deliverPreflight.js`) after the deliverer has answered. It is advice
+only and can neither refuse nor fail a delivery. There is
 **no download action** —
 the server is local, so the single group `.apkg` is already on disk. A built lesson's **Open** goes to
 the unit-scoped Review view: the audio-review page is a superset of read-only Browse (same cards +

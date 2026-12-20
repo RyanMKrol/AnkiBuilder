@@ -180,6 +180,11 @@ left uncommitted: Anki has the delivery, the result names the file, and the next
 until it is dealt with. The CLI (`scripts/deliver-to-anki.mjs`) does not commit; a session that
 delivers from the CLI commits its own work.
 
+The button's preview and its result also carry one advisory preflight line: `Preflight clean.`, or
+how many blocking findings the audit has (FAIL, and ACK nobody has accepted), counted per
+collection, with the first few named. It is advice. It never disables the button or refuses a
+delivery, and an audit that cannot run is reported in the same line.
+
 The button delivers **every** collection, so a collection whose Anki deck has been deliberately
 deleted (its material absorbed elsewhere, or the deck abandoned) needs `"retired": true` in its own
 `book.json` / `course.json`. Deliver then skips it. Without that flag the "delivered before but no
@@ -716,6 +721,9 @@ What is built, newest last:
 - [x] Deliver refuses from disk first: duplicate ids, a card with no audio, and a card to be added
       or updated whose named clip file is missing are all refused before the sync, the backup and
       any write, on the preview too (`assertDeliverableFromDisk` in `src/anki/deliver.js`)
+- [x] Deliver shows an advisory preflight line: the dashboard's preview and result name the
+      audit's blocking findings per collection, without the `.apkg` checks, and never block
+      (`src/anki/deliverPreflight.js`)
 - [x] Restore checks before it deletes: `scripts/restore-anki-backup.mjs` reads every backup file,
       refuses a probe profile, and snapshots the live decks into `<now>-pre-restore/` before the
       first delete; a failed import names the deleted deck and the file holding it

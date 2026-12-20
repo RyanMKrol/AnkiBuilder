@@ -5,6 +5,7 @@ import { dirname, resolve, sep } from "path";
 import { createAnkiConnect } from "../anki/ankiConnect.js";
 import { underTestRunner } from "../util/testEnv.js";
 import { deliverToAnki, deliveryWrittenPaths, resolveDecks } from "../anki/deliver.js";
+import { advisoryPreflight, preflightFailure } from "../anki/deliverPreflight.js";
 import { queueIntoDecks, queueStatus, withSafetyNet } from "../anki/queueNewCards.js";
 import { ADAPTERS } from "./adapters/index.js";
 import { unitBuildState } from "./adapters/stage.js";
@@ -137,6 +138,9 @@ export function createDeckServer({
   // without an Anki.
   deliver = deliverToAnki,
   createClient = createAnkiConnect,
+  // The advisory preflight shown with a delivery (src/anki/deliverPreflight.js). It only ever
+  // describes: whatever it returns or throws, the delivery goes ahead.
+  preflight = advisoryPreflight,
   // Where the "+N new" button's backups and log go (src/anki/queueNewCards.js). A test passes a
   // tmpdir: the real one holds the owner's snapshots. With neither this nor the variable set it
   // stays undefined, so withSafetyNet applies its own default, which is anki-backups/ in a real
@@ -529,6 +533,10 @@ export function createDeckServer({
   // that went. A delivery that succeeded is never reported as failed because the push did not. A
   // tracked file something else changed while the delivery ran is not committed: Anki has the
   // delivery, `report.git` names the file, and the next click refuses until it is dealt with.
+  //
+  // `report.preflight` is the audit's blocking findings over this output root, as one line for
+  // the preview and the result. It is advisory: it runs once per request, after the deliverer has
+  // answered, and nothing it finds or fails at can refuse or undo a delivery.
   async function handleDeliver(req, res) {
     const dry = new URL(req.url, "http://localhost").searchParams.get("dry") === "1";
     if (git) {
@@ -557,8 +565,18 @@ export function createDeckServer({
         );
       }
     }
+    report.preflight = advisory();
     if (git) report.git = dry ? await git.assess() : await commitDelivery();
     sendJson(res, report);
+  }
+
+  // Never throws: by the time this runs on a real delivery, Anki already has it.
+  function advisory() {
+    try {
+      return preflight(outputRoot);
+    } catch (e) {
+      return preflightFailure(e);
+    }
   }
 
   // The "+N new" button: a finished unit's Anki deck, named by the same resolver Deliver uses, so the

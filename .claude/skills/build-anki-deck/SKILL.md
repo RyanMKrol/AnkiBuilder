@@ -1347,7 +1347,9 @@ decks into a `-pre-restore` snapshot, and only then deletes and imports. The das
 files the dashboard wrote, and refuses while the checkout holds any other uncommitted tracked change,
 so never leave a session edit uncommitted in the checkout the dashboard runs from, and do not edit
 there while a delivery is running: the delivery still lands in Anki, but its commit is held back
-until your file is committed or discarded. The user studies daily: protect scheduling, and
+until your file is committed or discarded. The button's preview also shows one advisory preflight
+line (clean, or how many blocking findings and where). It never stops the delivery, so a finding
+there is yours to read with `npm run preflight` and fix. The user studies daily: protect scheduling, and
 re-read on-disk deck files before every edit. Full detail, including the restore procedure and the
 managed-collection rules: [deliver](references/deliver.md).
 

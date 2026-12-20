@@ -86,3 +86,38 @@ test("a card that landed without its clip is never silent in the summary", async
   const page = await clickDeliver({ preview: report(), done: landed });
   assert.match(page.last, /2 WITHOUT their audio clip \(the file was missing\)/);
 });
+
+test("the preflight line is shown in the dialog and never takes the button away", async () => {
+  const line = "Preflight (advisory, the delivery is not blocked): 2 finding(s). book: 2 FAIL.";
+  const page = await clickDeliver({
+    preview: report({ preflight: { ok: true, clean: false, blocking: 2, line } }),
+    done: report({ preflight: { ok: true, clean: false, blocking: 2, line } }),
+  });
+  assert.ok(page.confirms[0].includes(line), "the owner reads it before confirming");
+  assert.match(page.confirms[0], /Proceed\?$/, "and is still asked the same question");
+  assert.deepEqual(
+    page.posts,
+    ["/api/anki/deliver?dry=1", "/api/anki/deliver"],
+    "confirming delivers, findings or not",
+  );
+  assert.ok(page.last.includes(line), "and the result repeats it");
+  assert.equal(page.button.disabled, false);
+});
+
+test("a clean preflight is one short line, and an absent one says nothing", async () => {
+  const clean = await clickDeliver({
+    preview: report({ preflight: { ok: true, clean: true, line: "Preflight clean." } }),
+  });
+  assert.match(clean.confirms[0], /\n\nPreflight clean\.\n\n/);
+
+  const absent = await clickDeliver({ preview: report() });
+  assert.doesNotMatch(absent.confirms[0], /Preflight/);
+  assert.doesNotMatch(absent.last, /Preflight|undefined/);
+});
+
+test("a preflight that could not run is shown as that, and the delivery still goes ahead", async () => {
+  const failed = { ok: false, error: "boom", line: "Preflight could not run: boom" };
+  const page = await clickDeliver({ preview: report({ preflight: failed }) });
+  assert.ok(page.confirms[0].includes("Preflight could not run: boom"));
+  assert.equal(page.posts.length, 2);
+});

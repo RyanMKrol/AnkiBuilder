@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { startDeckServer } from "../../src/server/index.js";
@@ -49,7 +49,7 @@ async function withServer(opts, fn) {
   const root = mkdtempSync(join(tmpdir(), "deliver-commit-"));
   const { server, url } = await startDeckServer({ port: 0, outputRoot: root, ...opts });
   try {
-    return await fn(url);
+    return await fn(url, root);
   } finally {
     server.close();
   }
@@ -123,6 +123,83 @@ test("the preview reports what would be committed and commits nothing", async ()
     },
   );
   assert.ok(!git.calls.includes("commit"));
+});
+
+test("a preflight finding is shown with the preview and does not stop the delivery", async () => {
+  const log = [];
+  const found = {
+    ok: true,
+    clean: false,
+    blocking: 1,
+    line: "Preflight (advisory, the delivery is not blocked): 1 finding(s).",
+  };
+  const preflight = (root) => (log.push(`preflight ${typeof root}`), found);
+  await withServer(
+    { deliver: fakeDeliver(log), createClient: () => ({}), preflight },
+    async (url) => {
+      const preview = await post(url, "/api/anki/deliver?dry=1");
+      assert.equal(preview.status, 200);
+      assert.deepEqual(preview.body.preflight, found);
+
+      const real = await post(url, "/api/anki/deliver");
+      assert.equal(real.status, 200, "a finding is advice, not a refusal");
+      assert.deepEqual(real.body.preflight, found);
+    },
+  );
+  // Once per request, and on the real run only after the deliverer has answered.
+  assert.deepEqual(log, ["deliver-dry", "preflight string", "deliver", "preflight string"]);
+});
+
+test("the real audit runs over the served root and reports a FAIL without refusing", async () => {
+  const log = [];
+  await withServer({ deliver: fakeDeliver(log), createClient: () => ({}) }, async (url, root) => {
+    const unit = join(root, "epubs", "book", "chapter-1");
+    mkdirSync(unit, { recursive: true });
+    const same = {
+      id: "same",
+      english: "one",
+      category: "Numbers",
+      target: "一",
+      pronunciation: "ichi",
+    };
+    writeFileSync(
+      join(unit, "cards.json"),
+      JSON.stringify({ meta: { targetLanguage: "ja", sourceType: "epub" }, items: [same, same] }),
+    );
+    const preview = await post(url, "/api/anki/deliver?dry=1");
+    assert.equal(preview.status, 200);
+    assert.equal(preview.body.preflight.clean, false);
+    assert.match(preview.body.preflight.line, /card-ids in book/);
+
+    const real = await post(url, "/api/anki/deliver");
+    assert.equal(real.status, 200);
+  });
+  assert.deepEqual(log, ["deliver-dry", "deliver"], "the delivery still went ahead");
+});
+
+test("a preflight that throws does not fail the preview or the delivery", async () => {
+  const git = fakeGit();
+  const preflight = () => {
+    throw new Error("the audit fell over");
+  };
+  await withServer(
+    { git, deliver: fakeDeliver(git.calls), createClient: () => ({}), preflight },
+    async (url) => {
+      const preview = await post(url, "/api/anki/deliver?dry=1");
+      assert.equal(preview.status, 200);
+      assert.deepEqual(preview.body.preflight, {
+        ok: false,
+        error: "the audit fell over",
+        line: "Preflight could not run: the audit fell over",
+      });
+
+      const real = await post(url, "/api/anki/deliver");
+      assert.equal(real.status, 200);
+      assert.equal(real.body.git.committed, true, "and the commit still happened");
+      assert.match(real.body.preflight.line, /could not run/);
+    },
+  );
+  assert.ok(git.calls.includes("deliver") && git.calls.includes("commit"));
 });
 
 test("foreign changes refuse the delivery before Anki is touched", async () => {

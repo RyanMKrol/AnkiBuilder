@@ -925,6 +925,11 @@ export const DELIVER_SCRIPT = `(function () {
     }).join("; ");
     return upd + " fields updated, " + add + " cards added" + (amb ? (", " + amb + " ambiguous (skipped)") : "") + (noClip ? (", " + noClip + " WITHOUT their audio clip (the file was missing)") : "") + ". Note type — " + struct + ".";
   }
+  // The advisory preflight (src/anki/deliverPreflight.js): one line, already worded by the server.
+  // It informs and nothing else. It is never a reason to disable the button or skip the dialog.
+  function preflightNote(p, lead) {
+    return p && p.line ? lead + p.line : "";
+  }
   // The commit half (src/server/dashboardGit.js). Absent when the dashboard is not in a git
   // checkout, in which case nothing is said about git at all.
   function gitPlan(g) {
@@ -947,7 +952,7 @@ export const DELIVER_SCRIPT = `(function () {
       try {
         set("Previewing\\u2026");
         var plan = await post(true);
-        if (!window.confirm("Deliver to Anki?\\n\\n" + summarize(plan) + gitPlan(plan.git) + "\\n\\nEvery managed deck is backed up (with scheduling) first. Proceed?")) {
+        if (!window.confirm("Deliver to Anki?\\n\\n" + summarize(plan) + preflightNote(plan.preflight, "\\n\\n") + gitPlan(plan.git) + "\\n\\nEvery managed deck is backed up (with scheduling) first. Proceed?")) {
           set("Cancelled."); lock(false); return;
         }
         set(plan.git && plan.git.commitPaths.length ? "Delivering, then committing and pushing (the push runs CI, so this takes a minute)\\u2026" : "Delivering\\u2026");
@@ -956,7 +961,7 @@ export const DELIVER_SCRIPT = `(function () {
         if (done.syncedAfter === true) msg2 += " Synced with AnkiWeb.";
         else if (done.syncedAfter === false) msg2 += " Sync FAILED (" + (done.syncError || "") + ") \\u2014 sync manually.";
         if (done.schemaChanged) msg2 += " A field or card template was added: Anki will ask for one 'Upload to AnkiWeb' to finish the full sync.";
-        set(msg2 + gitOutcome(done.git) + " Backup: " + done.backupDir);
+        set(msg2 + gitOutcome(done.git) + " Backup: " + done.backupDir + preflightNote(done.preflight, " "));
       } catch (e) {
         set("Failed: " + e.message);
         // A refusal lists the files blocking it, which the one-line topbar would cut off.

@@ -96,6 +96,19 @@ write was recorded. Until 2026-11-03 two clicks the page did not wait between (M
 in one file) could still overlap; the server now runs dashboard writes one at a time. The running
 dashboard only picks up that fix once it is restarted.
 
+**The button shows a preflight line, and it is advice only.** Nothing used to run the audit when
+Deliver was clicked, so a card edited at the gate after the agent's preflight was delivered without
+a second look. The preview dialog and the result now carry one line: `Preflight clean.`, or the
+number of blocking findings (every FAIL, and every ACK nobody has accepted) with a count per
+collection and the first few named by check and unit. It never disables the button and never
+refuses, for two reasons: `DECISIONS.md` rules that preflight prints and does not block when it is
+wired in anywhere, and the button delivers every collection at once, so a refusal would let one
+finding in one book stop an unrelated delivery. If the audit itself cannot run, the line says
+`Preflight could not run: <why>` and the delivery goes ahead. The two package checks
+(`stray-package`, `package-freshness`) are left out, because a delivery pushes the cards and never
+reads the `.apkg`. The line is a pointer: run `npm run preflight` to read the findings. The CLI
+shows no such line, so `npm run check` before a CLI deliver is still on you.
+
 The button passes no flags, so anything that needs consent — a template/CSS change, a first delivery
 of more than 200 cards, `--refile` — has to go through the CLI. That is deliberate: a consent flag
 you can click without reading is not consent. The button reports the refusal and its reason.

@@ -651,18 +651,16 @@ correctly somewhere else in the chapter (the dialogue wrote `つぎの` while th
 `つき、`), and `scripts/vocab-coverage.mjs` reports a corrupt card as MISSING with the correct form as
 its "nearest card target".
 
-A quick sweep for the pattern, which is a large よ/ゆ/や directly after an i-column kana:
+**`preflight` checks this for you.** Its `small-kana` check (ACK) flags a card whose kana has a
+large や, ゆ or よ directly after an i-column kana that the card's own romaji does not spell out
+(`しよくじ` beside `shokuji`). Real words such as `にぎやか`, `おみやげ` and `にちようび` pass, because
+their romaji does spell it. It cannot see a wrong kana whose romaji agrees with it (Lesson 16 had
+`つき` for `つぎ`, romanized `tsuki`) or a lost small っ, so those still need the reviewer's eye and
+the two confirmations above.
 
-```sh
-node -e "…/[きしちにひみりぎじびぴ][よゆや]/…"   # then JUDGE each hit
-```
-
-**Judge every hit; most are false positives.** `にぎやか`, `おみやげ`, `にちようび`, and the `や`
-particle all legitimately take a large kana, and the regex also matches across word boundaries
-(`によこはま` is に + よこはま). On the full book that sweep returned 47 hits of which 7 were real, all
-in one chapter. Correct the real ones at gate 1, leave them flagged **Uncertain** with a note saying
-what you changed, and say so when you hand over the link — you have edited the book's own text, and
-the reviewer should confirm it rather than take it on trust.
+Correct the real ones at gate 1, leave them flagged **Uncertain** with a note saying what you
+changed, and say so when you hand over the link: you have edited the book's own text, and the
+reviewer should confirm it and not take it on trust.
 
 **Also diff the chapter's VOCABULARY entries against the built cards, for the same reason.** The
 extraction can skip a whole vocabulary block silently, and nothing downstream notices: a chapter is
@@ -1443,7 +1441,9 @@ skipped as **retired**), so "clean" can never mean "I did not look", and it repo
   (`reviewed-untracked`: commit the file it names, since git is the only backup it has), and a unit
   whose `epubHash` or `courseSlug` names a different source than its own collection's `book.json` or
   `course.json` (`unit-marker`: it would dedup against, and save its corpus into, the wrong book).
-- **ACK** blocks only while instances are unreviewed. Marker-audible clips: a clip shipping with the
+- **ACK** blocks only while instances are unreviewed. A kana that has probably lost a small ょ, ゅ or
+  ゃ in a scan (`small-kana`: correct the target, or accept it if the large kana is right).
+  Marker-audible clips: a clip shipping with the
   TTS end marker still on the end of it. Fix it (re-trim it in the audio review, or run
   `node scripts/audit-marker-stuck.mjs --apply` if the flag is describing a take the card no longer
   ships) or judge the instance and `--accept` it with a note. An acceptance stays in

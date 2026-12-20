@@ -446,6 +446,15 @@ unglossed instances and 5 glossed ones. Verbs are also found a second way, by th
 ます entry the deck would card, which catches a verb whose kana happen to sit inside an unrelated
 word (おきます inside おおきい, missed for weeks until 2026-10-30).
 
+A second ACK check reads each Japanese card's kana against its own romaji. `small-kana`
+(`src/audit/checks/romanization.js`) is for books converted from page images, where the scan can
+turn a small kana into a large one: しょくじ (`shokuji`, "meal") arrives as しよくじ. The romaji is
+made from the word that was meant, so the two disagree. A large や, ゆ or よ after an i-column kana
+is two syllables, and the check flags the card when the romaji does not spell both (`shiyo`,
+`kiya`). びよういん (`biyōin`) and おみやげ (`omiyage`) pass. It cannot see a wrong kana whose romaji
+agrees with it, or a lost small っ. On the live decks the pattern occurs 77 times and none is
+flagged; on Lesson 16 of Busy People as first built it flags the eight cards that had the damage.
+
 One FAIL check is about git and not about cards. `reviewed-untracked`
 (`src/audit/checks/tracked.js`) names any `cards.json` or `corpus.json` of a reviewed or done unit
 that git does not track. Git is the only backup the reviewed JSON has, and a new unit's files stay

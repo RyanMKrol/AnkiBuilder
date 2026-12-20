@@ -31,6 +31,7 @@ import {
   romajiStyleCheck,
   inlineRomanizationCheck,
   romajiConsistencyCheck,
+  smallKanaCheck,
 } from "./romanization.js";
 import {
   answerableAloneCheck,
@@ -105,6 +106,7 @@ const SPEAKING_AND_SHARED_CHECKS = [
   sourceTypeCheck,
   corpusDriftCheck,
   romajiStyleCheck,
+  smallKanaCheck,
   answerableAloneCheck,
   productionLengthCheck,
   builderNoteCheck,

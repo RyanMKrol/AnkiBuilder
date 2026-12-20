@@ -779,6 +779,11 @@ What is built, newest last:
 - [x] A repeated table verdict no longer refuses the reply (2026-12-20). The table specialist
       giving one table the same verdict twice is collapsed to one and listed under `repeated` in
       `candidates/tables.json`. Two different verdicts for one table are still refused.
+- [x] `assemble --lang` is checked before anything is written (2026-12-20). It must be an ISO
+      639-1 code (`ja`, `es`); a language name is refused, where it used to build a unit that none
+      of the language rules applied to. For a book that already has a collection the language in
+      `book.json` is used when `--lang` is left out, a `--lang` that disagrees with it is refused,
+      and `book.json` is never rewritten with a null language.
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

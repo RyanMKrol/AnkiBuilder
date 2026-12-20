@@ -212,7 +212,7 @@ test("assemble: dispatches to the --epub path — registers, extracts, dedups, a
     };
     const assembleCorpusFromChapter = ({ chapterFilePath, targetLanguage }) => {
       assert.equal(chapterFilePath, "/cache/hash123/3.xhtml");
-      assert.equal(targetLanguage, "Japanese");
+      assert.equal(targetLanguage, "ja");
       return baseEpubCorpus();
     };
     const loadPriorChapterItems = () => [];
@@ -235,7 +235,7 @@ test("assemble: dispatches to the --epub path — registers, extracts, dedups, a
         "--chapter-number",
         "3",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "v1",
       ],
@@ -315,7 +315,7 @@ test("assemble: --lesson resolves a multi-file lesson, extracts the whole spine 
         "--lesson",
         "Lesson 3",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "v1",
       ],
@@ -431,7 +431,7 @@ test("assemble: runs the book-conventions pass on the first --epub assemble for 
         "--chapter-number",
         "1",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "v1",
       ],
@@ -479,7 +479,7 @@ test("assemble --extraction phase: phase 1 replaces extraction and nothing else"
         "--chapter-number",
         "1",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "phase",
       ],
@@ -549,7 +549,7 @@ test("assemble: an --epub build with no --extraction flag uses the phase, not th
         "--chapter-number",
         "1",
         "--lang",
-        "Japanese",
+        "ja",
       ],
       {
         registerEpub: () => ({ epubHash: "hash123" }),
@@ -674,7 +674,7 @@ test("assemble: skips the book-conventions pass when it's already cached for tha
         "--chapter-number",
         "2",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "v1",
       ],
@@ -864,7 +864,7 @@ test("assemble: --output-root resolves the run dir via resolveBookSlug/resolveCh
         "--chapter-number",
         "15",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "v1",
       ],
@@ -893,7 +893,7 @@ test("assemble: --output-root resolves the run dir via resolveBookSlug/resolveCh
       "my-book",
       "/tmp/book.epub",
       "hash123",
-      "Japanese",
+      "ja",
     ]);
     assert.deepEqual(resolveChapterRunDirCalledWith, [outputRoot, "my-book", "hash123", 15]);
     assert.ok(logs.some((msg) => msg.includes(`resolved run directory: ${resolvedRunDir}`)));
@@ -901,6 +901,181 @@ test("assemble: --output-root resolves the run dir via resolveBookSlug/resolveCh
     const written = JSON.parse(await fs.readFile(runPaths(resolvedRunDir).corpus, "utf-8"));
     assert.equal(written.meta.epubHash, "hash123");
     assert.equal(written.meta.chapterNumber, 15);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// --lang against the collection's tracked book.json.
+//
+// These run the REAL materializeBookInOutput against a book folder in a tmpdir, because the bug was
+// in what reached the file: the marker was rewritten before --lang was checked, so a build that
+// forgot --lang left `targetLanguage: null` in a config the dashboard and deliver both read.
+// ---------------------------------------------------------------------------------------------
+
+const BOOK_MARKER = {
+  title: "My Book",
+  slug: "my-book",
+  epubHash: "hash123",
+  targetLanguage: "ja",
+  guidNamespace: "my-book",
+  newCardsPerLesson: 8,
+};
+
+/** A book folder as an earlier build left it, and an assemble aimed at it with `langArgs`. */
+async function assembleIntoExistingBook(outputRoot, langArgs, { marker = BOOK_MARKER } = {}) {
+  const bookDir = join(outputRoot, "epubs", "my-book");
+  mkdirSync(bookDir, { recursive: true });
+  writeFileSync(join(bookDir, "book.epub"), "not read: the copy is skipped when it exists");
+  const markerPath = join(bookDir, "book.json");
+  if (marker) writeFileSync(markerPath, `${JSON.stringify(marker, null, 2)}\n`);
+  const before = marker ? readFileSync(markerPath, "utf-8") : null;
+
+  const calls = { registerEpub: 0, extract: [] };
+  const logs = [];
+  const promise = runCli(
+    [
+      "assemble",
+      "--no-prepare",
+      "--output-root",
+      outputRoot,
+      "--epub",
+      join(outputRoot, "source.epub"),
+      "--chapter-number",
+      "15",
+      "--extraction",
+      "v1",
+      ...langArgs,
+    ],
+    {
+      registerEpub: () => {
+        calls.registerEpub += 1;
+        return { epubHash: "hash123" };
+      },
+      resolveLabelDecoding: () => 1,
+      resolveBookSlug: () => "my-book",
+      resolveChapterRunDir: () => join(bookDir, "chapter-0"),
+      chapterCachePath: () => "/cache/15.xhtml",
+      extractChapterToFile: (epubPath, chapterNumber, destPath) => destPath,
+      assembleCorpusFromChapter: ({ targetLanguage }) => {
+        calls.extract.push(targetLanguage);
+        return baseEpubCorpus();
+      },
+      loadPriorChapterItems: () => [],
+      loadBookConventions: () => "cached conventions",
+      dedupBackward: (items) => ({ items, flagged: [] }),
+      flagForwardConcerns: ({ candidateItems }) => ({ items: candidateItems, flagged: [] }),
+      describeChapter: () => "Lesson 2: Possession",
+      sortItemsPedagogically: passthroughSort,
+      log: (msg) => logs.push(msg),
+    },
+  );
+  return { promise, markerPath, before, calls, logs, bookDir };
+}
+
+test("assemble: --lang omitted uses the language the book's book.json declares", async () => {
+  await withTempDir(async (outputRoot) => {
+    const run = await assembleIntoExistingBook(outputRoot, []);
+    await run.promise;
+
+    assert.deepEqual(run.calls.extract, ["ja"], "the extraction was given the declared language");
+    assert.ok(
+      run.logs.some((msg) => /--lang not given: using "ja" from book "my-book"/.test(msg)),
+      "and the log says where the language came from",
+    );
+    const after = JSON.parse(readFileSync(run.markerPath, "utf-8"));
+    assert.equal(after.targetLanguage, "ja", "never nulled");
+    assert.equal(after.newCardsPerLesson, 8);
+  });
+});
+
+test("assemble: --lang that disagrees with book.json is refused and the file is untouched", async () => {
+  await withTempDir(async (outputRoot) => {
+    const run = await assembleIntoExistingBook(outputRoot, ["--lang", "es"]);
+    await assert.rejects(
+      run.promise,
+      /--lang es does not match book "my-book": its book\.json declares "ja"/,
+    );
+    assert.equal(readFileSync(run.markerPath, "utf-8"), run.before, "byte-identical");
+    assert.deepEqual(run.calls.extract, [], "nothing was extracted");
+    assert.ok(!existsSync(join(run.bookDir, "chapter-0")), "and no unit was started");
+  });
+});
+
+test("assemble: a language NAME for --lang is refused before anything is read or written", async () => {
+  await withTempDir(async (outputRoot) => {
+    const run = await assembleIntoExistingBook(outputRoot, ["--lang", "Japanese"]);
+    await assert.rejects(
+      run.promise,
+      /--lang must be a two-letter ISO 639-1 language code, such as "ja".*got "Japanese"/,
+    );
+    assert.equal(readFileSync(run.markerPath, "utf-8"), run.before, "byte-identical");
+    assert.equal(run.calls.registerEpub, 0, "the book was not even registered");
+    assert.deepEqual(run.calls.extract, []);
+  });
+});
+
+test("assemble: --lang with no value is refused the same way", async () => {
+  await withTempDir(async (outputRoot) => {
+    const run = await assembleIntoExistingBook(outputRoot, ["--lang"]);
+    await assert.rejects(run.promise, /--lang must be a two-letter ISO 639-1 language code/);
+    assert.equal(readFileSync(run.markerPath, "utf-8"), run.before, "byte-identical");
+  });
+});
+
+test("assemble: --lang is stored as the canonical code, whatever case it was typed in", async () => {
+  await withTempDir(async (outputRoot) => {
+    const run = await assembleIntoExistingBook(outputRoot, ["--lang", "JA"]);
+    await run.promise;
+    assert.deepEqual(run.calls.extract, ["ja"]);
+    assert.equal(JSON.parse(readFileSync(run.markerPath, "utf-8")).targetLanguage, "ja");
+  });
+});
+
+test("assemble: --lang omitted on a book that declares no language is refused, and no null is written", async () => {
+  await withTempDir(async (outputRoot) => {
+    // A first build: the folder exists, book.json does not.
+    const fresh = await assembleIntoExistingBook(outputRoot, [], { marker: null });
+    await assert.rejects(
+      fresh.promise,
+      /--lang is required when assembling from an --epub source \(book "my-book" declares no language/,
+    );
+    assert.ok(!existsSync(fresh.markerPath), "no marker was written with a null language");
+    assert.deepEqual(fresh.calls.extract, []);
+  });
+
+  await withTempDir(async (outputRoot) => {
+    // A marker an older build left with a language name in it: not a declaration to build on.
+    const named = await assembleIntoExistingBook(outputRoot, [], {
+      marker: { ...BOOK_MARKER, targetLanguage: "Japanese" },
+    });
+    await assert.rejects(
+      named.promise,
+      /declares "Japanese" in book\.json, which is not a language code/,
+    );
+    assert.equal(readFileSync(named.markerPath, "utf-8"), named.before, "byte-identical");
+  });
+});
+
+test("assemble: a language name is refused for a template too", async () => {
+  await withTempDir(async (outputRoot) => {
+    await assert.rejects(
+      () =>
+        runCli(
+          [
+            "assemble",
+            "--no-prepare",
+            "--output-root",
+            outputRoot,
+            "--template",
+            "travel-essentials",
+            "--lang",
+            "Spanish",
+          ],
+          { log: () => {} },
+        ),
+      /--lang must be a two-letter ISO 639-1 language code/,
+    );
+    assert.ok(!existsSync(join(outputRoot, "templates")), "no run directory was created");
   });
 });
 
@@ -1138,7 +1313,7 @@ test("assemble: logs one line per flagged item for both passes, not just a count
         "--chapter-number",
         "2",
         "--lang",
-        "Japanese",
+        "ja",
         "--extraction",
         "v1",
       ],
@@ -3314,7 +3489,7 @@ test("assemble is the ONLY writer of corpus.json; the phase writes its own file"
         "--chapter-number",
         "1",
         "--lang",
-        "Japanese",
+        "ja",
       ],
       {
         registerEpub: () => ({ epubHash: "hash123" }),
@@ -3369,7 +3544,7 @@ test("assemble: a FINISHED corpus is still reused, so a re-run stays the resume 
         "--chapter-number",
         "1",
         "--lang",
-        "Japanese",
+        "ja",
       ],
       {
         extractBaseCorpus: () => {

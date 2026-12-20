@@ -32,6 +32,16 @@ finished" rather than "In review", and re-running `assemble` (or `prepare` direc
 
 ### `assemble`
 
+**`--lang` is a language code.** It must be a two-letter ISO 639-1 code (`ja`, `es`; case is
+ignored and the lowercase code is what gets stored). A language name such as `Japanese` is refused
+before anything is read or written, because every language table is keyed by code and a name built
+a unit none of them applied to. For an `--epub` or `--book` build under `--output-root`, the
+language is then settled against the collection's `book.json` before that file is rewritten
+(`settleBookLanguage`, `src/cli/commands/assemble.js`): a `--lang` that disagrees with the declared
+language is refused, an omitted `--lang` takes the declared one, and an omitted `--lang` on a book
+that declares none is refused. `materializeBookInOutput` never writes null over a language the
+marker already has. The other sources still require `--lang`.
+
 Four sources:
 
 - `--template <name> --lang <language>`: bundled word lists (language-agnostic; `--lang` picks the
@@ -2644,7 +2654,9 @@ output/epubs/<book-slug>/
                                   #   with `--book <slug>` (no need to re-find the original file)
   book.json                      # { title, slug, epubHash, targetLanguage } — written by
                                   #   materializeBookInOutput, read back by listBooks for book
-                                  #   discovery (the course.json analogue for books)
+                                  #   discovery (the course.json analogue for books). The
+                                  #   language is settled before the write: see "--lang is a
+                                  #   language code" below
   chapter-0/corpus.json, cards.json, audio/    # ordinary per-chapter artifacts,
   chapter-1/...                                               #   unchanged in shape
   <book-slug>.apkg               # single merged book-level package (`deck --book-dir`)
@@ -2700,8 +2712,8 @@ Unlike a book or course, a template yields exactly one unit per `(template, lang
 `<language>` folder IS the run directory — there's no `chapter-<seq>`/`lesson-<seq>` level and no
 book-level `deck --book-dir` merge (nothing to merge; the `deck --run` output is already final).
 The path is a pure deterministic function of `(template, language)` (`resolveTemplateRunDir`), both
-segments slugified so `--lang ja` and `--lang Japanese` become stable folder names (`ja`,
-`japanese`); re-assembling the same pair reuses the folder via assemble's "corpus.json already
+segments slugified (`assemble` only ever passes it a language code, so the folder is `ja` or `es`);
+re-assembling the same pair reuses the folder via assemble's "corpus.json already
 exists — reusing" guard. A template built with a plain `--run <dir>` (no `--output-root`) still
 lands wherever you point it, unchanged.
 

@@ -13,7 +13,7 @@ import { normalizeDisplayText } from "../../model/scriptSpacing.js";
 import { writeJson, runDirOrderContext } from "./shared.js";
 import { runPrepare } from "./prepare.js";
 import { bookConventionsPath } from "../../corpus/epubLibrary.js";
-import { isRetiredCollection } from "../outputPaths.js";
+import { isRetiredCollection, loadBookMarker } from "../outputPaths.js";
 import { BOOK_CONVENTIONS_PROMPT_PATH } from "../../corpus/epubBookConventions.js";
 import { promptDriftWarning } from "../../corpus/artifactMeta.js";
 
@@ -31,6 +31,69 @@ function refuseIfRetired(collectionDir, label, force) {
     `${label} is RETIRED. Its Anki deck was deliberately removed, and it is never delivered. ` +
       `Remove "retired" from its manifest to build into it again, or pass --force to build anyway.`,
   );
+}
+
+/**
+ * `--lang` as the code the rest of the pipeline keys on, or a refusal that names the accepted form.
+ *
+ * `--lang` used to be free text. Every language table (script spacing, the romaji checks, the TTS
+ * language code, the end-marker decision) is keyed by ISO 639-1 code, and `resolveIso639Code`
+ * returns null for a name, so `--lang Japanese` built a unit on which all of those quietly did
+ * nothing. The name was also written into the collection's tracked `book.json`. Every unit and
+ * manifest built so far stores "ja", so nothing that exists becomes invalid.
+ *
+ * Returns undefined when the flag was not given. Whether that is allowed depends on the source, and
+ * each source says so itself.
+ */
+function canonicalLang(flags) {
+  if (flags.lang === undefined) return undefined;
+  const code = resolveIso639Code(flags.lang);
+  if (!code) {
+    throw new Error(
+      `--lang must be a two-letter ISO 639-1 language code, such as "ja" for Japanese or "es" for ` +
+        `Spanish (got ${JSON.stringify(flags.lang)}). A language name is not accepted: the ` +
+        `pipeline's language rules are keyed by code, so a name builds a unit none of them apply to.`,
+    );
+  }
+  return code;
+}
+
+/**
+ * Settles the language of an EPUB build against what the collection's `book.json` already declares,
+ * BEFORE `materializeBookInOutput` rewrites that file.
+ *
+ * `book.json` is tracked, hand-reviewed config with live readers: the dashboard decides the audio
+ * end marker from its `targetLanguage` (src/server/adapters/book.js) and deliver picks the note type
+ * from it (src/anki/deliver.js). The marker used to be rewritten first and `--lang` checked second,
+ * so a build that forgot `--lang` set the language to null and then failed, leaving the null behind.
+ *
+ *  - `--lang` given and the book declares another language: refused. A collection has one language.
+ *  - `--lang` omitted and the book declares one: that one is used, and the log says so.
+ *  - `--lang` omitted and the book declares none: refused, as before, but now before any write.
+ *
+ * A declared value that is not a code (a name left by an older build) counts as no declaration.
+ */
+function settleBookLanguage(flags, ctx, bookDir, slug) {
+  const declaredRaw = loadBookMarker(bookDir)?.targetLanguage ?? null;
+  const declared = resolveIso639Code(declaredRaw);
+  if (flags.lang && declared && flags.lang !== declared) {
+    throw new Error(
+      `--lang ${flags.lang} does not match book "${slug}": its book.json declares ` +
+        `"${declared}". A collection has one target language. Leave --lang out to build in ` +
+        `"${declared}", or correct book.json by hand if it is the one that is wrong.`,
+    );
+  }
+  if (flags.lang) return;
+  if (!declared) {
+    throw new Error(
+      `--lang is required when assembling from an --epub source` +
+        (declaredRaw
+          ? ` (book "${slug}" declares ${JSON.stringify(declaredRaw)} in book.json, which is not a language code)`
+          : ` (book "${slug}" declares no language in book.json yet)`),
+    );
+  }
+  flags.lang = declared;
+  ctx.log(`--lang not given: using "${declared}" from book "${slug}" (book.json)`);
 }
 
 function resolveAssembleRunDir(flags, ctx) {
@@ -93,6 +156,8 @@ function resolveAssembleRunDir(flags, ctx) {
   const slug = ctx.resolveBookSlug(outputRoot, flags.epub, epubHash);
   // Before materializeBookInOutput, which rewrites the marker this reads.
   refuseIfRetired(join(outputRoot, "epubs", slug), `book "${slug}"`, flags.force);
+  // Also before materializeBookInOutput, and for the same reason: it rewrites book.json.
+  settleBookLanguage(flags, ctx, join(outputRoot, "epubs", slug), slug);
   // Keep a durable copy of the EPUB in the book's output folder (+ a book.json marker)
   // so future chapters can be built with `--book <slug>` without re-locating the file.
   ctx.materializeBookInOutput(outputRoot, slug, flags.epub, epubHash, flags.lang);
@@ -144,6 +209,11 @@ function warnIfBuiltOutOfOrder(flags, ctx, runDir) {
 }
 
 export async function runAssemble(flags, ctx) {
+  // First, because it reads nothing and writes nothing: a mistyped --lang should cost nothing to
+  // discover. From here on `flags.lang` is either absent or a canonical code ("JA" becomes "ja").
+  const lang = canonicalLang(flags);
+  if (lang !== undefined) flags.lang = lang;
+
   // `--book <slug>` builds a new chapter of a previously-worked EPUB straight from its
   // durable output copy — desugar it into the normal `--epub <path>` flow before anything
   // else reads flags.epub (run-dir resolution, registerEpub, dedup, ...).

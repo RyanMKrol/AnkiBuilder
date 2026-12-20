@@ -301,8 +301,7 @@ how the retired Nihongo 101 course got offered as a build target.
   by its *vocabulary* (read from `templates/<name>.json`), never by language. `AskUserQuestion` needs
   a second option, so pair a lone template with "None of these fit"; that choice leads to creating a
   new template (below). Then ask **which target language** to build in, since `assemble --template`
-  requires `--lang`. Prefer an ISO 639-1 code (`es`, `ja`) so the default voice lookup and ElevenLabs
-  `language_code` resolve.
+  requires `--lang`. It must be an ISO 639-1 code (`es`, `ja`): `assemble` refuses a language name.
 - **Which course? (lesson)** List existing courses (`listCourses(outputRoot)`, or read
   `output/courses/*/course.json`) plus "start a new course"; a new course needs a name and target
   language. **Skip any course whose `retired` is true** (see above).
@@ -436,6 +435,10 @@ the only extraction it can have. Asking for the phase on one of those is an erro
 
 Notes on the forms:
 
+- `<lang>` is a two-letter ISO 639-1 code (`ja`, `es`). A language name such as `Japanese` is
+  refused before anything is written. For a book that already has a collection, `--lang` may be left
+  out and the language in its `book.json` is used; a `--lang` that disagrees with `book.json` is
+  refused, so one collection cannot be built in two languages by a typo.
 - A `--lesson-number` the course has already used is refused, with the next free number in the error
   (two lessons prepared at once would otherwise both build as "Lesson N"). Pass `--force` only to
   deliberately rebuild an existing lesson.

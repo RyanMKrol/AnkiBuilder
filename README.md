@@ -323,7 +323,8 @@ npm run build
 naming the paths, if the suite changed anything in them, even when every test passed. The suite has
 no business writing into hand-reviewed decks, the dedup library or the owner's Anki backups; it once
 did, and stayed green for months. Set `ANKI_BUILDER_ALLOW_DURABLE_WRITES=1` for the rare deliberate
-case.
+case. The same wrapper compares the repository's git config before and after, leaving out the
+`[branch "..."]` sections, which another worktree pushing a branch edits while the suite runs.
 
 Four related guards live in the code rather than in test-author discipline. `libraryHome()` resolves
 to a throwaway tmpdir under `node --test`. `fetchElevenLabsTts` throws instead of calling the paid

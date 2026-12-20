@@ -9,9 +9,10 @@ import { fileURLToPath } from "url";
 // rename lands everywhere except the walkthrough. Each of those was live in this repo when this test
 // was written. None of it is caught by lint, tests or CI, because none of it is code.
 //
-// What this checks is mechanical only — that a named file exists, that a shipped tool is mentioned
-// somewhere, that a renamed artifact is not still called by its old name. Whether a doc's CLAIMS are
-// true is a human job; this just removes the class of drift a machine can see.
+// What this checks is mechanical only: that a named script, npm script or link target exists, that
+// a shipped tool is mentioned somewhere, that a renamed artifact is not still called by its old
+// name, that a spent migration is not shown as a command. Whether a doc's CLAIMS are true is a human
+// job; this just removes the class of drift a machine can see. Flags are deliberately not checked.
 
 const REPO = resolve(join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
 
@@ -22,7 +23,10 @@ const DOC_ROOTS = [
   "CLAUDE.md",
   "docs",
   ".claude/skills/build-anki-deck",
+  ".claude/skills/build-reading-deck",
+  ".claude/skills/convert-book",
   ".claude/skills/onboard-epub",
+  "qa/README.md",
   ".harness/custom/docs/DECISIONS.md",
 ];
 
@@ -67,6 +71,80 @@ test("every script in scripts/ is mentioned by at least one doc", () => {
     [],
     `these scripts are undiscoverable — document them or delete them:\n${unmentioned.join("\n")}`,
   );
+});
+
+test("every `npm run <name>` a doc names is a script in package.json", () => {
+  const { scripts } = JSON.parse(readFileSync(join(REPO, "package.json"), "utf-8"));
+  const unknown = [];
+  for (const doc of DOCS) {
+    doc.text.split("\n").forEach((line, i) => {
+      for (const [, name] of line.matchAll(/\bnpm run ([\w:-]+)/g)) {
+        if (!(name in scripts)) unknown.push(`${doc.path}:${i + 1}: npm run ${name}`);
+      }
+    });
+  }
+  assert.deepEqual(unknown, [], `docs name npm scripts that do not exist:\n${unknown.join("\n")}`);
+});
+
+// The anchor GitHub gives a heading: lowercased, punctuation dropped, spaces to hyphens, and a
+// repeated heading numbered from the second one on.
+function headingAnchors(text) {
+  const anchors = new Set();
+  const seen = new Map();
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (/^\s*```/.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    const heading = fenced ? null : line.match(/^#{1,6}\s+(.*?)\s*$/);
+    if (!heading) continue;
+    const base = heading[1]
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+      .trim()
+      .replace(/\s/g, "-");
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    anchors.add(count === 0 ? base : `${base}-${count}`);
+  }
+  return anchors;
+}
+
+// A link that goes nowhere reads exactly like one that works until somebody clicks it. Both kinds
+// were live when this was written: DECISIONS.md linked a LIMITATIONS.md deleted three months
+// earlier, and PIPELINE.md linked a heading that had been renamed.
+test("every relative markdown link, and every anchor into a markdown file, resolves", () => {
+  const anchorsOf = new Map();
+  const dead = [];
+  for (const doc of DOCS) {
+    const docPath = join(REPO, doc.path);
+    let fenced = false;
+    doc.text.split("\n").forEach((line, i) => {
+      if (/^\s*```/.test(line)) {
+        fenced = !fenced;
+        return;
+      }
+      if (fenced) return;
+      // Inline code is dropped first: `[label](target)` inside backticks is an example, not a link.
+      const prose = line.replace(/`[^`]*`/g, "");
+      for (const [, target] of prose.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+        if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue; // http:, mailto: and the like
+        const [path, anchor] = target.split("#");
+        const file = path ? resolve(dirname(docPath), decodeURIComponent(path)) : docPath;
+        if (!existsSync(file)) {
+          dead.push(`${doc.path}:${i + 1}: ${target} (no such file)`);
+          continue;
+        }
+        if (!anchor || !file.endsWith(".md")) continue;
+        if (!anchorsOf.has(file)) anchorsOf.set(file, headingAnchors(readFileSync(file, "utf-8")));
+        if (!anchorsOf.get(file).has(anchor)) {
+          dead.push(`${doc.path}:${i + 1}: ${target} (no such heading)`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(dead, [], `docs link to things that are not there:\n${dead.join("\n")}`);
 });
 
 test("the old deck.apkg name appears only on lines explicitly marked legacy", () => {

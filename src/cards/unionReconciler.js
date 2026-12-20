@@ -142,31 +142,13 @@ export function reconcile(candidateLists, { languageCode } = {}) {
   const recategorized = [];
 
   for (const { item, roles } of entries) {
-    const id = uniqueId(item.id, seenIds);
-    seenIds.add(id);
+    const fixed = normalizeForCorpus(item, seenIds);
     const producers = [...roles].sort();
-    // `producedBy` was a per-role stamp; the merged item carries the full list in `provenance`
-    // instead, so a card found twice does not read as having come from whichever role happened to be
-    // merged into. Removed by name rather than left to the projection below, because its removal is
-    // the design and reporting it as a surprise on every single run would bury the real ones.
-    const rest = { ...item };
-    delete rest.producedBy;
-    // Then drop the provenance an agent volunteered — `fromTable`, `foundIn` — which belongs in the
-    // candidate artifacts and would otherwise fail the corpus schema at the write, after every paid
-    // step of the phase had already run.
-    // Same reasoning for a category off the list. Every role's prompt carries the list, and on
-    // Lesson 20's extras the inventive author wrote "Daily Life" anyway; the phase finished and
-    // `prepare` then died on the schema. A category only groups cards for a reviewer, so a wrong
-    // one is worth a line in the report, not the whole build.
-    if (rest.category !== undefined && !CATEGORIES.includes(rest.category)) {
-      recategorized.push({ id: item.id, category: rest.category });
-      rest.category = "Other";
-    }
-    const { item: projected, dropped } = projectCorpusItem(rest);
-    for (const field of dropped) droppedFields.add(field);
-    items.push({ ...projected, id });
-    provenance[id] = producers;
-    if (producers.length <= 1) singletons.push(id);
+    for (const field of fixed.dropped) droppedFields.add(field);
+    if (fixed.recategorized) recategorized.push(fixed.recategorized);
+    items.push(fixed.item);
+    provenance[fixed.item.id] = producers;
+    if (producers.length <= 1) singletons.push(fixed.item.id);
   }
 
   return {
@@ -184,6 +166,44 @@ export function reconcile(candidateLists, { languageCode } = {}) {
       byRoleCount: countBy(Object.values(provenance).map((roles) => roles.length)),
     },
   };
+}
+
+/**
+ * The repairs every item gets on its way into a corpus, so a stray agent answer cannot fail the
+ * corpus write after every paid step has run. Returns `{ item, dropped, recategorized }`.
+ *
+ * `takenIds` is the set of ids already in the corpus the item is joining. The item's id is made
+ * unique against it and added to it, so the caller passes one set for the whole batch.
+ *
+ * EXPORTED BECAUSE `reconcile` IS NOT THE ONLY WAY IN. Phase 1's gap filler adds its cards after the
+ * merge, and it used to push them straight onto the corpus. One off-list category from it survived
+ * seven agent calls and died at `validateCorpus` in `assemble`; an id that collided with an existing
+ * card was not caught anywhere. A repair that only one of two entrances applies is the same failure
+ * as a rule written in one prompt and needed by four, so both entrances call this.
+ */
+export function normalizeForCorpus(item, takenIds) {
+  const id = uniqueId(item.id, takenIds);
+  takenIds.add(id);
+  // `producedBy` was a per-role stamp; the merged item carries the full list in `provenance`
+  // instead, so a card found twice does not read as having come from whichever role happened to be
+  // merged into. Removed by name rather than left to the projection below, because its removal is
+  // the design and reporting it as a surprise on every single run would bury the real ones.
+  const rest = { ...item };
+  delete rest.producedBy;
+  // Then drop the provenance an agent volunteered (`fromTable`, `foundIn`), which belongs in the
+  // candidate artifacts and would otherwise fail the corpus schema at the write, after every paid
+  // step of the phase had already run.
+  // Same reasoning for a category off the list. Every role's prompt carries the list, and on
+  // Lesson 20's extras the inventive author wrote "Daily Life" anyway; the phase finished and
+  // `prepare` then died on the schema. A category only groups cards for a reviewer, so a wrong
+  // one is worth a line in the report, not the whole build.
+  let recategorized = null;
+  if (rest.category !== undefined && !CATEGORIES.includes(rest.category)) {
+    recategorized = { id: item.id, category: rest.category };
+    rest.category = "Other";
+  }
+  const { item: projected, dropped } = projectCorpusItem(rest);
+  return { item: { ...projected, id }, dropped, recategorized };
 }
 
 /**

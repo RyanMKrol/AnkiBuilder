@@ -769,6 +769,19 @@ What is built, newest last:
       prompt and be unknown to the next. Chapters 0-16 keep their v1 conventions and are not
       rewritten; that is a stated non-goal. Design and acceptance criteria:
       `docs/designs/v2-goals-2026-09.md`
+- [x] A phase that stopped early is never taken for a finished one. Phase 1 counts as finished only
+      when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
+      written after the last step. Re-running `assemble` on a unit where the phase threw runs the
+      whole phase again, after removing and naming the files the failed run left. It refuses to
+      remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
+      an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
+      stopped early leaves none and `prepare` and `resume` refuse the unit. `build-extras.mjs`
+      refuses an extras unit that is already built before it spends anything, cleans up after a
+      failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
+      reviewable. The gap filler's cards go through the reconciler's per-item repairs (category,
+      volunteered fields, unique id) like every other card. A coverage adversary that returns no
+      enumeration is asked once more and then stops the phase, and the counts of gaps left unfilled
+      and of dedup verdicts not returned are printed as notes.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline
@@ -802,6 +815,31 @@ What is built, newest last:
       meets "May I sit here?" and "A watch" meets "Watch". Round-bracketed cues such as "(casual)"
       still separate two cards. Target groups are compared exactly as before
       (`englishCollisionKey`, `src/cards/extrasTools.js`)
+- [x] The exercise miner says when it did not run (2026-12-20). With no numbered blocks it makes no
+      model call, and that step is now recorded as `skipped` with the reason instead of `ok` with
+      nothing in and nothing out. If the chapter prints exercise headings the book config does not
+      describe, the reason is a `NOTE:` that counts them, in the run report and in the notes
+      `build-extras.mjs` prints. A book that heads its exercises with printed text can now describe
+      them: a `numberedBlockMarkers` entry takes `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
+      as well as the image form (`parseNumberedBlocks`, `src/corpus/chapterOutline.js`).
+- [x] The extras miners match section and block names loosely (2026-12-20). The example-sentence
+      miner and the exercise miner compare the names in a reply on `sectionTitleKey`, so curly
+      quotes that came back straight or a furigana-gap space no longer refuse a finished reply, and
+      a heading the chapter repeats is listed once in the prompt and accounted for once
+      (`distinctTitles`, `src/corpus/chapterOutline.js`).
+- [x] A repeated table verdict no longer refuses the reply (2026-12-20). The table specialist
+      giving one table the same verdict twice is collapsed to one and listed under `repeated` in
+      `candidates/tables.json`. Two different verdicts for one table are still refused.
+- [x] `assemble --lang` is checked before anything is written (2026-12-20). It must be an ISO
+      639-1 code (`ja`, `es`); a language name is refused, where it used to build a unit that none
+      of the language rules applied to. For a book that already has a collection the language in
+      `book.json` is used when `--lang` is left out, a `--lang` that disagrees with it is refused,
+      and `book.json` is never rewritten with a null language.
+- [x] The extras prompts no longer state what a book teaches (2026-12-20). The example-sentence
+      miner, the inventive author and the gap author said a noun-modifying verb clause "is not
+      taught in this book", which was true of Busy People Book 1 only. They now say a grammar frame
+      counts as taught when something the prompt gives them uses it, and name that clause as the one
+      most likely to slip in.
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

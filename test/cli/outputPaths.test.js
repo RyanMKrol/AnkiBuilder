@@ -194,6 +194,21 @@ test("materializeBookInOutput() is idempotent for the copy but refreshes the mar
   });
 });
 
+test("materializeBookInOutput() never writes null over a language the marker already declares", () => {
+  withTempDirs(({ outputRoot, libraryHomeDir, sourceDir }) => {
+    const { epubPath, epubHash } = registerFixtureEpub(sourceDir, libraryHomeDir, "My Book");
+    const slug = resolveBookSlug(outputRoot, epubPath, epubHash, { libraryHomeDir });
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "ja");
+
+    // A build that forgot --lang. The dashboard's end-marker decision and deliver's note type both
+    // read this field, so a null here changed what a delivered deck does.
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, undefined);
+    assert.equal(loadBookMarker(join(outputRoot, "epubs", slug)).targetLanguage, "ja");
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "");
+    assert.equal(loadBookMarker(join(outputRoot, "epubs", slug)).targetLanguage, "ja");
+  });
+});
+
 test("materializeBookInOutput() keeps a title the owner shortened by hand", () => {
   withTempDirs(({ outputRoot, libraryHomeDir, sourceDir }) => {
     const { epubPath, epubHash } = registerFixtureEpub(sourceDir, libraryHomeDir, "My Long Book");

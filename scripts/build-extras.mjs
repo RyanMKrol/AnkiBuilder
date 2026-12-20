@@ -20,6 +20,8 @@ import {
   loadBookHints,
 } from "../src/corpus/epubLibrary.js";
 import { EXTRAS_PHASE_STEPS, runExtrasPhase, extrasUnitMeta } from "../src/agents/extrasPhase.js";
+import { extrasPhaseReentry, unitReadyForReview } from "../src/agents/extrasPhase.js";
+import { clearUnfinishedRun } from "../src/agents/runReport.js";
 import { ROLES } from "../src/agents/roles.js";
 import { assertSpeakingSourceHash } from "../src/remaster/speakingSource.js";
 import { assertCollectionKind } from "../src/cli/outputPaths.js";
@@ -72,6 +74,18 @@ try {
   process.exit(2);
 }
 
+// ── what is already in the extras unit, decided before anything spends ──────────────────────────
+//
+// This script had no guard. A second run on a finished unit spent five agent calls, overwrote
+// corpus.json and then threw at the snapshot, and on a delivered unit that corpus.json is a tracked,
+// hand-reviewed file. The decision is `extrasPhaseReentry` (src/agents/extrasPhase.js), so it is
+// tested; this only acts on it. `--dry` gets the same answer, so the refusal shows up on the free run.
+const reentry = extrasPhaseReentry(extrasDir);
+if (reentry.action === "refuse") {
+  console.error(`\n${reentry.message}`);
+  process.exit(2);
+}
+
 const chapterFilePath =
   typeof meta.lastChapterNumber === "number" && meta.lastChapterNumber > meta.chapterNumber
     ? chapterRangeCachePath(meta.epubHash, meta.chapterNumber, meta.lastChapterNumber)
@@ -103,6 +117,14 @@ console.log(
 );
 console.log(`chapter: ${chapterFilePath}`);
 
+if (reentry.action === "clean") {
+  console.log(
+    `extras:  an earlier phase 2 run stopped before it wrote corpus.json. ` +
+      `${dry ? "A real run removes" : "Removing"} what it left, then runs every step again.`,
+  );
+  if (dry) console.log(`         would remove: ${reentry.leftovers.join(", ")}`);
+}
+
 if (dry) {
   console.log();
   for (const [i, step] of EXTRAS_PHASE_STEPS.entries()) {
@@ -116,6 +138,12 @@ if (dry) {
     `\n${spends.length} of ${EXTRAS_PHASE_STEPS.length} steps spend. Re-run without --dry.`,
   );
   process.exit(0);
+}
+
+if (reentry.action === "clean") {
+  for (const file of clearUnfinishedRun(extrasDir, reentry.leftovers)) {
+    console.log(`         removed ${file}, left by the unfinished run`);
+  }
 }
 
 mkdirSync(extrasDir, { recursive: true });
@@ -193,4 +221,16 @@ if (noPrepare) {
 console.log(`\nprepare: translating and running the cross-lesson passes…`);
 const { runCli } = await import("../src/cli/index.js");
 await runCli(["prepare", "--run", extrasDir]);
+
+// `prepare` fails open: it returns normally and prints "is NOT ready" when a pass did not complete.
+// This line used to follow it unconditionally, so the last thing on screen sent the operator to a
+// review the dashboard would refuse. Ask the unit instead.
+const review = unitReadyForReview(extrasDir);
+if (!review.ready) {
+  console.error(
+    `\n${extrasDir} is NOT ready for its corpus review: ${review.why.join("; ")}.\n` +
+      `  prepare printed the command that retries it, above. Run that, not the review.`,
+  );
+  process.exit(2);
+}
 console.log(`\nNext: the extras corpus review for ${extrasDir}`);

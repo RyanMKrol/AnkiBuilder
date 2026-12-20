@@ -93,15 +93,85 @@ test("an unknown verdict is a parse error, not a new category", () => {
   assert.ok(TABLE_VERDICTS.includes("unreadable"), "the honest 'could not tell' verdict exists");
 });
 
-test("a table judged twice is rejected", () => {
+test("a table given two different verdicts is rejected", () => {
   assert.throws(
     () =>
       assertAccountedFor(TABLES, [
         { index: 0, verdict: "vocabulary" },
         { index: 0, verdict: "layout" },
+        { index: 1, verdict: "layout" },
       ]),
-    /judged table 0 twice/,
+    /judged table 0 twice, as "vocabulary" and as "layout"/,
   );
+});
+
+test("a verdict repeated for the same table is collapsed and reported, not rejected", () => {
+  const { verdicts, repeated, unaskedFor } = assertAccountedFor(TABLES, [
+    { index: 0, verdict: "vocabulary", reason: "glossed pairs" },
+    { index: 1, verdict: "layout", reason: "positioning only" },
+    { index: 0, verdict: "vocabulary", reason: "glossed pairs" },
+    { index: 0, verdict: "vocabulary", reason: "the same thing, said a third time" },
+  ]);
+  assert.deepEqual(
+    verdicts,
+    [
+      { index: 0, verdict: "vocabulary", reason: "glossed pairs" },
+      { index: 1, verdict: "layout", reason: "positioning only" },
+    ],
+    "one verdict per table, the first one given",
+  );
+  assert.deepEqual(repeated, [0], "named once, however many times it was repeated");
+  assert.deepEqual(unaskedFor, []);
+});
+
+test("a repeat does not stand in for a table nobody judged", () => {
+  assert.throws(
+    () =>
+      assertAccountedFor(TABLES, [
+        { index: 0, verdict: "vocabulary" },
+        { index: 0, verdict: "vocabulary" },
+      ]),
+    /did not account for table\(s\) 1/,
+  );
+});
+
+test("a repeat with a verdict that is not a verdict is still rejected", () => {
+  assert.throws(
+    () =>
+      assertAccountedFor(TABLES, [
+        { index: 0, verdict: "vocabulary" },
+        { index: 1, verdict: "layout" },
+        { index: 0, verdict: "probably words" },
+      ]),
+    /judged table 0 twice, as "vocabulary" and as "probably words"/,
+  );
+  assert.throws(
+    () =>
+      assertAccountedFor(TABLES, [
+        { index: 0, verdict: "probably words" },
+        { index: 0, verdict: "probably words" },
+      ]),
+    /unknown verdict/,
+    "an unknown verdict is refused the first time it appears",
+  );
+});
+
+test("a repeated verdict keeps the reply's items and leaves a trace in the result", () => {
+  const result = judgeTables({
+    tables: TABLES,
+    targetLanguage: "ja",
+    runClaude: stub({
+      items: [{ id: "pen", target: "ペン", english: "Pen" }],
+      tables: [
+        { index: 0, verdict: "vocabulary", reason: "x" },
+        { index: 1, verdict: "layout", reason: "y" },
+        { index: 1, verdict: "layout", reason: "y" },
+      ],
+    }),
+  });
+  assert.equal(result.items.length, 1, "the extracted items survive");
+  assert.equal(result.tables.length, 2);
+  assert.deepEqual(result.repeated, [1]);
 });
 
 test("no tables means no call and no items", () => {

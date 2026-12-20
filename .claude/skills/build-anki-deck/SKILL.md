@@ -318,8 +318,7 @@ how the retired Nihongo 101 course got offered as a build target.
   by its *vocabulary* (read from `templates/<name>.json`), never by language. `AskUserQuestion` needs
   a second option, so pair a lone template with "None of these fit"; that choice leads to creating a
   new template (below). Then ask **which target language** to build in, since `assemble --template`
-  requires `--lang`. Prefer an ISO 639-1 code (`es`, `ja`) so the default voice lookup and ElevenLabs
-  `language_code` resolve.
+  requires `--lang`. It must be an ISO 639-1 code (`es`, `ja`): `assemble` refuses a language name.
 - **Which course? (lesson)** List existing courses (`listCourses(outputRoot)`, or read
   `output/courses/*/course.json`) plus "start a new course"; a new course needs a name and target
   language. **Skip any course whose `retired` is true** (see above).
@@ -432,6 +431,19 @@ is still fine and still picks up `prepare`'s remaining steps, but it recovers `p
 ONLY, so reach for `resume` first. The dashboard lists an unfinished lesson under **Not finished**,
 never under In review.
 
+The one case `resume` cannot help with is phase 1 itself stopping (an agent timed out, a usage
+window closed), because the unit has no `corpus.json` yet and `resume` says so. Re-run the same
+`assemble` command. It runs the whole phase again, and first prints each leftover file it removed
+(`removed as-generated.json, left by the unfinished run`). It never picks a half-run phase up where
+it stopped, and it refuses to remove anything from a unit that has a `cards.json` or a reviewed
+`corpus.json`.
+
+Read the `[phase:base] note:` lines a phase-1 build prints (and the `·` notes `build-extras`
+prints). A note is a step that finished but had something to say: a category it moved to Other, an
+id it had to change, gaps the filler neither filled nor declined, look-alike groups a deduplicator
+gave no verdict for. The last two name the candidates file that lists them. Look at it before the
+review, because nothing else will bring those items up.
+
 The forms, per source. All print `resolved run directory: …`; **capture that path**, it's the
 `<runDir>` for every later `translate`/`audio`/`deck` call, and re-running the same form reuses the
 same folder:
@@ -458,6 +470,10 @@ the only extraction it can have. Asking for the phase on one of those is an erro
 
 Notes on the forms:
 
+- `<lang>` is a two-letter ISO 639-1 code (`ja`, `es`). A language name such as `Japanese` is
+  refused before anything is written. For a book that already has a collection, `--lang` may be left
+  out and the language in its `book.json` is used; a `--lang` that disagrees with `book.json` is
+  refused, so one collection cannot be built in two languages by a typo.
 - A `--lesson-number` the course has already used is refused, with the next free number in the error
   (two lessons prepared at once would otherwise both build as "Lesson N"). Pass `--force` only to
   deliberately rebuild an existing lesson.
@@ -974,6 +990,21 @@ It chains into `prepare` on success, exactly as `assemble` does, so the unit arr
 rather than as a corpus somebody still has to finish. `--no-prepare` stops at `corpus.json` for a
 debugging run and says plainly that the unit is not reviewable yet.
 
+If the phase stops partway (an agent timed out, a usage window closed), the extras unit has no
+`corpus.json`, and `prepare` and `resume` both refuse it. That is deliberate. The corpus is written
+once, after both deduplicators have run, so there is never an undeduped one to prepare by mistake.
+**To recover, run the same `build-extras` command again.** It prints each leftover file it removes
+(`removed as-generated.json, left by the unfinished run`) and runs every step from the start.
+
+It refuses an extras unit that is already built, before it spends anything, and `--dry` shows the
+refusal too. A unit with a `cards.json` or a reviewed `corpus.json` is never run over. A unit whose
+phase finished but was not prepared is not re-run either: the message gives the `prepare --run`
+command to finish it.
+
+Its last line is `Next: the extras corpus review for <dir>` only when `prepare` left the unit
+reviewable. If a pass did not complete it says `is NOT ready for its corpus review`, lists what is
+missing and exits 2. Run the command `prepare` printed just above it.
+
 It refuses a base unit that is not `reviewed`, and says why. `--dry` prints the ordered steps with
 each agent's pin and spends nothing.
 
@@ -985,7 +1016,7 @@ decoration.
 | --- | --- | --- |
 | blocks | script | the chapter's numbered blocks, dumped |
 | figures | script | the base unit's picture transcriptions (`image-verdicts.json`), handed to the three miners so a picture-cued drill is answerable. `figures: skipped` in the notes means the base unit had none and the miners read the pictures blind: check the picture-cued drills by hand at gate 2 |
-| exercise miner | agent | **unbounded**: complete sentences from drills and worked examples |
+| exercise miner | agent | **unbounded**: complete sentences from drills and worked examples. It only runs on the numbered blocks the book's `numberedBlockMarkers` describe. `exercise-miner: skipped` in the notes means there were none; if the note opens with `NOTE:` the chapter prints exercise headings the book config does not describe and their drills were not mined. Stop, have the owner add a marker to the book's `book.json` (the note names the two forms), and rebuild the extras unit |
 | fill-in-the-blank miner | agent | resolved drill sentences, no blank left; at most three per frame |
 | example-sentence miner | agent | **unbounded**: Key Sentences, model sentences, dialogue lines |
 | gaps | script | `taughtNeverUsed` over the base unit's cards (a miner's sentence is a use, never a gap), the paradigm grid, particle example counts |

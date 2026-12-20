@@ -487,7 +487,7 @@ complete lesson. This is enforced by the CLI, not by discipline: those steps use
 commands, which is exactly why they got skipped. The dashboard enforces it too — a lesson missing a
 pass shows no **Mark reviewed** button and sits under **Not finished** with the command that finishes
 it (`anki-builder prepare --run <dir>`). Templates are exempt from the drill/notes passes (nothing to
-mine, no siblings).
+mine, no siblings), and a phase-built chapter from the drill passes (phase 2 owns its sentences).
 
 **FIRST, read the WHOLE chapter, start to end.** This is a required step of every EPUB build, and it
 comes before the image sweep because it is what tells you how much there is.
@@ -678,11 +678,13 @@ What `prepare` runs, in order (details and prompts per pass are in
    (`src/translate/romanizationEval.js`), so garbled romaji should be rare. Failed items are recorded
    in `meta.translateErrors` and block the review; a `translate` re-run retries exactly the failed
    subset and merges the successes back in at their corpus positions.
-2. **Fill-in-the-blank enrichment** (`src/cards/fillInBlank.js`): mines the chapter's drills into
+2. **Fill-in-the-blank enrichment** (`src/cards/fillInBlank.js`): mines the source's drills into
    practice sentence cards, marked `"fillInBlank": true`, appended as a contiguous block at the end
-   of the lesson. Skipped for templates.
+   of the lesson. Skipped for templates, and for a phase-built unit (an EPUB chapter's base and
+   extras), where phase 2's miners do this job. It still runs on a dictated lesson and on a v1 unit.
 3. **Semantic de-dup** (`src/cards/semanticDedup.js`): keeps at most ~2 examples per sentence
    pattern; redundant FIB cards are excluded (not deleted) with a `reviewNote`, restorable at gate 1.
+   Skipped wherever step 2 is.
 4. **Cross-lesson notes** (`src/cards/crossLessonNotes.js`): one pass per lesson, fed only earlier
    lessons, writing backward cross-references, usage notes, and collision cues.
 5. **Number readings** (`src/cards/numberReadings.js`): the only pass that runs on demand rather than
@@ -1327,7 +1329,7 @@ anki-builder prepare --run <dir>
 ```
 
 Translate → FIB enrichment → semantic de-dup → cross-lesson notes → number readings, under one
-build claim. `assemble`
+build claim. The two drill steps are skipped on a template and on a phase-built unit. `assemble`
 runs this for you; invoke it directly only to finish an interrupted build or after
 `assemble --no-prepare`. Idempotent; a lesson already marked reviewed is left alone. On failure it
 keeps its claim, so a crash shows as *interrupted* rather than finished.
@@ -1420,8 +1422,8 @@ node scripts/finalize-extras.mjs <extras-run-dir> [--seed <text>] [--dry]
 ```
 
 The tail of the extras pass as one command, in the order the steps depend on: `prepare` (which grows
-the unit, so it goes first) → duplicate check → collision audit → re-order with a fresh seed →
-validate → preflight. Every report is printed for you to read; nothing but the ordering is applied,
+a hand-authored unit, so it goes first; on a phase-built unit it adds no cards) → duplicate check →
+collision audit → re-order with a fresh seed → validate → preflight. Every report is printed for you to read; nothing but the ordering is applied,
 and no audit is given `--apply`. Exit 2 means a report is waiting for your judgment, not that
 something is broken. ⚠️ `prepare` spends model credits. Full reasoning:
 [extras-pass](references/extras-pass.md).

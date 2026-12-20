@@ -60,15 +60,54 @@ export function renderCoverageAdversaryPrompt({
 }
 
 /**
+ * Reads one reply. Returns `{ items, coverage, problem }`, where `problem` says why the reply cannot
+ * be an enumeration, or is null.
+ *
+ * TWO SHAPES ARE NOT AN ANSWER. A reply with no `items` list used to be read as an empty
+ * enumeration: zero enumerated, so zero gaps, so the gap filler was skipped, and every step recorded
+ * ok. That is this role failing in the one way that looks exactly like it finding nothing. And an
+ * empty list against a corpus that holds cards is the same thing, since the specialists found
+ * vocabulary in a chapter this reader then said has none. In the ten phase-1 runs on disk when this
+ * was written the adversary enumerated between 35 and 139 items.
+ *
+ * Zero GAPS is a different thing and stays a legitimate answer: that is an enumeration the corpus
+ * already covers, and it is the result to hope for.
+ */
+export function readEnumeration(raw, { corpusSize = null } = {}) {
+  const parsed = JSON.parse(extractJsonObjectText(raw));
+  const coverage = parsed.coverage ?? null;
+  if (!Array.isArray(parsed.items)) {
+    return { items: [], coverage, problem: "the reply has no `items` list" };
+  }
+  if (parsed.items.length === 0 && typeof corpusSize === "number" && corpusSize > 0) {
+    return {
+      items: [],
+      coverage,
+      problem: `it enumerated nothing in a chapter the corpus holds ${corpusSize} card(s) from`,
+    };
+  }
+  return { items: parsed.items, coverage, problem: null };
+}
+
+/**
  * Runs the enumeration. Returns `{ items, coverage }`.
  *
  * Deliberately takes no corpus argument. A caller that wants the gaps calls `findGaps` afterwards.
+ * `corpusSize` is a NUMBER, how many cards the corpus holds, and it never reaches the prompt: its
+ * one use is deciding whether an empty enumeration is believable (see `readEnumeration`). The
+ * re-ask below sends the same prompt again, word for word, so the enumeration is as independent on
+ * the second try as on the first.
+ *
+ * A reply that is not an enumeration is treated the way `runRole` treats one that does not parse:
+ * asked for once more, and then the phase stops. Both replies are in the unit's `agent-logs/`,
+ * because `runRole` tees every response before anyone judges it.
  */
 export function enumerateChapter({
   chapterFilePath,
   imagePaths = [],
   targetLanguage,
   references = null,
+  corpusSize = null,
   runClaude,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
@@ -80,12 +119,22 @@ export function enumerateChapter({
     targetLanguage,
     references,
   });
-  const raw = runRole(ROLE_ID, prompt, runClaude ? { runClaude } : {});
-  const parsed = JSON.parse(extractJsonObjectText(raw));
-  return {
-    items: Array.isArray(parsed.items) ? parsed.items : [],
-    coverage: parsed.coverage ?? null,
-  };
+  const ask = () =>
+    readEnumeration(runRole(ROLE_ID, prompt, runClaude ? { runClaude } : {}), { corpusSize });
+
+  let reply = ask();
+  if (reply.problem) {
+    const first = reply.problem;
+    reply = ask();
+    if (reply.problem) {
+      throw new Error(
+        `the coverage adversary did not return an enumeration, twice (first: ${first}; then: ` +
+          `${reply.problem}). Read as an answer this would be "no gaps", the gap filler would be ` +
+          `skipped, and the phase would report success. Both replies are in the unit's agent-logs.`,
+      );
+    }
+  }
+  return { items: reply.items, coverage: reply.coverage };
 }
 
 /**

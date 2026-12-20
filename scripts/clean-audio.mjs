@@ -46,8 +46,16 @@ import { cleanupChain, isCleanupName, DEFAULT_CLEANUP } from "../src/audio/clean
 import { deriveCardAudio } from "../src/audio/index.js";
 import { writeFileAtomic } from "../src/util/atomicWrite.js";
 import { writeUnitJson } from "../src/util/unitWrite.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const args = process.argv.slice(2);
+// An unknown flag stops the run here. There is no `--dry`: dry is the default, and `--apply` is
+// what writes.
+checkScriptArgs(args, {
+  script: import.meta.url,
+  flags: ["--apply", "--force"],
+  valueFlags: ["--filter", "--run"],
+});
 const apply = args.includes("--apply");
 // Cards are normally skipped once they are on the requested chain. `--force` re-derives them
 // anyway, which is what you want after the TRIM rule changes rather than the cleanup.

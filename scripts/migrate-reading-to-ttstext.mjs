@@ -31,6 +31,8 @@
 //   node scripts/migrate-reading-to-ttstext.mjs            # dry run: report what would change
 //   node scripts/migrate-reading-to-ttstext.mjs --apply
 //   node scripts/migrate-reading-to-ttstext.mjs --apply output .anki-builder
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readdirSync, existsSync, readFileSync, statSync } from "fs";
 import { join, resolve, basename } from "path";
 import { writeUnitJson } from "../src/util/unitWrite.js";

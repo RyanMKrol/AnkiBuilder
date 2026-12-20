@@ -1,5 +1,5 @@
 import { ALL_CHECKS, SCHEMA_ONLY_CHECKS } from "./checks/index.js";
-import { loadWorkspace, runChecks, SCOPES, TIERS } from "./registry.js";
+import { loadWorkspace, runChecks, selectionProblems, SCOPES, TIERS } from "./registry.js";
 import { formatReport } from "./report.js";
 import { writeAccepted } from "./accepted.js";
 
@@ -19,6 +19,7 @@ import { writeAccepted } from "./accepted.js";
  */
 
 export { ALL_CHECKS, SCHEMA_ONLY_CHECKS, loadWorkspace, runChecks, formatReport, SCOPES, TIERS };
+export { selectionProblems };
 export { defineCheck } from "./registry.js";
 export * from "./units.js";
 export {

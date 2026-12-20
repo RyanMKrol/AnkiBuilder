@@ -90,8 +90,15 @@ import {
 } from "../src/reading/characterGaps.js";
 import { writeCharacters, reviewCharacters } from "../src/reading/readingAgents.js";
 import { logDirFor, withRunLogDir } from "../src/agents/runLog.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const argv = process.argv.slice(2);
+// An unknown flag stops the run here, before the book is opened or anything is spent.
+checkScriptArgs(argv, {
+  script: import.meta.url,
+  flags: ["--dry", "--remerge", "--book-pass", "--list-lessons"],
+  valueFlags: ["--output-root", "--epub", "--book", "--lesson", "--lang", "--deck-name"],
+});
 const flag = (name) => {
   const at = argv.indexOf(`--${name}`);
   return at === -1 ? null : argv[at + 1];

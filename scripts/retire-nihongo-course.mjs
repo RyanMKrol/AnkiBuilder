@@ -41,6 +41,8 @@
 // Usage:
 //   node scripts/retire-nihongo-course.mjs                          plan only
 //   node scripts/retire-nihongo-course.mjs --apply --i-have-a-backup
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";

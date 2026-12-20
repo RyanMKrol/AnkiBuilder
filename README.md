@@ -364,7 +364,21 @@ Anything under `scripts/` that rewrites a unit's `cards.json` or `corpus.json` g
 The timestamp is the point. An unstamped `.bak` gives you the state before the _first_ run of a tool
 and nothing else, so undoing the second run means throwing away the first run's work too. Stamped
 backups accumulate, so `node scripts/prune-baks.mjs` (dry by default, `--apply` to delete, `--keep N`
-per unit) ages them out.
+per unit) ages them out. Name a directory to prune only that one; with none it walks all of
+`output/`. Naming one without `--keep` used to be ignored, so the whole of `output/` was pruned.
+
+The scripts that spend, delete or touch Anki refuse a flag they do not know, through
+`checkScriptArgs` (`src/cli/scriptArgs.js`): they name the flag, list the ones they accept and exit
+non-zero before doing anything, and `--help` prints the header comment. Flags used to be read with
+`args.includes("--dry")`, so `--dry-run` matched nothing and the real run went ahead. Covered:
+`build-base`, `build-extras`, `build-audio`, `final-review`, `build-reading`, `clean-audio`,
+`prune-baks`, `undone-unit`, `finalize-extras`, `extras-order`, `generate-kanji-tts`,
+`remaster-epub`, `glyph-images` and `restore-anki-backup`. `deliver-to-anki`, `backup-anki-decks`
+and `queue-new-cards` already refused with their own code. The remaining scripts still ignore one.
+
+Fourteen scripts under `scripts/` are spent migrations: each ran once against the live decks and is
+kept as a record (its header starts `// SPENT:`). A spent one exits 1 and explains itself unless it
+is given `--i-know-this-is-spent`. `test/scripts/spentMigrations.test.js` lists them.
 
 ### The final review: `node scripts/final-review.mjs`
 
@@ -472,11 +486,20 @@ npm run preflight                      # every collection under output/
 node scripts/preflight.mjs <dir>       # one book / course / template deck
 node scripts/preflight.mjs --all --verbose        # print passing checks too
 node scripts/preflight.mjs --all --scope unit     # one scope
-node scripts/preflight.mjs --all --accept --note "why this instance is fine"
+node scripts/preflight.mjs <dir> --only <check-id> --accept --note "why this instance is fine"
 ```
 
+`--accept` records what the run reported, so the last form accepts one check's findings in one
+collection. `--all --accept` still works and accepts everything unreviewed everywhere, which is
+rarely what was judged. The report prints the scoped command under each unreviewed finding. An
+unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used to run nothing and
+print `preflight clean`), and a run that selects no checks says so instead of saying clean. A long
+report piped to `tail` or `grep` now arrives whole; it used to be cut off before the verdict.
+
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
-commands can no longer disagree about which directories are units.
+commands can no longer disagree about which directories are units. Both schemas require `meta`,
+`items`, `meta.targetLanguage` and `meta.sourceType`. `cards.json` used to require none of them, so
+an empty object validated.
 
 `npm run check` is `ci && validate:decks && preflight`: the full gate over tracked code and on-disk
 deck state. Run it before handing over a review link and before a deliver. It is deliberately NOT in
@@ -559,7 +582,8 @@ What is built, newest last:
       runs only the last of those still gets a ledger. A FAIL-tier preflight check refuses to let a
       unit with an incomplete pass reach a review gate, and `anki-builder resume --run <dir>` reads that ledger back and re-runs exactly
       what failed — `--dry` first for the plan. A refusal from the usage limit is recognised, never
-      retried, and trips a breaker so the passes queued behind it don't spawn at all. The whole-book
+      retried, and trips a breaker so the passes queued behind it don't spawn at all. Any other
+      failed call is retried once, five seconds later (it used to be retried at once). The whole-book
       taught index is its own command (`anki-builder epub taught-index <hash>`) rather than something
       a lesson build fires unannounced
 - [x] Translation stage (Claude — one Sonnet-medium call per group, no batching)
@@ -595,7 +619,9 @@ What is built, newest last:
       disturb); a human unsuspend is respected forever via the per-ordinal `dir-suspended::<ord>`
       tag. Applying it to already-delivered notes is opt-in AND **currently refused**, gated on two
       unrun behaviour probes it names. Stated consequence: the `.apkg` keeps both card rows, so it no
-      longer reproduces the delivered deck card-for-card
+      longer reproduces the delivered deck card-for-card. The cards schema validates the field as a
+      list of whole numbers from 0 up; until 2026-12-20 it rejected every value, `[1]` included,
+      because the validator had no branch for an array on a card
 - [x] A notes truth-check at Gate 1 (`note-claims`): every note asserting a decomposition,
       derivation, distinction or identity, with — for each target-script form the claim names —
       whether this collection teaches a card for it. Deterministic list, human verdict. Every other
@@ -753,6 +779,19 @@ What is built, newest last:
       prompt and be unknown to the next. Chapters 0-16 keep their v1 conventions and are not
       rewritten; that is a stated non-goal. Design and acceptance criteria:
       `docs/designs/v2-goals-2026-09.md`
+- [x] A phase that stopped early is never taken for a finished one. Phase 1 counts as finished only
+      when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
+      written after the last step. Re-running `assemble` on a unit where the phase threw runs the
+      whole phase again, after removing and naming the files the failed run left. It refuses to
+      remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
+      an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
+      stopped early leaves none and `prepare` and `resume` refuse the unit. `build-extras.mjs`
+      refuses an extras unit that is already built before it spends anything, cleans up after a
+      failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
+      reviewable. The gap filler's cards go through the reconciler's per-item repairs (category,
+      volunteered fields, unique id) like every other card. A coverage adversary that returns no
+      enumeration is asked once more and then stops the phase, and the counts of gaps left unfilled
+      and of dedup verdicts not returned are printed as notes.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline

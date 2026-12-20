@@ -13,6 +13,8 @@
 // Updates cards.json + corpus.json in lockstep; backs up to <file>.pre-hint-<stamp>.bak.
 //
 // Usage: node scripts/split-front-hint.mjs [--dry] <bookOrCourseDir> [<dir> ...]
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join } from "path";
 import { runClaude } from "../src/translate/runClaude.js";

@@ -34,6 +34,8 @@
 //
 // Idempotent: a card already present by id is skipped, so a re-run after a failure is safe. It never
 // contacts Anki or ElevenLabs, and it never marks anything reviewed or done.
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";

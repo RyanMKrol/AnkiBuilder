@@ -21,6 +21,8 @@
 //
 // It is idempotent: a card already present by id is skipped, so a re-run after a failure is safe.
 // It never touches Anki, and it never marks anything reviewed or done.
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, copyFileSync, mkdirSync, readdirSync } from "fs";
 import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";

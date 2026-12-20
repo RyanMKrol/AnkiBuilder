@@ -128,6 +128,43 @@ export function loadWorkspace({ outputRoot = "output", collectionDir = null } = 
 }
 
 /**
+ * What is wrong with a `scopes` / `only` selection, as a list of sentences. Empty when it is fine.
+ *
+ * A selection that matches nothing used to run nothing and report clean: `--only card-idz` and
+ * `--scope unti` both printed "preflight clean" and exited 0. A filter is a claim about what will
+ * be checked, so a name that selects nothing is an error, and each message lists the valid names.
+ * The CLI calls this before it loads anything; `runChecks` calls it again and throws, so a library
+ * caller with a typo in a check id gets an error instead of an empty result.
+ */
+export function selectionProblems(checks, { scopes = SCOPES, only = null } = {}) {
+  const problems = [];
+  const badScopes = scopes.filter((scope) => !SCOPES.includes(scope));
+  if (badScopes.length) {
+    problems.push(`unknown scope: ${badScopes.join(", ")}. Valid scopes: ${SCOPES.join(", ")}`);
+  }
+  if (only) {
+    const ids = [...new Set(checks.map((check) => check.id))];
+    const badIds = only.filter((id) => !ids.includes(id));
+    if (badIds.length) {
+      problems.push(
+        `unknown check id: ${badIds.join(", ")}. Valid ids: ${[...ids].sort().join(", ")}`,
+      );
+    }
+    // A real id in a scope that was filtered out selects nothing too.
+    if (!badScopes.length) {
+      for (const check of checks) {
+        if (only.includes(check.id) && !scopes.includes(check.scope)) {
+          problems.push(
+            `check ${check.id} is ${check.scope} scope, which --scope ${scopes.join(",")} leaves out`,
+          );
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+/**
  * Runs a set of checks over a loaded workspace.
  *
  * `scopes` filters which scopes run (the `--schema-only` / `--unit-only` style switches), `only`
@@ -135,6 +172,8 @@ export function loadWorkspace({ outputRoot = "output", collectionDir = null } = 
  * in scripts/preflight.mjs, so the runner stays testable without capturing stdout.
  */
 export function runChecks(checks, workspace, { scopes = SCOPES, only = null } = {}) {
+  const problems = selectionProblems(checks, { scopes, only });
+  if (problems.length) throw new Error(problems.join("\n"));
   const selected = checks.filter(
     (check) => scopes.includes(check.scope) && (!only || only.includes(check.id)),
   );

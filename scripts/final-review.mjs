@@ -33,8 +33,17 @@ import {
   drillCoverage,
 } from "../src/cards/drillShape.js";
 import { chapterCachePath } from "../src/corpus/epubLibrary.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const argv = process.argv.slice(2);
+// An unknown flag stops the run here. Exit 2, like the usage error below: 1 means the review
+// found blockers.
+checkScriptArgs(argv, {
+  script: import.meta.url,
+  flags: ["--dry"],
+  valueFlags: ["--lang"],
+  exitCode: 2,
+});
 const positional = argv.filter((a) => !a.startsWith("--"));
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");

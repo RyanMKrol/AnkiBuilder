@@ -33,6 +33,8 @@
 // --dry prints the plan (each card, its fate, the old and new English, the reading and romaji, and
 // any English another word card in the collection already answers with) and writes nothing.
 
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { existsSync, readFileSync, readdirSync } from "fs";
 import { join, resolve } from "path";
 import { readingScheme } from "../src/reading/readingSchemes.js";

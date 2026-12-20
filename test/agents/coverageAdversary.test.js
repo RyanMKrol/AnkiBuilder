@@ -12,6 +12,7 @@ import {
   buildCoverageArtifact,
 } from "../../src/agents/coverageAdversary.js";
 import { ROLES, capabilityRank } from "../../src/agents/roles.js";
+import { withRunLogDir, readRunLogs } from "../../src/agents/runLog.js";
 
 const ja = { languageCode: "ja" };
 function withChapter(fn) {
@@ -124,4 +125,119 @@ test("a missing chapter file is a hard error, not an empty enumeration", () => {
     () => enumerateChapter({ chapterFilePath: "/nope.xhtml", targetLanguage: "ja" }),
     /needs a chapter file that exists/,
   );
+});
+
+// --- an empty answer is not an answer -----------------------------------------------------------
+
+/** A runner that returns each reply in turn and counts the calls. */
+function replies(...payloads) {
+  const calls = { count: 0 };
+  const runClaude = () => JSON.stringify(payloads[Math.min(calls.count++, payloads.length - 1)]);
+  return { runClaude, calls };
+}
+const good = { items: [{ target: "れい", english: "Zero" }], coverage: null };
+
+test("a reply with no items list is asked for once more, and the second reply is used", () => {
+  // It used to be read as an empty enumeration: zero gaps, the filler skipped, every step ok.
+  withChapter((file) => {
+    const { runClaude, calls } = replies({ coverage: { sectionsRead: [] } }, good);
+    const { items } = enumerateChapter({ chapterFilePath: file, targetLanguage: "ja", runClaude });
+    assert.equal(calls.count, 2);
+    assert.deepEqual(items, good.items);
+  });
+});
+
+test("two replies with no items list stop the phase, with both kept in the agent logs", () => {
+  withChapter((file) => {
+    const unitDir = mkdtempSync(join(tmpdir(), "adversary-logs-"));
+    try {
+      const { runClaude, calls } = replies({ note: "ready when you are" });
+      assert.throws(
+        () =>
+          withRunLogDir(join(unitDir, "agent-logs"), () =>
+            enumerateChapter({ chapterFilePath: file, targetLanguage: "ja", runClaude }),
+          ),
+        /did not return an enumeration, twice.*no `items` list.*agent-logs/s,
+      );
+      assert.equal(calls.count, 2, "one re-ask, not a loop");
+      const logged = readRunLogs(unitDir);
+      assert.equal(logged.length, 2);
+      assert.ok(logged.every((entry) => entry.response.includes("ready when you are")));
+    } finally {
+      rmSync(unitDir, { recursive: true, force: true });
+    }
+  });
+});
+
+test("an empty enumeration against a corpus that holds cards is asked for again, then refused", () => {
+  withChapter((file) => {
+    const empty = { items: [], coverage: null };
+
+    const retried = replies(empty, good);
+    const { items } = enumerateChapter({
+      chapterFilePath: file,
+      targetLanguage: "ja",
+      corpusSize: 42,
+      runClaude: retried.runClaude,
+    });
+    assert.equal(retried.calls.count, 2);
+    assert.deepEqual(items, good.items);
+
+    const twice = replies(empty);
+    assert.throws(
+      () =>
+        enumerateChapter({
+          chapterFilePath: file,
+          targetLanguage: "ja",
+          corpusSize: 42,
+          runClaude: twice.runClaude,
+        }),
+      /enumerated nothing in a chapter the corpus holds 42 card\(s\) from/,
+    );
+    assert.equal(twice.calls.count, 2);
+  });
+});
+
+test("an empty enumeration of a chapter the corpus is also empty for is a real answer", () => {
+  withChapter((file) => {
+    const { runClaude, calls } = replies({ items: [], coverage: null });
+    const { items } = enumerateChapter({
+      chapterFilePath: file,
+      targetLanguage: "ja",
+      corpusSize: 0,
+      runClaude,
+    });
+    assert.deepEqual(items, []);
+    assert.equal(calls.count, 1, "nothing to re-ask about");
+  });
+});
+
+test("zero GAPS from a real enumeration is the answer to hope for, not a malformed one", () => {
+  withChapter((file) => {
+    const { runClaude, calls } = replies(good);
+    const { items } = enumerateChapter({
+      chapterFilePath: file,
+      targetLanguage: "ja",
+      corpusSize: 1,
+      runClaude,
+    });
+    assert.equal(calls.count, 1);
+    assert.equal(findGaps(items, [{ target: "れい", english: "Zero" }], ja).counts.gaps, 0);
+  });
+});
+
+test("the corpus size reaches the check and never the prompt", () => {
+  withChapter((file) => {
+    let prompt = null;
+    enumerateChapter({
+      chapterFilePath: file,
+      targetLanguage: "ja",
+      corpusSize: 4217,
+      runClaude: (text) => {
+        prompt = text;
+        return JSON.stringify(good);
+      },
+    });
+    assert.doesNotMatch(prompt, /4217/);
+  });
 });

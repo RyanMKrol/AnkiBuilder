@@ -8,7 +8,10 @@ import {
   REQUIRED_STEPS,
   runExtrasPhase,
   extrasUnitMeta,
+  extrasPhaseReentry,
+  unitReadyForReview,
 } from "../../src/agents/extrasPhase.js";
+import { clearUnfinishedRun } from "../../src/agents/runReport.js";
 import { readSnapshot } from "../../src/agents/snapshot.js";
 import { writeVerdicts } from "../../src/agents/imageVerdicts.js";
 import { gapHandles } from "../../src/agents/gapAuthor.js";
@@ -539,4 +542,270 @@ test("a multi-file lesson's span carries over, so the extras unit spans the same
     extrasUnitMeta({ chapterNumber: 38, chapterLabel: "L16" }).lastChapterNumber,
     undefined,
   );
+});
+
+// Both deduplicators stubbed, so what each does to the corpus is known exactly.
+const cuttingDedups = {
+  deduplicateCorpus: ({ items }) => {
+    const cut = items.find((i) => i.id === "f1");
+    cut.excluded = true;
+    cut.excludedBy = "semantic-dedup";
+    cut.excludedReason = "duplicate of e1";
+    return {
+      items,
+      groups: [{ key: "pen" }],
+      excluded: [{ id: "f1", keep: "e1", reason: "duplicate of e1" }],
+      distinct: [],
+      unaccounted: [],
+      skipped: false,
+    };
+  },
+  deduplicateAgainstEarlier: ({ items }) => ({
+    items,
+    candidates: [],
+    flagged: [],
+    cleared: [],
+    unaccounted: [],
+    skipped: true,
+  }),
+};
+
+const runWith = (ctx, overrides) =>
+  runExtrasPhase({
+    unitDir: ctx.unitDir,
+    chapterFilePath: ctx.chapterFile,
+    chapterHtml: HTML,
+    baseItems: BASE,
+    targetLanguage: "ja",
+    meta: {
+      hints: { numberedBlockMarkers: [{ filenamePrefix: "e", label: "EXERCISES" }] },
+      unit: { chapterNumber: 15, chapterLabel: "Lesson 2 (Extras)", baseChapterLabel: "Lesson 2" },
+    },
+    agents: { ...agents, ...overrides },
+  });
+
+test("a clean run's corpus.json is the deduped corpus, byte for byte", () => {
+  // Pinned to the exact bytes because this file is a contract: `prepare` reads it next, and it is
+  // tracked in git once the unit is reviewed. Written when the corpus moved to being written once,
+  // at the end, to show the move changed nothing about what a clean run leaves.
+  withUnit((ctx) => {
+    const { items, verdict } = runWith(ctx, cuttingDedups);
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.equal(items.find((i) => i.id === "f1").excluded, true);
+    const expected = {
+      meta: {
+        targetLanguage: "ja",
+        sourceType: "epub",
+        reviewed: false,
+        chapterNumber: 15,
+        chapterLabel: "Lesson 2 (Extras)",
+        baseChapterLabel: "Lesson 2",
+        phase: "extras",
+      },
+      items: [
+        { id: "e1", target: "これはペンです", english: "This is a pen." },
+        {
+          id: "f1",
+          target: "それはペンです",
+          english: "That is a pen.",
+          excluded: true,
+          excludedBy: "semantic-dedup",
+          excludedReason: "duplicate of e1",
+        },
+        { id: "x1", target: "これはほんです", english: "This is a book." },
+      ],
+    };
+    assert.equal(
+      readFileSync(join(ctx.unitDir, "corpus.json"), "utf-8"),
+      `${JSON.stringify(expected, null, 2)}\n`,
+    );
+  });
+});
+
+test("a deduplicator that throws leaves no corpus.json for prepare to pick up", () => {
+  // The bug this guards: corpus.json was written at the reconcile step, so a dedup that timed out
+  // left an undeduped corpus, and `prepare` and `resume` need nothing else to carry on.
+  for (const failing of ["deduplicateCorpus", "deduplicateAgainstEarlier"]) {
+    withUnit((ctx) => {
+      assert.throws(
+        () =>
+          runWith(ctx, {
+            ...cuttingDedups,
+            [failing]: () => {
+              throw new Error("claude timed out after 900000 ms");
+            },
+          }),
+        /timed out/,
+      );
+      assert.equal(existsSync(join(ctx.unitDir, "corpus.json")), false, failing);
+      assert.equal(existsSync(join(ctx.unitDir, "run-report.json")), false, failing);
+      // What it does leave: the merge as reconciled, and the snapshot taken before the cuts.
+      assert.ok(existsSync(join(ctx.unitDir, "candidates", "reconciled.json")));
+      assert.ok(existsSync(join(ctx.unitDir, "as-generated.json")));
+    });
+  }
+});
+
+test("a run that does not verify writes no corpus.json either", () => {
+  withUnit((ctx) => {
+    const { verdict } = runWith(ctx, {
+      ...cuttingDedups,
+      deduplicateAgainstEarlier: (input) => {
+        rmSync(join(ctx.unitDir, "candidates", "gaps.json"));
+        return cuttingDedups.deduplicateAgainstEarlier(input);
+      },
+    });
+    assert.equal(verdict.ok, false);
+    assert.equal(existsSync(join(ctx.unitDir, "corpus.json")), false);
+  });
+});
+
+test("the snapshot is still taken after everything that adds and before anything that cuts", () => {
+  withUnit((ctx) => {
+    runWith(ctx, cuttingDedups);
+    const snap = readSnapshot(ctx.unitDir);
+    assert.equal(snap.counts.items, 3);
+    assert.ok(
+      snap.items.every((i) => !i.excluded),
+      "the baseline holds no dedup cut",
+    );
+  });
+});
+
+// --- re-entry: what build-extras does about a unit dir that already holds something -------------
+
+const timedOut = {
+  ...cuttingDedups,
+  deduplicateCorpus: () => {
+    throw new Error("claude timed out after 900000 ms");
+  },
+};
+const writeUnitFile = (ctx, name, meta) =>
+  writeFileSync(join(ctx.unitDir, name), JSON.stringify({ meta, items: [] }));
+
+test("an empty unit dir, or one that does not exist yet, just runs", () => {
+  withUnit((ctx) => {
+    assert.deepEqual(extrasPhaseReentry(ctx.unitDir), {
+      action: "run",
+      leftovers: [],
+      message: null,
+    });
+    assert.equal(extrasPhaseReentry(join(ctx.unitDir, "nope")).action, "run");
+  });
+});
+
+test("a failed run's leftovers are named for removal, and the run after it completes", () => {
+  withUnit((ctx) => {
+    assert.throws(() => runWith(ctx, timedOut), /timed out/);
+
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "clean");
+    assert.deepEqual(reentry.leftovers, ["as-generated.json", "candidates/reconciled.json"]);
+
+    // Without the removal the second run reaches writeSnapshot after five agent calls and throws.
+    assert.deepEqual(clearUnfinishedRun(ctx.unitDir, reentry.leftovers), reentry.leftovers);
+    const { verdict } = runWith(ctx, cuttingDedups);
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.ok(existsSync(join(ctx.unitDir, "corpus.json")));
+  });
+});
+
+test("a finished phase is not run twice: the answer is prepare", () => {
+  withUnit((ctx) => {
+    runWith(ctx, cuttingDedups);
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "refuse");
+    assert.match(reentry.message, /already finished/);
+    assert.ok(reentry.message.includes(`anki-builder prepare --run ${ctx.unitDir}`));
+  });
+});
+
+test("a corpus.json no finished run accounts for is refused, and never removed", () => {
+  // What a unit that failed BEFORE the corpus was written last looks like: an undeduped corpus.json
+  // and a snapshot, with no report. corpus.json is the product, so a person removes it, not a script.
+  withUnit((ctx) => {
+    writeUnitFile(ctx, "corpus.json", { reviewed: false, phase: "extras" });
+    writeFileSync(join(ctx.unitDir, "as-generated.json"), "{}");
+    const reentry = extrasPhaseReentry(ctx.unitDir);
+    assert.equal(reentry.action, "refuse");
+    assert.deepEqual(reentry.leftovers, []);
+    assert.match(reentry.message, /no finished phase 2 run accounts for/);
+    assert.match(reentry.message, /delete .*corpus\.json yourself/);
+  });
+});
+
+test("a unit with cards.json, or a reviewed corpus, is refused and names the unit", () => {
+  for (const [file, meta, expected] of [
+    ["cards.json", { reviewed: true, done: true }, /cards\.json, done/],
+    ["cards.json", { reviewed: true }, /cards\.json, reviewed/],
+    ["cards.json", { reviewed: false }, /finalize-extras\.mjs/],
+    ["corpus.json", { reviewed: true }, /reviewed corpus\.json/],
+  ]) {
+    withUnit((ctx) => {
+      // Leftovers beside it change nothing: reviewed work is never cleaned around.
+      writeFileSync(join(ctx.unitDir, "as-generated.json"), "{}");
+      writeUnitFile(ctx, file, meta);
+      const reentry = extrasPhaseReentry(ctx.unitDir);
+      assert.equal(reentry.action, "refuse", file);
+      assert.deepEqual(reentry.leftovers, []);
+      assert.ok(reentry.message.includes(ctx.unitDir), "names the unit");
+      assert.match(reentry.message, expected);
+      assert.match(reentry.message, /Nothing was run/);
+    });
+  }
+});
+
+test("the closing line asks the unit whether prepare left it reviewable", () => {
+  withUnit((ctx) => {
+    assert.deepEqual(unitReadyForReview(ctx.unitDir), {
+      ready: false,
+      why: ["prepare wrote no cards.json"],
+    });
+
+    writeUnitFile(ctx, "cards.json", { phase: "extras", notesEnhanced: true });
+    assert.equal(unitReadyForReview(ctx.unitDir).ready, true);
+
+    // The note pass failed open: prepare returned normally and withheld the marker.
+    writeUnitFile(ctx, "cards.json", { phase: "extras" });
+    const missing = unitReadyForReview(ctx.unitDir);
+    assert.equal(missing.ready, false);
+    assert.match(missing.why.join("; "), /cross-lesson notes did not complete/);
+
+    // A failure an earlier stage left on the ledger.
+    writeUnitFile(ctx, "cards.json", {
+      phase: "extras",
+      notesEnhanced: true,
+      passes: { romanization: { status: "failed", reason: "usage limit" } },
+    });
+    assert.deepEqual(unitReadyForReview(ctx.unitDir).why, ["romanization failed (usage limit)"]);
+  });
+});
+
+test("verdicts a deduplicator did not return are counted on its step and in the notes", () => {
+  withUnit((ctx) => {
+    const { run: report, verdict } = runWith(ctx, {
+      deduplicateCorpus: (input) => ({
+        ...cuttingDedups.deduplicateCorpus(input),
+        unaccounted: [{ group: 2, reason: "no verdict returned" }],
+      }),
+      deduplicateAgainstEarlier: (input) => ({
+        ...cuttingDedups.deduplicateAgainstEarlier(input),
+        unaccounted: [{ candidate: 1 }, { candidate: 4 }, { candidate: 5 }],
+      }),
+    });
+    const reasonOf = (id) => report.steps.find((s) => s.step === id).reason;
+    assert.match(reasonOf("semantic-dedup"), /1 look-alike group\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /3 candidate\(s\) got no usable verdict/);
+    assert.match(reasonOf("backward-dedup"), /"unaccounted" in candidates\//);
+    assert.equal(verdict.ok, true, "reported, never fatal");
+    assert.ok(verdict.notes.some((n) => n.startsWith("backward-dedup: 3 candidate")));
+  });
+});
+
+test("a deduplicator that answered for everything leaves its step without a reason", () => {
+  withUnit((ctx) => {
+    const { run: report } = runWith(ctx, cuttingDedups);
+    assert.equal(report.steps.find((s) => s.step === "semantic-dedup").reason, null);
+    assert.equal(report.steps.find((s) => s.step === "backward-dedup").reason, null);
+  });
 });

@@ -16,8 +16,11 @@ import { join, resolve } from "path";
 import { chapterUnits, chapterAudioReadiness } from "../src/review/chapterGate.js";
 import { parseUnitDir } from "../src/model/unitDir.js";
 import { auditChapterRefetch, describeRefetchAudit } from "../src/audio/refetchAudit.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const argv = process.argv.slice(2);
+// An unknown flag stops the run here. `--dry-run` used to match nothing and fetch paid clips.
+checkScriptArgs(argv, { script: import.meta.url, flags: ["--dry"], valueFlags: ["--lang"] });
 const positional = argv.filter((a) => !a.startsWith("--"));
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");

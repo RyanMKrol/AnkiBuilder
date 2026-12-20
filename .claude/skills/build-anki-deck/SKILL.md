@@ -190,10 +190,17 @@ One more thing to do before you hand the link over, which is not the watcher's j
 
   **Read the three tiers, don't just read the exit code.** `FAIL` blocks: fix it. `ACK` is a real
   finding whose resolution is a judgement, and it blocks only while instances are _unreviewed_ —
-  decide each one, then record the decision with `node scripts/preflight.mjs --all --accept --note
-  "<why>"`, which writes the collection's `.preflight-accepted.json`. `INFO` never blocks. Never
-  accept a finding you have not actually looked at: the whole point of the tier is that the number
-  it prints is instances nobody has judged yet.
+  decide each one, then record the decision with `node scripts/preflight.mjs <collection-dir>
+  --only <check-id> --accept --note "<why>"`, which writes that collection's
+  `.preflight-accepted.json`. The report prints this command, filled in, under each unreviewed
+  finding. `--accept` records whatever the run reported, so name the collection and the check:
+  `--all --accept` records every unreviewed ACK finding in every collection under one note,
+  including checks you never looked at. `INFO` never blocks. Never accept a finding you have not
+  actually looked at: the whole point of the tier is that the number it prints is instances nobody
+  has judged yet.
+
+  A check id, scope or flag preflight does not know exits 2 and lists the valid ones. It used to
+  run nothing and print `preflight clean`.
 
 - **Do not run a build or a test suite while someone is editing in the dashboard.** The pre-push
   hook snapshots `output/`, `.anki-builder/` and `anki-backups/` around the test run to catch a test
@@ -403,6 +410,11 @@ script that says it spends money reads as money spent, and the only symptom was 
 `audio` field. Before reporting a stage done, count the thing it was supposed to produce: clips on
 disk, cards with the field set, units in the package build's own line.
 
+**The dry flag is `--dry`, and a flag a script does not know stops it.** The scripts that spend,
+delete or touch Anki exit non-zero with `unknown flag <flag>. Nothing was done.` and the list of
+flags they do know. `--dry-run` used to match nothing, so `build-extras.mjs ... --dry-run` ran the
+paid phase. `--help` on any of them prints the usage and does nothing else.
+
 **Do not report a lesson to the user until `assemble` has returned.** Its last line is
 `prepare: <runDir> is ready for the corpus review` — that, not `wrote corpus with N item(s)`, is the
 point at which you hand over. If it says `is NOT ready` instead, run the command it names: a
@@ -418,6 +430,19 @@ sort) that a plain `assemble` re-run skips entirely once `corpus.json` exists. R
 is still fine and still picks up `prepare`'s remaining steps, but it recovers `prepare`'s passes
 ONLY, so reach for `resume` first. The dashboard lists an unfinished lesson under **Not finished**,
 never under In review.
+
+The one case `resume` cannot help with is phase 1 itself stopping (an agent timed out, a usage
+window closed), because the unit has no `corpus.json` yet and `resume` says so. Re-run the same
+`assemble` command. It runs the whole phase again, and first prints each leftover file it removed
+(`removed as-generated.json, left by the unfinished run`). It never picks a half-run phase up where
+it stopped, and it refuses to remove anything from a unit that has a `cards.json` or a reviewed
+`corpus.json`.
+
+Read the `[phase:base] note:` lines a phase-1 build prints (and the `·` notes `build-extras`
+prints). A note is a step that finished but had something to say: a category it moved to Other, an
+id it had to change, gaps the filler neither filled nor declined, look-alike groups a deduplicator
+gave no verdict for. The last two name the candidates file that lists them. Look at it before the
+review, because nothing else will bring those items up.
 
 The forms, per source. All print `resolved run directory: …`; **capture that path**, it's the
 `<runDir>` for every later `translate`/`audio`/`deck` call, and re-running the same form reuses the
@@ -965,6 +990,21 @@ It chains into `prepare` on success, exactly as `assemble` does, so the unit arr
 rather than as a corpus somebody still has to finish. `--no-prepare` stops at `corpus.json` for a
 debugging run and says plainly that the unit is not reviewable yet.
 
+If the phase stops partway (an agent timed out, a usage window closed), the extras unit has no
+`corpus.json`, and `prepare` and `resume` both refuse it. That is deliberate. The corpus is written
+once, after both deduplicators have run, so there is never an undeduped one to prepare by mistake.
+**To recover, run the same `build-extras` command again.** It prints each leftover file it removes
+(`removed as-generated.json, left by the unfinished run`) and runs every step from the start.
+
+It refuses an extras unit that is already built, before it spends anything, and `--dry` shows the
+refusal too. A unit with a `cards.json` or a reviewed `corpus.json` is never run over. A unit whose
+phase finished but was not prepared is not re-run either: the message gives the `prepare --run`
+command to finish it.
+
+Its last line is `Next: the extras corpus review for <dir>` only when `prepare` left the unit
+reviewable. If a pass did not complete it says `is NOT ready for its corpus review`, lists what is
+missing and exits 2. Run the command `prepare` printed just above it.
+
 It refuses a base unit that is not `reviewed`, and says why. `--dry` prints the ordered steps with
 each agent's pin and spends nothing.
 
@@ -1390,7 +1430,9 @@ anki-builder deck --book-dir output/courses/<course-slug>   # merge a course
 npm run preflight                                    # every collection under output/
 node scripts/preflight.mjs <collection-dir>          # just one (book, course, or templates/<n>/<lang>)
 node scripts/preflight.mjs --all --verbose           # print the checks that passed too
-node scripts/preflight.mjs --all --accept --note "…" # record the ACK findings you have judged
+node scripts/preflight.mjs <collection-dir> --only <check-id> --accept --note "…"
+                                                     # record the ACK findings you have judged:
+                                                     # that check, in that collection, no others
 npm run check                                        # ci + validate:decks + preflight, before a deliver
 ```
 

@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "fs";
+import { spawnSync } from "child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
 import { dirname, join, resolve } from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 
 const SCRIPTS = resolve(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "scripts"));
 
@@ -112,4 +114,99 @@ test("every script in scripts/ is classified as one or the other", () => {
       "the distinction: a spent migration and a standing tool read identically otherwise, and " +
       "re-running a spent one re-applies a decision a human already made and reviewed.",
   );
+});
+
+/**
+ * A header comment stops nobody, so every spent migration also REFUSES to run: its first import is
+ * `src/cli/refuseSpent.js`, which exits 1 unless `--i-know-this-is-spent` was passed.
+ *
+ * Checked from source, never by running one. Several of these write by default, one calls the
+ * model over every unit and two change the live Anki collection, so spawning them from a test to
+ * see whether they refuse is the exact accident the guard exists to prevent.
+ */
+const REFUSE_IMPORT = 'import "../src/cli/refuseSpent.js";';
+
+/** The first import statement in a script, as written. Dynamic `import(` counts too. */
+function firstImport(source) {
+  const lines = source.split("\n");
+  return lines.find((line) => /^\s*import\b/.test(line) || /\bimport\(/.test(line)) ?? null;
+}
+
+test("every spent migration's FIRST import is the module that refuses to run it", () => {
+  for (const name of SPENT) {
+    assert.equal(
+      firstImport(read(name)),
+      REFUSE_IMPORT,
+      `${name}: ESM evaluates imports in order, so the refusal only runs before everything else ` +
+        "when it is the first import in the file",
+    );
+  }
+});
+
+test("no standing tool imports the refusal, which would stop it running at all", () => {
+  for (const name of STANDING) {
+    assert.doesNotMatch(read(name), /refuseSpent/, name);
+  }
+});
+
+const REFUSE_MODULE = resolve(join(SCRIPTS, "..", "src", "cli", "refuseSpent.js"));
+
+/**
+ * A stand-in for a spent script: the refusal first, then an import with a side effect of its own,
+ * then a body. Both later steps leave a file behind, so a test can tell whether they ran.
+ */
+function spentFixture() {
+  const dir = mkdtempSync(join(tmpdir(), "refuse-spent-"));
+  const imported = join(dir, "imported.txt");
+  const ran = join(dir, "ran.json");
+  writeFileSync(
+    join(dir, "side-effect.mjs"),
+    `import { writeFileSync } from "fs";\nwriteFileSync(${JSON.stringify(imported)}, "x");\n`,
+  );
+  const script = join(dir, "pretend-migration.mjs");
+  writeFileSync(
+    script,
+    [
+      `import ${JSON.stringify(pathToFileURL(REFUSE_MODULE).href)};`,
+      `import "./side-effect.mjs";`,
+      `import { writeFileSync } from "fs";`,
+      `writeFileSync(${JSON.stringify(ran)}, JSON.stringify(process.argv.slice(2)));`,
+      "",
+    ].join("\n"),
+  );
+  const run = (args) => {
+    const out = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: "utf-8" });
+    return { status: out.status, stdout: out.stdout ?? "", stderr: out.stderr ?? "" };
+  };
+  return { imported, ran, run, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+test("without the flag a spent script exits 1 before its other imports or its body run", () => {
+  const { imported, ran, run, cleanup } = spentFixture();
+  try {
+    for (const args of [[], ["--dry"], ["output/epubs/book"], ["--help"]]) {
+      const { status, stdout, stderr } = run(args);
+      assert.equal(status, 1, args.join(" "));
+      assert.equal(stdout, "");
+      assert.match(stderr, /pretend-migration\.mjs is a SPENT migration and did nothing/);
+      assert.match(stderr, /--i-know-this-is-spent/);
+      assert.equal(existsSync(imported), false, "a later import was evaluated");
+      assert.equal(existsSync(ran), false, "the script body ran");
+    }
+  } finally {
+    cleanup();
+  }
+});
+
+test("with the flag it runs, and the script never sees the flag among its arguments", () => {
+  const { imported, ran, run, cleanup } = spentFixture();
+  try {
+    const { status, stderr } = run(["--dry", "--i-know-this-is-spent", "some/dir"]);
+    assert.equal(status, 0, stderr);
+    assert.equal(existsSync(imported), true);
+    // Several spent scripts read every argument that is not --dry as a directory.
+    assert.deepEqual(JSON.parse(readFileSync(ran, "utf-8")), ["--dry", "some/dir"]);
+  } finally {
+    cleanup();
+  }
 });

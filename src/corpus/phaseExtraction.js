@@ -20,16 +20,20 @@
 //
 // WHY A RE-RUN REUSES INSTEAD OF RE-SPENDING. `assemble` is this project's resume command: re-running
 // it on a half-built lesson is the documented recovery, and it already reuses an existing
-// corpus.json. The phase has to behave the same way or recovery costs four agent calls every time.
-// It also HAS to: `writeSnapshot` refuses to overwrite, on purpose, because a re-run that rebased
-// its own pre-review baseline would make the learning pass report that the reviewer changed nothing.
-// A phase that had already run and could not be re-entered would turn that safeguard into a crash on
-// the recovery path.
+// corpus.json. The phase has to behave the same way or recovery costs seven agent calls every time.
+//
+// WHAT COUNTS AS FINISHED, AND WHAT HAPPENS WHEN IT IS NOT. `basePhaseReentry` decides, and the rule
+// is there. In short: a phase is reused only when its run report is closed and verifies and the
+// phase corpus is on disk, and both of those are written after the last step. A phase that stopped
+// early is run again from the start, never continued. `writeSnapshot` refuses to overwrite, on
+// purpose, so the leftover snapshot is removed first and by name: it is the baseline of a corpus
+// nobody reviewed. That removal is refused when the unit has cards or a reviewed corpus, because
+// there the snapshot may be a baseline a review was made against.
 
-import { existsSync, readFileSync } from "fs";
+import { readFileSync } from "fs";
 import { basename, dirname, join } from "path";
-import { PHASE_CORPUS_FILE, runBasePhase } from "../agents/basePhase.js";
-import { SNAPSHOT_FILE } from "../agents/snapshot.js";
+import { PHASE_CORPUS_FILE, basePhaseReentry, runBasePhase } from "../agents/basePhase.js";
+import { clearUnfinishedRun } from "../agents/runReport.js";
 import { loadBookHints } from "./epubLibrary.js";
 import { loadEarlierUnitItems } from "../cards/earlierUnits.js";
 
@@ -53,13 +57,31 @@ export function extractBaseCorpus({
   // also writes, so "phase 1 already ran" and "assemble already finished" were the same question
   // asked of one filename.
   const corpusPath = join(unitDir, PHASE_CORPUS_FILE);
-  if (existsSync(join(unitDir, SNAPSHOT_FILE)) && existsSync(corpusPath)) {
+  const reentry = basePhaseReentry(unitDir);
+  if (reentry.action === "reuse") {
     const existing = JSON.parse(readFileSync(corpusPath, "utf-8"));
     log(
-      `phase 1 already ran for this unit (${SNAPSHOT_FILE} is present) — reusing its ` +
-        `${existing.items.length} item(s) rather than re-spending four agent calls`,
+      `phase 1 already finished for this unit (its run report verifies): reusing its ` +
+        `${existing.items.length} item(s) rather than re-spending seven agent calls`,
     );
     return existing;
+  }
+  if (reentry.action === "refuse") {
+    throw new Error(
+      `phase 1 did not finish in ${unitDir} (${reentry.reason}), and the unit ${reentry.held}. ` +
+        `Running the phase again means removing ${reentry.leftovers.join(", ")}, and that is ` +
+        `refused here: the snapshot may be the baseline a review was made against. Nothing was ` +
+        `removed. If corpus.json is missing by accident, restore it with ` +
+        `"git restore ${join(unitDir, "corpus.json")}" and re-run assemble, which then reuses it and ` +
+        `never runs the phase. To rebuild this lesson from nothing, move its cards.json and ` +
+        `corpus.json out of the unit yourself first, then re-run assemble with --run ${unitDir}.`,
+    );
+  }
+  if (reentry.action === "clean") {
+    log(`phase 1 did not finish in this unit (${reentry.reason}): running it again from the start`);
+    for (const file of clearUnfinishedRun(unitDir, reentry.leftovers)) {
+      log(`  removed ${file}, left by the unfinished run`);
+    }
   }
 
   const hints = epubHash ? loadBookHints(epubHash) : {};
@@ -86,6 +108,9 @@ export function extractBaseCorpus({
     const counts = step.counts ? ` (${step.counts.in ?? "-"} → ${step.counts.out ?? "-"})` : "";
     log(`[phase:base] ${step.status === "ok" ? "·" : "!"} ${step.step}${counts}`);
   }
+  // What a step had to say about itself though it finished: a repair, a skipped step, a role that
+  // left answers out. These were in run-report.json and nowhere on screen.
+  for (const note of result.verdict.notes ?? []) log(`[phase:base] note: ${note}`);
   if (!result.verdict.ok) {
     // Artifact-based verification, and it is the only kind that means anything here: a step can
     // return cheerfully having written nothing, and the next thing to look at this unit is a human.
@@ -101,7 +126,7 @@ export function extractBaseCorpus({
     );
   }
 
-  // The phase already wrote corpus.json. Read it back rather than rebuilding it from `result`, so
-  // what assemble carries forward is exactly what the artifact says.
+  // The phase wrote its corpus as its last act, after verifying. Read it back rather than rebuilding
+  // it from `result`, so what assemble carries forward is exactly what the artifact says.
   return JSON.parse(readFileSync(corpusPath, "utf-8"));
 }

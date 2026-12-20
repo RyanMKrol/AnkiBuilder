@@ -90,7 +90,28 @@ import {
 import { appendJournal, loggedRunner } from "../src/remaster/journal.js";
 import { createHash } from "crypto";
 import { writeFileAtomic } from "../src/util/atomicWrite.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
+// An unknown flag stops the run here, before any page is read or any model call is made. Exit 2,
+// like every other usage error in this file: 1 means a step stopped and should be re-run.
+checkScriptArgs(process.argv.slice(2), {
+  script: import.meta.url,
+  flags: ["--accept-recommendations", "--allow-missing", "--force", "--quiet"],
+  valueFlags: [
+    "--purpose",
+    "--reading",
+    "--chapter",
+    "--entry",
+    "--pages",
+    "--concurrency",
+    "--include",
+    "--exclude",
+    "--out",
+    "--book",
+    "--lang",
+  ],
+  exitCode: 2,
+});
 const [command, target, ...rest] = process.argv.slice(2);
 const REMASTER_MODIFIED = "2000-01-01T00:00:00Z";
 const READING = rest.includes("--reading") ? rest[rest.indexOf("--reading") + 1] : "a";

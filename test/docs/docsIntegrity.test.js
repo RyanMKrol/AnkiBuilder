@@ -26,7 +26,8 @@ const DOC_ROOTS = [
   ".harness/custom/docs/DECISIONS.md",
 ];
 
-function docFiles() {
+/** Every markdown file under the given repo-relative roots, as `{ path, text }`. */
+function markdownUnder(roots) {
   const found = [];
   const walk = (path) => {
     if (!existsSync(path)) return;
@@ -36,14 +37,14 @@ function docFiles() {
       found.push(path);
     }
   };
-  for (const root of DOC_ROOTS) walk(join(REPO, root));
-  return found;
+  for (const root of roots) walk(join(REPO, root));
+  return found.map((path) => ({
+    path: path.slice(REPO.length + 1),
+    text: readFileSync(path, "utf-8"),
+  }));
 }
 
-const DOCS = docFiles().map((path) => ({
-  path: path.slice(REPO.length + 1),
-  text: readFileSync(path, "utf-8"),
-}));
+const DOCS = markdownUnder(DOC_ROOTS);
 
 // `scripts/foo.mjs`, but not `.harness/scripts/foo.mjs` — that tree belongs to the harness.
 const SCRIPT_REFERENCE = /(^|[^/\w])scripts\/([\w.-]+\.mjs)/g;
@@ -121,4 +122,50 @@ test("the card-rules reference sends its reader to the shared rules and claims n
       `${pointer} must name the shared rules too`,
     );
   }
+});
+
+// A spent migration ran once against the live decks, and its header says not to run it again
+// (test/scripts/spentMigrations.test.js keeps that header honest). A doc may say what one did. It
+// may not show one as a command, because a command in a procedure is a thing an agent session runs:
+// card-authoring-rules.md offered `enhance-card-notes.mjs --only <unit>` for months after the script
+// was marked spent, and that script rewrites the notes of delivered units.
+//
+// "Shown as a command" means one of two shapes: the script named inside a fenced code block, or the
+// script named straight after `node` anywhere. A bare `scripts/foo.mjs` in a sentence is neither.
+test("no spent migration is shown as a runnable command in the procedure docs", () => {
+  const spent = readdirSync(join(REPO, "scripts")).filter((name) =>
+    /^\/\/ SPENT: \d{4}-\d{2}-\d{2}/m.test(readFileSync(join(REPO, "scripts", name), "utf-8")),
+  );
+  assert.ok(spent.length > 0, "found no script with a SPENT header, so this test checks nothing");
+
+  const procedureDocs = markdownUnder([
+    "README.md",
+    "CLAUDE.md",
+    "docs/PIPELINE.md",
+    ".claude/skills/build-anki-deck",
+    ".claude/skills/build-reading-deck",
+    ".claude/skills/convert-book",
+    ".claude/skills/onboard-epub",
+  ]);
+
+  const runnable = [];
+  for (const doc of procedureDocs) {
+    let fenced = false;
+    doc.text.split("\n").forEach((line, i) => {
+      if (/^\s*```/.test(line)) {
+        fenced = !fenced;
+        return;
+      }
+      for (const name of spent) {
+        if (!line.includes(name)) continue;
+        const afterNode = new RegExp(`\\bnode\\s+\\S*${name.replace(/\./g, "\\.")}`).test(line);
+        if (fenced || afterNode) runnable.push(`${doc.path}:${i + 1}: ${line.trim()}`);
+      }
+    });
+  }
+  assert.deepEqual(
+    runnable,
+    [],
+    `a spent migration must not be offered as a command. Say what it did, in prose:\n${runnable.join("\n")}`,
+  );
 });

@@ -581,17 +581,9 @@ what make of" (それはどこのコーヒーカップですか), だれ (dare) 
 vs a determiner (それ (sore) "that one" vs その (sono) "that ___"). These are the cards a learner silently
 misreads, so a full sentence that hinges on one earns a note even though sentences usually don't.
 
-For a one-off backfill across a whole book that's already been built, the same pass has a batch driver:
-
-```sh
-ANKI_BUILDER_TRANSLATE_EFFORT=high node scripts/enhance-card-notes.mjs --only <unit> <bookDir>
-# e.g. … --only chapter-6 output/epubs/japanese-for-busy-people-book-1-kana
-```
-
-**Never run the bare `<bookDir>` form on a book with finished lessons** — it rewrites their notes.
-(Each run does leave its own stamped `.bak`, so it is undoable, but undoing a book-wide sweep by hand
-is not a pleasant afternoon.) You do NOT need this script for a new lesson; `prepare` already ran the
-pass for it.
+(The whole-book backfill that first wrote these notes, `scripts/enhance-card-notes.mjs`, is a spent
+migration and rewrites the notes of finished lessons. Do not run it: `prepare` already runs the pass
+for every new lesson.)
 
 ## Never restate the card
 

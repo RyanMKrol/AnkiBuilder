@@ -949,6 +949,10 @@ It chains into `prepare` on success, exactly as `assemble` does, so the unit arr
 rather than as a corpus somebody still has to finish. `--no-prepare` stops at `corpus.json` for a
 debugging run and says plainly that the unit is not reviewable yet.
 
+If the phase stops partway (an agent timed out, a usage window closed), the extras unit has no
+`corpus.json`, and `prepare` and `resume` both refuse it. That is deliberate. The corpus is written
+once, after both deduplicators have run, so there is never an undeduped one to prepare by mistake.
+
 It refuses a base unit that is not `reviewed`, and says why. `--dry` prints the ordered steps with
 each agent's pin and spends nothing.
 

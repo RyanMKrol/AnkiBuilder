@@ -735,7 +735,9 @@ What is built, newest last:
       when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
       written after the last step. Re-running `assemble` on a unit where the phase threw runs the
       whole phase again, after removing and naming the files the failed run left. It refuses to
-      remove anything from a unit that has cards or a reviewed corpus.
+      remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
+      an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
+      stopped early leaves none and `prepare` and `resume` refuse the unit.
 - [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
   whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
   such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline

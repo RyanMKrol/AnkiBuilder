@@ -24,9 +24,19 @@
 // WHAT PHASE 2 IS GIVEN. The APPROVED base corpus, after a human has signed it off, plus earlier
 // lessons. Every role is held to it by `extrasVocabulary`, and the phase reports what each role
 // produced that appears to break it rather than dropping anything.
+//
+// CORPUS.JSON IS WRITTEN ONCE, LAST. `prepare` and `resume` ask one thing of an extras unit before
+// they work on it: is there a corpus.json. The reconcile step used to write that file, before either
+// deduplicator, so a dedup that threw left an undeduped corpus the documented recovery then
+// prepared, and `prepare` recorded its own dedup as skipped because "phase 2 dedups its own miners'
+// output". Now the reconcile step writes `candidates/reconciled.json`, and corpus.json is written in
+// one place, at the end, after both deduplicators have run and the report has verified. A phase that
+// stops anywhere leaves no corpus.json, and `prepare` and `resume` refuse the unit for that reason.
 
 import { mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
+import { writeFileAtomic } from "../util/atomicWrite.js";
+import { RECONCILED_FILE } from "./basePhase.js";
 import { parseNumberedBlocks, parseHeadings } from "../corpus/chapterOutline.js";
 import { mineExercises } from "./exerciseMiner.js";
 import { mineFillInBlanks } from "./fillInBlankMiner.js";
@@ -71,7 +81,7 @@ export const EXTRAS_PHASE_STEPS = Object.freeze([
     role: "inventiveAuthor",
     artifact: "candidates/invented.json",
   },
-  { id: "reconcile", kind: "deterministic", artifact: "corpus.json" },
+  { id: "reconcile", kind: "deterministic", artifact: RECONCILED_FILE },
   { id: "snapshot", kind: "deterministic", artifact: "as-generated.json" },
   { id: "semantic-dedup", kind: "agent", role: "semanticDeduplicator", artifact: DEDUP_FILE },
   {
@@ -309,16 +319,8 @@ function runExtrasPhaseInner({
     reason: reconcileReason(merged),
     status: STEP_STATUS.OK,
     counts: { in: existing.length + invented.value.items.length, out: merged.items.length },
-    artifact: write(unitDir, "corpus.json", {
-      meta: {
-        targetLanguage,
-        sourceType: "epub",
-        reviewed: false,
-        ...(meta?.unit ?? {}),
-        phase: "extras",
-      },
-      items: merged.items,
-    }),
+    // NOT corpus.json: neither deduplicator has cut from this yet. See the header.
+    artifact: write(unitDir, RECONCILED_FILE, { items: merged.items }),
   });
 
   writeSnapshot(unitDir, { phase: "extras", items: merged.items, provenance: merged.provenance });
@@ -381,21 +383,29 @@ function runExtrasPhaseInner({
     }),
   });
 
-  write(unitDir, "corpus.json", {
-    meta: {
-      targetLanguage,
-      sourceType: "epub",
-      reviewed: false,
-      ...(meta?.unit ?? {}),
-      phase: "extras",
-    },
-    items: merged.items,
-  });
-
   finishRun(run, now ? { now } : {});
+  const verdict = verifyRun(run, { unitDir, requiredSteps: REQUIRED_STEPS });
+
+  // THE ONLY WRITE OF corpus.json, after both deduplicators and after the report has verified. A
+  // run that does not verify writes none: the caller prints the problems and stops, and there is
+  // then nothing for `prepare` to pick up by mistake.
+  if (verdict.ok) {
+    const corpus = {
+      meta: {
+        targetLanguage,
+        sourceType: "epub",
+        reviewed: false,
+        ...(meta?.unit ?? {}),
+        phase: "extras",
+      },
+      items: merged.items,
+    };
+    writeFileAtomic(join(unitDir, "corpus.json"), `${JSON.stringify(corpus, null, 2)}\n`);
+  }
+
   return {
     run,
-    verdict: verifyRun(run, { unitDir, requiredSteps: REQUIRED_STEPS }),
+    verdict,
     dedup: dedup.value,
     backward: backward.value,
     items: merged.items,

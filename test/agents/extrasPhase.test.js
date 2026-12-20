@@ -416,3 +416,131 @@ test("a multi-file lesson's span carries over, so the extras unit spans the same
     undefined,
   );
 });
+
+// Both deduplicators stubbed, so what each does to the corpus is known exactly.
+const cuttingDedups = {
+  deduplicateCorpus: ({ items }) => {
+    const cut = items.find((i) => i.id === "f1");
+    cut.excluded = true;
+    cut.excludedBy = "semantic-dedup";
+    cut.excludedReason = "duplicate of e1";
+    return {
+      items,
+      groups: [{ key: "pen" }],
+      excluded: [{ id: "f1", keep: "e1", reason: "duplicate of e1" }],
+      distinct: [],
+      unaccounted: [],
+      skipped: false,
+    };
+  },
+  deduplicateAgainstEarlier: ({ items }) => ({
+    items,
+    candidates: [],
+    flagged: [],
+    cleared: [],
+    unaccounted: [],
+    skipped: true,
+  }),
+};
+
+const runWith = (ctx, overrides) =>
+  runExtrasPhase({
+    unitDir: ctx.unitDir,
+    chapterFilePath: ctx.chapterFile,
+    chapterHtml: HTML,
+    baseItems: BASE,
+    targetLanguage: "ja",
+    meta: {
+      hints: { numberedBlockMarkers: [{ filenamePrefix: "e", label: "EXERCISES" }] },
+      unit: { chapterNumber: 15, chapterLabel: "Lesson 2 (Extras)", baseChapterLabel: "Lesson 2" },
+    },
+    agents: { ...agents, ...overrides },
+  });
+
+test("a clean run's corpus.json is the deduped corpus, byte for byte", () => {
+  // Pinned to the exact bytes because this file is a contract: `prepare` reads it next, and it is
+  // tracked in git once the unit is reviewed. Written when the corpus moved to being written once,
+  // at the end, to show the move changed nothing about what a clean run leaves.
+  withUnit((ctx) => {
+    const { items, verdict } = runWith(ctx, cuttingDedups);
+    assert.equal(verdict.ok, true, verdict.problems.join("; "));
+    assert.equal(items.find((i) => i.id === "f1").excluded, true);
+    const expected = {
+      meta: {
+        targetLanguage: "ja",
+        sourceType: "epub",
+        reviewed: false,
+        chapterNumber: 15,
+        chapterLabel: "Lesson 2 (Extras)",
+        baseChapterLabel: "Lesson 2",
+        phase: "extras",
+      },
+      items: [
+        { id: "e1", target: "これはペンです", english: "This is a pen." },
+        {
+          id: "f1",
+          target: "それはペンです",
+          english: "That is a pen.",
+          excluded: true,
+          excludedBy: "semantic-dedup",
+          excludedReason: "duplicate of e1",
+        },
+        { id: "x1", target: "これはほんです", english: "This is a book." },
+      ],
+    };
+    assert.equal(
+      readFileSync(join(ctx.unitDir, "corpus.json"), "utf-8"),
+      `${JSON.stringify(expected, null, 2)}\n`,
+    );
+  });
+});
+
+test("a deduplicator that throws leaves no corpus.json for prepare to pick up", () => {
+  // The bug this guards: corpus.json was written at the reconcile step, so a dedup that timed out
+  // left an undeduped corpus, and `prepare` and `resume` need nothing else to carry on.
+  for (const failing of ["deduplicateCorpus", "deduplicateAgainstEarlier"]) {
+    withUnit((ctx) => {
+      assert.throws(
+        () =>
+          runWith(ctx, {
+            ...cuttingDedups,
+            [failing]: () => {
+              throw new Error("claude timed out after 900000 ms");
+            },
+          }),
+        /timed out/,
+      );
+      assert.equal(existsSync(join(ctx.unitDir, "corpus.json")), false, failing);
+      assert.equal(existsSync(join(ctx.unitDir, "run-report.json")), false, failing);
+      // What it does leave: the merge as reconciled, and the snapshot taken before the cuts.
+      assert.ok(existsSync(join(ctx.unitDir, "candidates", "reconciled.json")));
+      assert.ok(existsSync(join(ctx.unitDir, "as-generated.json")));
+    });
+  }
+});
+
+test("a run that does not verify writes no corpus.json either", () => {
+  withUnit((ctx) => {
+    const { verdict } = runWith(ctx, {
+      ...cuttingDedups,
+      deduplicateAgainstEarlier: (input) => {
+        rmSync(join(ctx.unitDir, "candidates", "gaps.json"));
+        return cuttingDedups.deduplicateAgainstEarlier(input);
+      },
+    });
+    assert.equal(verdict.ok, false);
+    assert.equal(existsSync(join(ctx.unitDir, "corpus.json")), false);
+  });
+});
+
+test("the snapshot is still taken after everything that adds and before anything that cuts", () => {
+  withUnit((ctx) => {
+    runWith(ctx, cuttingDedups);
+    const snap = readSnapshot(ctx.unitDir);
+    assert.equal(snap.counts.items, 3);
+    assert.ok(
+      snap.items.every((i) => !i.excluded),
+      "the baseline holds no dedup cut",
+    );
+  });
+});

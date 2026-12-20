@@ -1844,6 +1844,14 @@ It refuses an unreviewed base unit. Phase 2 exists to show approved vocabulary a
 earlier means every sentence rests on words a human may still cut, which is how v1's extras units
 ended up audited against a card set that no longer existed.
 
+**The extras `corpus.json` is written once, at the very end**, after both deduplicators have run and
+the run report has verified. The reconcile step writes its merge to `candidates/reconciled.json`
+instead. It used to write `corpus.json` itself, before either dedup, and `prepare` and `resume` ask
+nothing more of an extras unit than that file, so a dedup that timed out left an undeduped corpus
+that the documented recovery went on to prepare. A phase that stops early now leaves no
+`corpus.json`, and both commands refuse the unit because of it. The snapshot rule is unchanged:
+`as-generated.json` is taken after everything that adds and before anything that cuts.
+
 The order carries three constraints, each asserted by a test:
 
 - **The three miners run before the gaps are computed.** A gap is only real if a miner did not

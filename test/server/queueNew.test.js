@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { startDeckServer } from "../../src/server/index.js";
+import { createDeckServer, startDeckServer } from "../../src/server/index.js";
 import { QUEUE_LOG } from "../../src/anki/queueNewCards.js";
 import { fakeQueueAnki, newCard } from "../support/fakeQueueAnki.js";
 
@@ -217,4 +217,41 @@ test("the page shows the buttons on an editable server and not on a read-only on
       assert.equal((await call(url, "/api/deck/book/bk/queue-new")).status, 404);
     },
   );
+});
+
+// ---------------------------------------------------------------------------
+// The server's own production defaults, under a test context.
+// ---------------------------------------------------------------------------
+
+test("a server built with no outputRoot is refused: the default is the real output/", () => {
+  assert.throws(() => createDeckServer(), /createDeckServer was given no outputRoot/);
+  assert.throws(
+    () => createDeckServer({ editable: false }),
+    /createDeckServer was given no outputRoot/,
+  );
+});
+
+// The "+N new" button backs up and then prunes. With a fake Anki but no backupRoot, both would
+// land in the working directory's anki-backups/, which from the repo root is the owner's real one.
+test("the button with no backupRoot is refused before it syncs, backs up or queues", async () => {
+  const previous = process.env.ANKI_BUILDER_BACKUP_ROOT;
+  delete process.env.ANKI_BUILDER_BACKUP_ROOT;
+  const anki = fakeQueueAnki(cards());
+  const { server, url } = await startDeckServer({
+    port: 0,
+    outputRoot: book(),
+    createClient: () => anki.client,
+  });
+  try {
+    const seq = (await call(url, "/api/deck/book/bk/queue-new")).body.units[0].seq;
+    const { status, body } = await call(url, `/api/deck/book/bk/unit/${seq}/queue-new`, "POST");
+    assert.equal(status, 502);
+    assert.match(body.error, /withSafetyNet was given no backupRoot under the test runner/);
+  } finally {
+    server.close();
+    if (previous !== undefined) process.env.ANKI_BUILDER_BACKUP_ROOT = previous;
+  }
+  for (const step of ["sync", "exportPackage", "setSpecificValueOfCard"]) {
+    assert.ok(!anki.calls.includes(step), `${step} must not run`);
+  }
 });

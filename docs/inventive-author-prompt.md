@@ -28,7 +28,13 @@ met is not a slightly worse card, it is an unstudiable one.
 If a good idea needs a word that is not on the list, drop the idea. Do not substitute a near-synonym
 you have not checked.
 
-Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an earlier one teaches. A verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"), is not taught in this book, so a sentence that needs one is left out.
+Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an
+earlier one teaches. What has been taught is what this prompt shows you. A frame counts as taught
+when a base card, an existing sentence or an earlier-lesson entry below uses it, and never because
+it would sound natural. The frame that slips in most easily is a verb clause modifying a noun, as in
+ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"). Some courses teach it
+early and some leave it to a later volume, so look before you use one: if nothing below uses that
+frame, a sentence that needs it is left out.
 
 ## What is worth inventing
 

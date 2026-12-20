@@ -784,6 +784,11 @@ What is built, newest last:
       of the language rules applied to. For a book that already has a collection the language in
       `book.json` is used when `--lang` is left out, a `--lang` that disagrees with it is refused,
       and `book.json` is never rewritten with a null language.
+- [x] The extras prompts no longer state what a book teaches (2026-12-20). The example-sentence
+      miner, the inventive author and the gap author said a noun-modifying verb clause "is not
+      taught in this book", which was true of Busy People Book 1 only. They now say a grammar frame
+      counts as taught when something the prompt gives them uses it, and name that clause as the one
+      most likely to slip in.
 - [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
   second deck kind whose card shows the written form alone on a silent front, with the English, the
   romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note

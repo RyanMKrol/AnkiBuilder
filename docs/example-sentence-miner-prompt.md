@@ -55,7 +55,14 @@ was carded in, so a verb carded only as `あいます` is still taught as `あ�
 the lists show the polite past. Skipping a sentence because its inflected form is not printed
 character for character in a list is the shared rule on inflections above, broken.
 
-Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an earlier one teaches. A verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"), is not taught in this book, so a sentence that needs one is left out.
+Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an
+earlier one teaches. The book's own model sentences settle what that is. A frame a Key Sentence or a
+grammar example uses has been taught by the time the book prints it there, and so has one an entry
+in the lists below uses. A line the chapter prints in passing settles nothing. The frame that slips
+in most easily is a verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi,
+"the sweets my mother gives me"). Some courses teach it early and some leave it to a later volume,
+so a dialogue line that needs one is taken only when the chapter's model sentences or the lists use
+that frame too. Otherwise it is left out.
 
 ## An answer studied alone needs a scene
 

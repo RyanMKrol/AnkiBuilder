@@ -2070,10 +2070,14 @@ every card for the chapter's contrast rule was lost with it.
 
 **Grammar is held to the same rule as words.** The example-sentence miner, the inventive author and
 the gap author are each told that a sentence uses only grammar frames its chapter or an earlier one
-teaches, with the frame this book never teaches as the named example: a verb clause modifying a noun,
-as in ははがくれるおかし (haha ga kureru okashi, "the sweets my mother gives me"). The cross-lesson
-note pass has the matching rule for notes: a note explains a word only with words the learner has
-met, or glosses what it introduces.
+teaches, and that a frame counts as taught only when something the prompt gives them uses it: the
+chapter, the base cards, the earlier lessons. For the miner the book's own Key Sentences and grammar
+examples settle it, and the test falls on dialogue lines. The named example is the frame that slips in most
+easily, a verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi, "the sweets
+my mother gives me"). The prompts used to say that frame "is not taught in this book". That was true
+of Busy People Book 1 and is false of Book 2, whose Lesson 12 teaches it, and a standing prompt must
+not assert what a particular book teaches. The cross-lesson note pass has the matching rule for
+notes: a note explains a word only with words the learner has met, or glosses what it introduces.
 
 **The rule is checked again after the fact, on the finished deck.** The extras roles' own report
 only sees one run's output, and the additions pathway (class-note retrofits) runs no such step at

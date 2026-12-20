@@ -28,6 +28,8 @@
 //   node scripts/backfill-audio-text-hash.mjs                 # report only (default)
 //   node scripts/backfill-audio-text-hash.mjs --apply         # write it
 //   node scripts/backfill-audio-text-hash.mjs --apply output  # a different output root
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { scanWorkspace, listUnitDirs, loadUnit } from "../src/audit/units.js";
 import { deriveAudioTextHash } from "../src/audio/textHash.js";
 import { writeUnitJson } from "../src/util/unitWrite.js";

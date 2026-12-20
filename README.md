@@ -350,6 +350,10 @@ backups accumulate, so `node scripts/prune-baks.mjs` (dry by default, `--apply` 
 per unit) ages them out. Name a directory to prune only that one; with none it walks all of
 `output/`. Naming one without `--keep` used to be ignored, so the whole of `output/` was pruned.
 
+Fourteen scripts under `scripts/` are spent migrations: each ran once against the live decks and is
+kept as a record (its header starts `// SPENT:`). A spent one exits 1 and explains itself unless it
+is given `--i-know-this-is-spent`. `test/scripts/spentMigrations.test.js` lists them.
+
 ### The final review: `node scripts/final-review.mjs`
 
 One Opus pass over a finished chapter, after both corpus gates and before any audio is bought. It is

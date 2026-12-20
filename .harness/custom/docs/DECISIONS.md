@@ -611,6 +611,10 @@ per-source boolean should become an explicit per-source table.
   `migrate-absorption-to-additions.mjs`, `migrate-reading-to-ttstext.mjs`,
   `backfill-audio-text-hash.mjs`, `add-verb-forms-family.mjs`, `enhance-card-notes.mjs`,
   `strip-restatement-notes.mjs`, `split-front-hint.mjs`, `jumble-number-runs.mjs`.
+- **A spent one also refuses to run** (2026-12-20). Its first import is `src/cli/refuseSpent.js`,
+  which exits 1 with an explanation unless `--i-know-this-is-spent` is passed. The header alone
+  stopped nobody: several of these write by default, and two change the live Anki collection when
+  run with no arguments. The same test checks the import from source.
 - **What would reopen it:** `scripts/` growing large enough that the two kinds are hard to tell
   apart by eye, at which point the folder split becomes worth its cost.
 

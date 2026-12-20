@@ -15,6 +15,8 @@
 // principle 6 / the SKILL "Jumble any run of sequential numbers" note.
 //
 // Usage: node scripts/jumble-number-runs.mjs [--dry] [file ...]   (no files → scans output/ cards.json)
+// Refuses to run without --i-know-this-is-spent. Must stay the first import: see the module.
+import "../src/cli/refuseSpent.js";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { join, dirname } from "path";
 import { runClaude } from "../src/translate/runClaude.js";

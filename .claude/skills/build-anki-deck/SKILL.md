@@ -1437,8 +1437,10 @@ skipped as **retired**), so "clean" can never mean "I did not look", and it repo
   to surface only at Mark done), uncued collisions, editorial spacing in a hand-authored unit, a
   schematic `〜` in a shipped target, an `-extras` unit that would overwrite its base chapter's
   dedup-library entry, a reviewed chapter missing from that library, a foreign `.apkg` in a
-  collection folder, and a package not built from a done unit's current `cards.json` (compared by
-  content through the package's `.inputs.json` record, or by file time for a package older than it).
+  collection folder, a package not built from a done unit's current `cards.json` (compared by
+  content through the package's `.inputs.json` record, or by file time for a package older than it),
+  and a reviewed or done unit whose `cards.json` or `corpus.json` git does not track
+  (`reviewed-untracked`: commit the file it names, since git is the only backup it has).
 - **ACK** blocks only while instances are unreviewed. Marker-audible clips: a clip shipping with the
   TTS end marker still on the end of it. Fix it (re-trim it in the audio review, or run
   `node scripts/audit-marker-stuck.mjs --apply` if the flag is describing a take the card no longer

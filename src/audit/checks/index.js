@@ -26,6 +26,7 @@ import {
   unitMarkerCheck,
 } from "./state.js";
 import { templateExemptionsCheck, sourceTypeCheck, unmatchedDirsCheck } from "./templates.js";
+import { reviewedUntrackedCheck } from "./tracked.js";
 import {
   romajiStyleCheck,
   inlineRomanizationCheck,
@@ -117,6 +118,7 @@ const SPEAKING_AND_SHARED_CHECKS = [
   guidNamespaceCheck,
   readinessExemptionsCheck,
   unitMarkerCheck,
+  reviewedUntrackedCheck,
   cardIdsCheck,
   collisionsCheck,
   inlineRomanizationCheck,

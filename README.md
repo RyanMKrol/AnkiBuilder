@@ -446,6 +446,14 @@ unglossed instances and 5 glossed ones. Verbs are also found a second way, by th
 ます entry the deck would card, which catches a verb whose kana happen to sit inside an unrelated
 word (おきます inside おおきい, missed for weeks until 2026-10-30).
 
+One FAIL check is about git and not about cards. `reviewed-untracked`
+(`src/audit/checks/tracked.js`) names any `cards.json` or `corpus.json` of a reviewed or done unit
+that git does not track. Git is the only backup the reviewed JSON has, and a new unit's files stay
+untracked until somebody adds them, which nothing used to notice. An unreviewed unit is not
+reported, an ignored file is not reported, and a folder that is not inside a git work tree (or a
+machine with no git) gets a skip with the reason. It asks git once per collection, about that
+collection's own unit files only.
+
 Every run opens with a coverage line (collections by kind, units by shape, directories nobody could
 place, checks skipped for want of input), so "clean" can never mean "I did not look".
 

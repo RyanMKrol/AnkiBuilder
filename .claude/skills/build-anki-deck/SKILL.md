@@ -119,23 +119,30 @@ Don't ping me optimistically for no reason." The heartbeat still goes to the log
 useful if you need to check the watcher is alive. Give it a long `--timeout` (a review can take
 hours), and if it does time out, re-arm it silently.
 
-```sh
-node scripts/await-review.mjs <runDir> --gate 1     # wait for Mark reviewed
-node scripts/await-review.mjs <runDir> --gate 2     # wait for Mark done AND its rebuild
-#   --timeout 30m   how long to wait before giving up (default 30m; pass something like 12h)
-#   --interval 15s  how often to poll (default 15s)
-```
+| Chapter gate | Watcher | When it exits 0 |
+| --- | --- | --- |
+| 1. Base corpus | `node scripts/await-review.mjs <baseUnitDir> --gate 1` | the learning pass, then build the extras unit (Step 3b) |
+| 2. Extras corpus | `node scripts/await-review.mjs <extrasUnitDir> --gate 1` | the learning pass, the chapter run of the final review (Step 3c), then the audio (Step 4) |
+| 3. Audio | `node scripts/await-review.mjs <baseUnitDir> --gate 3` | Step 4c, then the deliver (Step 7) |
 
-Exit codes, so you know what happened without reading the log: **0** signed off (at gate 2, and the
-collection package really did rebuild), **1** timed out with no sign-off, **2** the unit could not be
-read — a bug, this watch could never have fired, **3** gate 2 only: marked done but the package is
-missing or was not built from the current `cards.json`, and still is after two minutes. The wait is
-there because Mark done writes the flag before it rebuilds: on Lesson 20 the watcher polled inside that
-six-second gap and reported a rebuild that had worked as failed. Missing means the rebuild failed. Not
-built from the current cards has two causes the check cannot tell apart: a failed rebuild, or a
-successful one followed by an edit (an exclusion or a trim made after Mark done). Rebuild with `deck --book-dir`: if it succeeds, it was the edit, and nothing
-was wrong. On Lesson 19 it was the edit. To run the next stage the instant the flag
-flips, chain it: `node scripts/await-review.mjs "$RUN" --gate 1 && anki-builder audio --run "$RUN"`.
+**`--gate` counts per UNIT, not per chapter.** `--gate 1` waits for Mark reviewed; `--gate 2` waits
+for Mark done and its rebuild, and `--gate 3` is another name for it. So the chapter's second gate is
+`--gate 1` on the extras directory, never `--gate 2`. A single-unit lesson (pathway 3) takes
+`--gate 1` and then `--gate 2` on its one directory, with the audio stage between them. Pass a long
+`--timeout` (default 30m, so something like `12h`); `--interval` sets how often it polls (default
+15s). To run the next stage the instant the flag flips, chain it after `&&`: the watcher exits 0
+only on a sign-off.
+
+Exit codes, so you know what happened without reading the log: **0** signed off (for Mark done, the
+collection package really did rebuild too), **1** timed out with no sign-off, **2** the unit could
+not be read, which is a bug: this watch could never have fired, **3** Mark done only: marked done
+but the package is missing or was not built from the current `cards.json`, and still is after two
+minutes. The wait is there because Mark done writes the flag before it rebuilds: on Lesson 20 the
+watcher polled inside that six-second gap and reported a rebuild that had worked as failed. Missing
+means the rebuild failed. Not built from the current cards has two causes the check cannot tell
+apart: a failed rebuild, or a successful one followed by an edit (an exclusion or a trim made after
+Mark done). Rebuild with `deck --book-dir`: if it succeeds, it was the edit, and nothing was wrong.
+On Lesson 19 it was the edit.
 
 Use the script; do not hand-roll a poll loop. It encodes four rules, each of which was learned by
 getting it wrong in a real build:
@@ -149,7 +156,7 @@ getting it wrong in a real build:
   the path to an absolute one and prints it on its first line (a wrong path is visible immediately,
   not never), and it treats unreadable as its own state, exiting 2 rather than polling a path that
   can never resolve. Pass an absolute `<runDir>` anyway, since the shell's cwd drifts.
-- **After gate 2, the flag is not the outcome — CHECK THE REBUILD.** `Mark done` does two things:
+- **After Mark done, the flag is not the outcome: CHECK THE REBUILD.** `Mark done` does two things:
   it sets `meta.done`, and it rebuilds the collection package. A watcher polling only `meta.done`
   reports success on the first even when the second FAILED, because the flag really did flip. That
   has happened: a duplicate card id made the package build refuse, the dashboard showed
@@ -916,6 +923,10 @@ wrong. On Lesson 19 both happened in one sweep:
 The rule underneath both: before excluding, ask which card is left teaching that headword, and say
 so in the `excludedReason`. If the answer is "none", it is not a redundant card.
 
+**Run the final review's base run now, before the base corpus is signed off** (Step 3c, which sits
+after Step 3b in this file but has its first run here). It runs in base mode only while no extras
+unit exists, and once the reviewer signs off nothing it finds can be added.
+
 When it looks right, click **Mark reviewed**. That sets `cards.meta.reviewed: true` and, for an
 EPUB source, saves the reviewed (excluded-filtered) corpus to the dedup library for later chapters'
 backward-dedup. Then move straight into **Step 3b** in the same turn: marking reviewed IS the
@@ -994,14 +1005,17 @@ check, the collision audit, a re-order with a fresh seed, validate, preflight. I
 the ordering and gives no audit `--apply`, so exit 2 means a report is waiting for your judgement
 rather than that something is broken.
 
-Mark the extras unit reviewed, then run the learning pass on it too, then go to Step 4. Build both of
-chapter N's units before starting chapter N+1.
+Once the reviewer marks the extras unit reviewed, run the learning pass on it too, then the chapter
+run of the final review (Step 3c), then go to Step 4. Build both of chapter N's units before starting
+chapter N+1.
 
 ## Step 3c: The final review, run once at each corpus gate
 
-**Run it at gate 1 on the base unit, and again after gate 2 on the whole chapter.** It is the one
-step that reads the CHAPTER against the built cards, which is the question none of the other loops
-asks.
+**It runs twice per chapter. The base run belongs to Step 3: on the base unit, before the base
+corpus is signed off, which is also before the extras unit exists. The chapter run belongs here: on
+both units, after the extras corpus is signed off (gate 2) and before any audio is bought.** It is
+the one step that reads the CHAPTER against the built cards, which is the question none of the other
+loops asks.
 
 ```sh
 node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang> --dry   # always first

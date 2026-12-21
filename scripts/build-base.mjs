@@ -23,6 +23,7 @@ import {
   chapterCachePath,
   chapterRangeCachePath,
   loadBookHints,
+  loadPhaseBookMeta,
 } from "../src/corpus/epubLibrary.js";
 import { BASE_PHASE_STEPS, runBasePhase } from "../src/agents/basePhase.js";
 import { basePhaseReentry, PHASE_CORPUS_FILE } from "../src/agents/basePhase.js";
@@ -147,7 +148,7 @@ const result = runBasePhase({
   chapterFilePath,
   chapterHtml: readFileSync(chapterFilePath, "utf-8"),
   targetLanguage,
-  meta: { hints },
+  meta: loadPhaseBookMeta(epubHash),
   // Every earlier unit of this collection, extras included. That inclusion is the point: the dedup
   // library cannot hold extras units, so they are invisible to the string matcher in `assemble`.
   // Ordered by book position (`chapterNumber`, the spine index), not by folder number.

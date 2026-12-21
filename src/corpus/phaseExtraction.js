@@ -34,7 +34,7 @@ import { readFileSync } from "fs";
 import { basename, dirname, join } from "path";
 import { PHASE_CORPUS_FILE, basePhaseReentry, runBasePhase } from "../agents/basePhase.js";
 import { clearUnfinishedRun } from "../agents/runReport.js";
-import { loadBookHints } from "./epubLibrary.js";
+import { loadPhaseBookMeta } from "./epubLibrary.js";
 import { loadEarlierUnitItems } from "../cards/earlierUnits.js";
 
 /**
@@ -84,7 +84,7 @@ export function extractBaseCorpus({
     }
   }
 
-  const hints = epubHash ? loadBookHints(epubHash) : {};
+  const bookMeta = loadPhaseBookMeta(epubHash);
   // Every earlier unit of this collection, base and extras, for the phase's backward judge. This
   // was never passed, so on Lessons 17 to 20 the judge ran against ZERO prior cards: every
   // candidates/backward.json reads `priorItems: 0`. The v1 string matcher in `assemble` still
@@ -100,7 +100,7 @@ export function extractBaseCorpus({
     chapterFilePath,
     chapterHtml: chapterHtml ?? readFileSync(chapterFilePath, "utf-8"),
     targetLanguage,
-    meta: { hints },
+    meta: bookMeta,
     priorItems,
   });
 

@@ -81,3 +81,26 @@ test("a profile name that matches nothing in the book is reported", () => {
   const chapters = ["<p>TARGET DIALOGUE</p><h2>GRAMMAR 1</h2>", "<p>EXERCISE 4</p>"];
   assert.deepEqual(unmatchedSectionNames(profile, chapters), ["SPEAKING PRACTICE"]);
 });
+
+test("the phases' book meta carries the profile, not just the hints", async () => {
+  // shadow-run, build-base, build-extras and assemble passed `{ hints }` alone, so every agent was
+  // told the book had no profile.
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("fs");
+  const { tmpdir } = await import("os");
+  const { join } = await import("path");
+  const { loadPhaseBookMeta } = await import("../../src/corpus/epubLibrary.js");
+  const home = mkdtempSync(join(tmpdir(), "profile-"));
+  try {
+    mkdirSync(join(home, "epubs", "h"), { recursive: true });
+    writeFileSync(
+      join(home, "epubs", "h", "book.json"),
+      JSON.stringify({ hints: { lessonLabelWords: ["Lesson"] }, profile: META.profile }),
+    );
+    const meta = loadPhaseBookMeta("h", { libraryHomeDir: home });
+    assert.deepEqual(meta.hints, { lessonLabelWords: ["Lesson"] });
+    assert.equal(bookProfile(meta).sections.length, 4);
+    assert.deepEqual(loadPhaseBookMeta(null), { hints: {} });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

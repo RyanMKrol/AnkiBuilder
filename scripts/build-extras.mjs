@@ -17,7 +17,7 @@ import { dirname, join, resolve } from "path";
 import {
   chapterCachePath,
   chapterRangeCachePath,
-  loadBookHints,
+  loadPhaseBookMeta,
 } from "../src/corpus/epubLibrary.js";
 import { EXTRAS_PHASE_STEPS, runExtrasPhase, extrasUnitMeta } from "../src/agents/extrasPhase.js";
 import { extrasPhaseReentry, unitReadyForReview } from "../src/agents/extrasPhase.js";
@@ -168,7 +168,7 @@ const result = runExtrasPhase({
   baseItems,
   earlierItems,
   targetLanguage,
-  meta: { hints: loadBookHints(meta.epubHash), unit: extrasUnitMeta(meta) },
+  meta: { ...loadPhaseBookMeta(meta.epubHash), unit: extrasUnitMeta(meta) },
   // Distinct from `earlierItems` above, which is the vocabulary the miners may USE and leaves out
   // extras sentences. This is prior art for the backward judge and must include them.
   priorItems: loadEarlierUnitItems(collection, extrasDir.split("/").pop(), {

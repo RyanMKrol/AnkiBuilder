@@ -9,6 +9,15 @@ import { isTestEnv } from "../util/testEnv.js";
 const DEFAULT_ENDPOINT = "http://127.0.0.1:8765";
 const API_VERSION = 6;
 
+// Every call gives up after a while instead of waiting forever. AnkiConnect answers on Anki's main
+// thread, so a modal dialog left open in Anki (a sync conflict, a profile prompt) parks the request
+// indefinitely. Without a limit a delivery never ends, and the dashboard, which refuses every edit
+// while a delivery or a queue runs, stays locked until it is restarted. Two minutes is far past any
+// ordinary call; the actions that really do run long (a sync, writing a whole package) get longer.
+const DEFAULT_TIMEOUT_MS = 2 * 60 * 1000;
+const SLOW_ACTION_TIMEOUT_MS = 15 * 60 * 1000;
+const SLOW_ACTIONS = new Set(["sync", "exportPackage"]);
+
 // Golden rule 6, in the code. A client built without a `fetchImpl` talks to whatever is listening on
 // port 8765, which on the owner's machine is the collection they study from every day. Every test
 // injects a fake today, but forgetting to is silent: with Anki open the test would simply pass,
@@ -37,25 +46,47 @@ export function createAnkiConnect({
   endpoint = DEFAULT_ENDPOINT,
   version = API_VERSION,
   fetchImpl,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  slowTimeoutMs = SLOW_ACTION_TIMEOUT_MS,
 } = {}) {
   async function invoke(action, params = {}) {
+    const limit = SLOW_ACTIONS.has(action) ? slowTimeoutMs : timeoutMs;
     if (!fetchImpl) assertLiveAnkiAllowed(action, endpoint);
     // Read the global at call time, so the refusal above always runs before any real fetch does.
     const send = fetchImpl ?? globalThis.fetch;
+    // The timeout covers reading the body too, so the signal is shared by both awaits.
+    const signal = AbortSignal.timeout(limit);
+    const timedOut = (e) =>
+      e?.name === "TimeoutError"
+        ? new Error(
+            `AnkiConnect "${action}" got no answer within ${Math.round(limit / 1000)}s. Is a dialog ` +
+              `open in Anki? Anki may still carry the request out once the dialog closes, so check ` +
+              `the collection before retrying.`,
+          )
+        : null;
     let res;
     try {
       res = await send(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, version, params }),
+        signal,
       });
     } catch (e) {
-      throw new Error(
-        `AnkiConnect unreachable at ${endpoint} (is Anki open with the AnkiConnect add-on?): ${e.message}`,
+      throw (
+        timedOut(e) ??
+        new Error(
+          `AnkiConnect unreachable at ${endpoint} (is Anki open with the AnkiConnect add-on?): ${e.message}`,
+        )
       );
     }
     if (!res.ok) throw new Error(`AnkiConnect HTTP ${res.status} for action "${action}"`);
-    const json = await res.json();
+    let json;
+    try {
+      json = await res.json();
+    } catch (e) {
+      throw timedOut(e) ?? e;
+    }
     if (json && json.error) throw new Error(`AnkiConnect "${action}" failed: ${json.error}`);
     return json ? json.result : undefined;
   }

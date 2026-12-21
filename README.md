@@ -245,7 +245,9 @@ says this collection was delivered but the lookup finds zero notes** (the deck w
 parent deck's name is the book title, and it is editable in Anki); it records the delivered card ids
 and **aborts when more than 10% of them stop resolving**; adding more than 200 notes at once needs
 `--allow-bulk-add`; and a falsy `exportPackage` is treated as a failed backup, because AnkiConnect
-answers `{result: false}` with no error for a deck that does not exist. Two further steps are opt-in
+answers `{result: false}` with no error for a deck that does not exist. Every AnkiConnect call also
+gives up after two minutes (fifteen for `sync` and `exportPackage`), so a dialog left open in Anki
+fails the delivery with a message saying so instead of hanging it and locking the dashboard. Two further steps are opt-in
 and previewed with `--dry`: `--refile` (move cards whose deck no longer matches their unit's name)
 and `--suspend-orphans` (retire a delivered note whose card left the corpus). Both refuse to run
 until the live-Anki behaviour probes have been answered — see
@@ -259,8 +261,9 @@ npm run serve -- --read-only  # browse only, no editing
 ```
 
 (`npm run serve` is just `anki-builder serve`; pass a different port with `npm run serve -- --port 5000`.
-The server binds to `127.0.0.1` only and refuses writes whose Host header isn't localhost, since the
-dashboard can edit run files and push into a live Anki collection.)
+The server binds to `127.0.0.1` only, refuses writes whose Host header isn't localhost, and refuses
+writes whose Origin is another web page (so a site open in your browser cannot post to it), since the
+dashboard can edit run files, spend TTS credits and push into a live Anki collection.)
 
 Or render a single finished deck to a self-contained, shareable HTML page (audio embedded inline;
 auto-split into parts for a large deck):
@@ -567,7 +570,8 @@ Neither is part of any automatic gate, and both are documented in
 - `node scripts/verify-apkg-import.mjs --smoke` imports a package into a **throwaway collection**
   using the pinned `anki` Python package in a virtualenv it bootstraps. No running Anki, nothing on
   port 8765. Three shipped `.apkg` format bugs passed every synthetic check in this repo because
-  nothing ever ran a real import; this is the tool that can disagree with our own writer.
+  nothing ever ran a real import; this is the tool that can disagree with our own writer. A smoke
+  version of it (`npm run test:apkg-import`) now runs in CI as its own job, outside `npm run ci`.
 - `node scripts/anki-behaviour-probe.mjs --check` answers what AnkiConnect actually does to a live
   card (template regeneration, `changeDeck` and `suspend` on a card in a filtered deck) against a
   **separate throwaway profile**, behind a fail-closed interlock that is re-asserted before every

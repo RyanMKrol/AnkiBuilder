@@ -67,6 +67,28 @@ function isLocalHostHeader(host) {
   return name === "localhost" || name === "127.0.0.1" || name === "::1";
 }
 
+// True when a write may have come from another web page (cross-site request forgery). The Host check
+// above does not cover this: a page on any site can POST straight to http://127.0.0.1:<port> (a form,
+// or fetch with mode "no-cors" and a text/plain body, which sends no CORS preflight), and that request
+// carries OUR Host header. What it cannot fake is Origin, which every browser sends on a cross-origin
+// POST, so a write whose Origin is not this server itself is refused. A request with no Origin at all
+// (curl, a script, the tests) is not from a browser page and stays allowed. Sec-Fetch-Site backs this
+// up for a browser that sends it.
+export function isCrossSiteWrite(headers) {
+  const site = headers["sec-fetch-site"];
+  if (site && site !== "same-origin" && site !== "none") return true;
+  const origin = headers.origin;
+  if (!origin) return false;
+  if (origin === "null") return true;
+  let parsed;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return true;
+  }
+  return parsed.host !== headers.host || !isLocalHostHeader(parsed.host);
+}
+
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 // Reads a request body into a Buffer, capping memory at `cap`. On overflow it STOPS buffering but
@@ -818,6 +840,8 @@ export function createDeckServer({
         // state-changing route closes that hole.
         if (!isLocalHostHeader(req.headers.host))
           return forbidden(res, "writes are only accepted from localhost");
+        if (isCrossSiteWrite(req.headers))
+          return forbidden(res, "writes are only accepted from the dashboard's own pages");
         const isDeliver = seg[0] === "api" && seg[1] === "anki" && seg[2] === "deliver";
         // One delivery at a time, and no edits while one is committing: an edit landing between
         // the check and the commit would be committed unchecked, and one landing during the push

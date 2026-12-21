@@ -13,7 +13,7 @@ import { join } from "path";
 import { tmpdir, hostname } from "os";
 import { Buffer } from "buffer";
 import { request as httpRequest } from "node:http";
-import { startDeckServer } from "../../src/server/index.js";
+import { isCrossSiteWrite, startDeckServer } from "../../src/server/index.js";
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "deck-srv-"));
@@ -405,6 +405,55 @@ test("server binds loopback only and refuses writes with a foreign Host header",
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("server refuses writes posted by another web page (cross-site request forgery)", async () => {
+  const { root, book } = translateFixture();
+  try {
+    await withServer(
+      root,
+      async (url) => {
+        const exclude = (headers) =>
+          fetch(`${url}/api/deck/book/tbook/unit/0/card/a/review/exclude`, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain", ...headers },
+            body: JSON.stringify({ excluded: true }),
+          });
+        // A page on any other site: our Host header, but its own Origin.
+        assert.equal((await exclude({ Origin: "https://evil.example.com" })).status, 403);
+        // Another local app on a different port is still not the dashboard.
+        assert.equal((await exclude({ Origin: "http://127.0.0.1:1" })).status, 403);
+        // A sandboxed frame or file:// page sends the literal "null".
+        assert.equal((await exclude({ Origin: "null" })).status, 403);
+        assert.equal(readCards(book).items.find((i) => i.id === "a").excluded, undefined);
+
+        // The dashboard's own page posts with its own origin, and still writes.
+        const own = await exclude({ Origin: url });
+        assert.equal(own.status, 200);
+        assert.equal(readCards(book).items.find((i) => i.id === "a").excluded, true);
+      },
+      editDeps,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("isCrossSiteWrite: Origin and Sec-Fetch-Site decide, a request with neither is allowed", () => {
+  const host = "127.0.0.1:4321";
+  assert.equal(isCrossSiteWrite({ host }), false);
+  assert.equal(isCrossSiteWrite({ host, origin: "http://127.0.0.1:4321" }), false);
+  assert.equal(
+    isCrossSiteWrite({ host: "localhost:4321", origin: "http://localhost:4321" }),
+    false,
+  );
+  assert.equal(isCrossSiteWrite({ host, origin: "http://localhost:4321" }), true);
+  assert.equal(isCrossSiteWrite({ host, origin: "https://evil.example.com" }), true);
+  assert.equal(isCrossSiteWrite({ host, origin: "not a url" }), true);
+  assert.equal(isCrossSiteWrite({ host, "sec-fetch-site": "cross-site" }), true);
+  assert.equal(isCrossSiteWrite({ host, "sec-fetch-site": "same-site" }), true);
+  assert.equal(isCrossSiteWrite({ host, "sec-fetch-site": "same-origin" }), false);
+  assert.equal(isCrossSiteWrite({ host, "sec-fetch-site": "none" }), false);
 });
 
 test("font asset is served from the injected font bytes", async () => {

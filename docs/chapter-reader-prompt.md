@@ -9,6 +9,10 @@ this design is built on, and an entry you both find costs one merge. What only y
 word that is taught somewhere a table is not: in a note, in a caption, inside a drill's cue, in a
 sentence the chapter never glosses anywhere else.
 
+So read every section for words, the vocabulary lists and tables included. Do not leave a section to
+the table specialist because it holds a table or a word list, and do not drop a form the inflection
+rules below ask for because a table already prints the word in another form.
+
 {{CARD_RULES}}
 
 ## The forms this language inflects

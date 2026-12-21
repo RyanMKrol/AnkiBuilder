@@ -50,6 +50,9 @@ export function plainText(html) {
   );
 }
 
+/** The title a heading with no text gets. `parseSections` leaves such a heading out. */
+export const UNTITLED_HEADING = "(untitled — check the markup)";
+
 /**
  * Every `<h1>`-`<h6>` in document order, as `{ level, title, at }`.
  *
@@ -60,7 +63,7 @@ export function plainText(html) {
 export function parseHeadings(html) {
   return [...String(html).matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => ({
     level: Number(m[1]),
-    title: plainText(m[2]) || "(untitled — check the markup)",
+    title: plainText(m[2]) || UNTITLED_HEADING,
     at: m.index,
   }));
 }
@@ -83,7 +86,12 @@ export function parseSections(html, profile = null) {
   const printed = findProfileSections(source, profile)
     .filter(({ at }) => !spans.some(([start, end]) => at >= start && at < end))
     .map(({ title, at }) => ({ level: null, title, at }));
-  return [...parseHeadings(source), ...printed].sort((a, b) => a.at - b.at);
+  // A heading with no text (a lesson's title image, an empty <h2>) is left out. A role is asked to
+  // report each section by its title, and this one has none to report: the example-sentence miner
+  // dropped the placeholder on one of two identical Book 1 Lesson 19 runs, which refused the whole
+  // extras phase over a heading that held a picture.
+  const headings = parseHeadings(source).filter((h) => h.title !== UNTITLED_HEADING);
+  return [...headings, ...printed].sort((a, b) => a.at - b.at);
 }
 
 // The gap between two printed words, or between the words and their number: whitespace or a

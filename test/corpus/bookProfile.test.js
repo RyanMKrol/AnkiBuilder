@@ -76,6 +76,14 @@ test("sections are the headings plus printed names, and a name inside a heading 
   );
 });
 
+test("a heading with no text is not a section a role must name", () => {
+  const html = '<h1><img src="title.jpg" alt=""/></h1><h2>VOCABULARY</h2><h3> </h3>';
+  assert.deepEqual(
+    parseSections(html, null).map((s) => s.title),
+    ["VOCABULARY"],
+  );
+});
+
 test("a profile name that matches nothing in the book is reported", () => {
   const profile = bookProfile(META);
   const chapters = ["<p>TARGET DIALOGUE</p><h2>GRAMMAR 1</h2>", "<p>EXERCISE 4</p>"];

@@ -930,7 +930,8 @@ What is built, newest last:
       Every chapter-reading role in phases 1 and 2 gets it as `{{BOOK_PROFILE}}`, and the prompts
       that named Busy People Book 1's sections now speak in kinds. Sections a book prints as styled
       text rather than headings are added to what a role must account for (`parseSections`), which
-      takes Book 2 from 669 section titles to 938. `node scripts/book-profile.mjs <hash>` checks a
+      takes Book 2 from 669 section titles to 938. A heading with no text, such as a lesson's title
+      image, is not on that list, since a role has no title to report it by. `node scripts/book-profile.mjs <hash>` checks a
       profile against its book, and the onboarding survey now counts printed titles, so it can
       suggest a `headingText` marker. Both Busy People books have a drafted profile.
 - [x] Kanji as the book prints it (2026-12-21). `docs/card-rules-shared.md` tells every card-writing

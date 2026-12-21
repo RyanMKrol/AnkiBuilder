@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { createAnkiConnect } from "../../src/anki/ankiConnect.js";
+import { clearInterval, setInterval } from "node:timers";
 
 // A fake fetch that records the request and returns a canned AnkiConnect envelope.
 function fakeFetch(envelope, { ok = true, status = 200 } = {}) {
@@ -169,4 +170,54 @@ test("the refusal has its own opt-in, separate from the model one", async () => 
     restore("ANKI_BUILDER_ALLOW_ANKICONNECT_IN_TESTS", previous.anki);
     restore("ANKI_BUILDER_ALLOW_LLM_IN_TESTS", previous.llm);
   }
+});
+
+// A call Anki never answers (a modal dialog open in Anki) must end, or a delivery hangs forever and
+// the dashboard stays locked behind it. The fake honours the abort signal the way fetch does.
+function hangingFetch() {
+  const seen = [];
+  const fetchImpl = (_url, opts) =>
+    new Promise((_resolve, reject) => {
+      seen.push(opts.signal);
+      // AbortSignal.timeout's timer does not hold the process open (a real request's socket does),
+      // so the fake keeps one ref'd timer alive until the abort lands.
+      const keepAlive = setInterval(() => {}, 1000);
+      opts.signal.addEventListener("abort", () => {
+        clearInterval(keepAlive);
+        reject(opts.signal.reason);
+      });
+    });
+  return { fetchImpl, seen };
+}
+
+test("a call Anki never answers times out with an error that names the action", async () => {
+  const { fetchImpl, seen } = hangingFetch();
+  const anki = createAnkiConnect({ fetchImpl, timeoutMs: 20 });
+  await assert.rejects(anki.deckNames(), /AnkiConnect "deckNames" got no answer within 0s/);
+  assert.ok(seen[0] instanceof AbortSignal);
+});
+
+test("sync and exportPackage get the longer limit, every other action the short one", async () => {
+  const { fetchImpl } = hangingFetch();
+  const anki = createAnkiConnect({ fetchImpl, timeoutMs: 20, slowTimeoutMs: 300 });
+  const slow = anki.sync();
+  const settled = await Promise.race([
+    slow.then(
+      () => "settled",
+      () => "settled",
+    ),
+    new Promise((r) => setTimeout(() => r("still waiting"), 80)),
+  ]);
+  assert.equal(settled, "still waiting");
+  await assert.rejects(anki.version(), /AnkiConnect "version" got no answer/);
+  await assert.rejects(slow, /AnkiConnect "sync" got no answer/);
+});
+
+test("an unreachable Anki still reports as unreachable, not as a timeout", async () => {
+  const anki = createAnkiConnect({
+    fetchImpl: async () => {
+      throw new TypeError("fetch failed");
+    },
+  });
+  await assert.rejects(anki.version(), /AnkiConnect unreachable at .*fetch failed/);
 });

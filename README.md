@@ -245,7 +245,9 @@ says this collection was delivered but the lookup finds zero notes** (the deck w
 parent deck's name is the book title, and it is editable in Anki); it records the delivered card ids
 and **aborts when more than 10% of them stop resolving**; adding more than 200 notes at once needs
 `--allow-bulk-add`; and a falsy `exportPackage` is treated as a failed backup, because AnkiConnect
-answers `{result: false}` with no error for a deck that does not exist. Two further steps are opt-in
+answers `{result: false}` with no error for a deck that does not exist. Every AnkiConnect call also
+gives up after two minutes (fifteen for `sync` and `exportPackage`), so a dialog left open in Anki
+fails the delivery with a message saying so instead of hanging it and locking the dashboard. Two further steps are opt-in
 and previewed with `--dry`: `--refile` (move cards whose deck no longer matches their unit's name)
 and `--suspend-orphans` (retire a delivered note whose card left the corpus). Both refuse to run
 until the live-Anki behaviour probes have been answered — see

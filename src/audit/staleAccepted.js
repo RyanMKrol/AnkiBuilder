@@ -8,7 +8,8 @@
  * acceptances on disk.
  *
  * A leftover acceptance is not harmless. It is keyed by card, so if that card ever raises the same
- * check again, for any reason, the new finding arrives already accepted. This module only makes the
+ * check again with the same message, the new finding arrives already accepted. (A different message
+ * is unreviewed again: see `isAccepted` in accepted.js.) This module only makes the
  * leftovers visible, as a note in the report. It deletes nothing and it does not change how a
  * finding is matched: both of those are a human's call.
  *

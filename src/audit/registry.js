@@ -1,4 +1,4 @@
-import { isAccepted, readAccepted } from "./accepted.js";
+import { changedAcceptance, isAccepted, readAccepted } from "./accepted.js";
 import { loadUnits, scanWorkspace, describeCollectionDir } from "./units.js";
 
 /**
@@ -249,7 +249,16 @@ function record(check, acceptScope, acceptDir, target, invoke, unitName = null) 
 
   const unreviewed =
     check.tier === "ACK"
-      ? keyed.filter((finding) => !isAccepted(acceptRecord, check.id, finding.key))
+      ? keyed
+          .filter((finding) => !isAccepted(acceptRecord, check.id, finding.key, finding.message))
+          .map((finding) => {
+            // Accepted once, but for what the card said then: say so, or the reviewer sees a
+            // "new" finding with no hint that they already ruled on an earlier version of it.
+            const was = changedAcceptance(acceptRecord, check.id, finding.key, finding.message);
+            return was
+              ? { ...finding, acceptedAs: { message: was.message, at: was.at ?? null } }
+              : finding;
+          })
       : check.tier === "FAIL"
         ? keyed
         : [];

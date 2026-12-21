@@ -1462,7 +1462,9 @@ skipped as **retired**), so "clean" can never mean "I did not look", and it repo
   `node scripts/audit-marker-stuck.mjs --apply` if the flag is describing a take the card no longer
   ships) or judge the instance and `--accept` it with a note. An acceptance stays in
   `.preflight-accepted.json` after its finding is gone, and a card that raises the same check again
-  arrives already accepted. The report counts those leftovers in a note at the end of each
+  arrives already accepted if its message reads the same. If the card was rewritten and the message
+  differs, the finding is unreviewed again and the report prints what you accepted before under it:
+  judge the new content and accept it again. The report counts those leftovers in a note at the end of each
   collection's section, and `--verbose` lists them. The note never blocks.
 - **INFO** never blocks: cross-unit duplicate targets, exclusion provenance, the audio text-hash
   counts (how many clips still match their card's text), and the template path's

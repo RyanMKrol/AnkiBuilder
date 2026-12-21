@@ -215,6 +215,59 @@ test("acceptance is recorded in the collection's own file and keeps its first ti
   }
 });
 
+test("a finding whose message changed since it was accepted is unreviewed again", () => {
+  // Japan Trip Phrases: a card was rewritten and its new finding showed as already accepted.
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeUnit(root, "epubs/book/chapter-1", { items: [card("a")] });
+    let message = "about the old sentence";
+    const check = defineCheck({
+      id: "changing",
+      title: "changing",
+      scope: "collection",
+      tier: "ACK",
+      run: () => ({ findings: [{ key: "a", message }] }),
+    });
+    acceptFindings(audit({ outputRoot: root, checks: [check] }).results, {
+      now: () => new Date("2020-01-01T00:00:00Z"),
+    });
+    assert.equal(audit({ outputRoot: root, checks: [check] }).unreviewedCount, 0);
+
+    message = "about the new sentence";
+    const changed = audit({ outputRoot: root, checks: [check] });
+    assert.equal(changed.unreviewedCount, 1);
+    assert.deepEqual(changed.results[0].unreviewed[0].acceptedAs, {
+      message: "about the old sentence",
+      at: "2020-01-01T00:00:00.000Z",
+    });
+
+    // Accepting it again records the new content, as a new decision.
+    acceptFindings(changed.results, { now: () => new Date("2024-06-06T00:00:00Z") });
+    const entry = JSON.parse(readFileSync(acceptedPath(join(root, "epubs/book")), "utf-8")).accepted
+      .changing.a;
+    assert.equal(entry.message, "about the new sentence");
+    assert.equal(entry.at, "2024-06-06T00:00:00.000Z");
+    assert.equal(audit({ outputRoot: root, checks: [check] }).unreviewedCount, 0);
+  } finally {
+    cleanup();
+  }
+});
+
+test("an acceptance stored without a message still matches by key", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeUnit(root, "epubs/book/chapter-1", { items: [card("a")] });
+    const checks = [countingCheck("collection", "ACK", 1)];
+    writeFileSync(
+      acceptedPath(join(root, "epubs/book")),
+      JSON.stringify({ version: 1, accepted: { "probe-collection-ack": { f0: { at: null } } } }),
+    );
+    assert.equal(audit({ outputRoot: root, checks }).unreviewedCount, 0);
+  } finally {
+    cleanup();
+  }
+});
+
 test("an unreadable acknowledgement file throws rather than silently un-accepting everything", () => {
   const { root, cleanup } = makeOutputRoot();
   try {

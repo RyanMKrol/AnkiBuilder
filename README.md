@@ -443,7 +443,9 @@ Three things make it a gate rather than a wall of text:
   series: see `src/cards/series.js`.
 - **Three tiers.** `FAIL` blocks. `ACK` blocks only while instances are _unreviewed_. An instance is
   acknowledged with `preflight --accept`, recorded in the collection's own tracked
-  `.preflight-accepted.json`, and still reported afterwards as a standing count. `INFO` never affects
+  `.preflight-accepted.json`, and still reported afterwards as a standing count. The acceptance
+  stores the finding's message, and a finding whose message has changed since (a rewritten card) is
+  unreviewed again, with what was accepted printed under it (2026-12-21). `INFO` never affects
   the exit code. A number that has been non-zero on every run since it was written teaches the
   operator to skim past it, which is what the ACK tier exists to stop. An INFO check's findings
   are COUNTED in the default report and LISTED under `--verbose`: the list is the whole value of a

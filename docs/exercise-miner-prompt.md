@@ -9,6 +9,14 @@ teach new words. It is to show the approved ones being used.
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## The vocabulary rule, which is absolute
 
 **Every word and construction you use must already be taught.** The approved base vocabulary is below,
@@ -56,21 +64,21 @@ Respond with ONLY a single JSON object, no markdown fences and no prose around i
       "target": "the complete {{TARGET_LANGUAGE}} sentence",
       "english": "Its translation, in natural sentence-case English.",
       "category": "one of the categories below",
-      "fromBlock": "EXERCISES III",
+      "fromBlock": "a block, exactly as listed below",
       "scene": "optional; the situation, when the sentence is a reply that needs one",
       "note": "optional; only when it earns its place"
     }
   ],
   "blocks": [
-    { "block": "EXERCISES I", "mined": 2, "note": "substitution drill on これは〜です" },
+    { "block": "a block", "mined": 2, "note": "substitution drill on これは〜です" },
     {
-      "block": "EXERCISES VI",
+      "block": "another block",
       "mined": 0,
       "note": "listening drill; answers are in a separate download"
     }
   ],
   "skipped": [
-    { "block": "EXERCISES V", "reason": "needs でんわばんごう, which neither list teaches" }
+    { "block": "a third block", "reason": "needs でんわばんごう, which neither list teaches" }
   ]
 }
 ```

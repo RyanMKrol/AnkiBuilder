@@ -22,6 +22,7 @@ import { renderPromptTemplate, extractJsonObjectText } from "../util/promptTempl
 import { renderCardFacesBlock } from "../deck/cardFaces.js";
 import { CATEGORIES } from "../model/categories.js";
 import { renderBookHints } from "../corpus/bookConfig.js";
+import { bookProfile, renderBookProfile } from "../corpus/bookProfile.js";
 import { runRole } from "./runRole.js";
 import { renderKnownWords } from "./knownWords.js";
 import { describeScheme } from "../cards/inflectionSchemes.js";
@@ -53,6 +54,7 @@ export function renderChapterReaderPrompt({
     CATEGORY_LIST: CATEGORIES.map((c) => `- ${c}`).join("\n"),
     CARD_FACES: renderCardFacesBlock(),
     BOOK_HINTS: renderBookHints(meta) ?? NO_HINTS,
+    BOOK_PROFILE: renderBookProfile(bookProfile(meta)),
     REFERENCED_MATERIAL: renderReferencedMaterial(references),
     KNOWN_WORDS: renderKnownWords(priorItems, targetLanguage),
     SECTIONS_JSON: JSON.stringify(

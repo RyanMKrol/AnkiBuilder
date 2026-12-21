@@ -12,6 +12,7 @@
 // teaches MUST be skipped, and saying which and why is how a reviewer tells "this chapter had less
 // in it" apart from "this role quietly lowered its standards".
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { existsSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -40,9 +41,11 @@ export function renderExerciseMinerPrompt({
   earlierItems = [],
   targetLanguage,
   figures = [],
+  profile = null,
 }) {
   const earlier = vocabularyForPrompt(earlierItems);
   return renderPromptTemplate(EXERCISE_MINER_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_FILE_PATH: chapterFilePath,
     CATEGORY_LIST: CATEGORIES.map((c) => `- ${c}`).join("\n"),
@@ -146,6 +149,7 @@ export function mineExercises({
   // (src/agents/figureTranscriptions.js), so a picture-cued drill is answerable.
   figures = [],
   runClaude,
+  profile = null,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`exercise miner needs a chapter file that exists: ${chapterFilePath}`);
@@ -156,6 +160,7 @@ export function mineExercises({
   if (!blocks.length) return { items: [], blocks: [], skipped: [], unteachable: [], notRun: true };
 
   const prompt = renderExerciseMinerPrompt({
+    profile,
     chapterFilePath,
     blocks,
     baseItems,

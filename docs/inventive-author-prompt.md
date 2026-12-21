@@ -10,6 +10,14 @@ checked. If {{ALLOWANCE_HALF}} good sentences are all this chapter supports, ret
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## Why you are capped when the others are not
 
 They mine. If the book prints a sentence, that is a fact about the chapter and there is no reason to

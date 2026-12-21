@@ -57,13 +57,13 @@ Respond with ONLY a single JSON object, no markdown fences and no prose around i
   ],
   "sections": [
     {
-      "title": "VOCABULARY",
+      "title": "a section title, exactly as listed below",
       "read": true,
       "contributed": 12,
       "note": "the chapter's main word list"
     },
     {
-      "title": "EXERCISES VI",
+      "title": "another section title",
       "read": true,
       "contributed": 0,
       "note": "listening drill; answers are in a separate download"
@@ -119,6 +119,14 @@ Orientation, not instructions. They describe where things have usually been, and
 inconsistent with itself. Where a hint disagrees with the page in front of you, the page wins.
 
 {{BOOK_HINTS}}
+
+## This book's sections and notation
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
 
 ## Words the learner already knows
 

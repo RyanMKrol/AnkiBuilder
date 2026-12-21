@@ -21,6 +21,7 @@ import { renderPromptTemplate, extractJsonObjectText } from "../util/promptTempl
 import { renderCardFacesBlock } from "../deck/cardFaces.js";
 import { CATEGORIES } from "../model/categories.js";
 import { renderBookHints } from "../corpus/bookConfig.js";
+import { bookProfile, renderBookProfile } from "../corpus/bookProfile.js";
 import { unaccountedImages, VERDICT } from "./imageVerdicts.js";
 import { runRole } from "./runRole.js";
 
@@ -54,6 +55,7 @@ export function renderImageSpecialistPrompt({ images, targetLanguage, meta = nul
     CATEGORY_LIST: CATEGORIES.map((c) => `- ${c}`).join("\n"),
     CARD_FACES: renderCardFacesBlock(),
     BOOK_HINTS: renderBookHints(meta) ?? NO_HINTS,
+    BOOK_PROFILE: renderBookProfile(bookProfile(meta)),
     IMAGES_JSON: JSON.stringify(payload, null, 2),
   });
 }

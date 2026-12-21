@@ -925,6 +925,14 @@ What is built, newest last:
       with no front-matter unit keeps Lesson N in `chapter-N` (`bookFirstChapterFolder`,
       `src/cli/outputPaths.js`). It only applies before the first folder exists. Busy People Book 2
       sets it.
+- [x] A book profile (2026-12-21). The library `book.json` can hold `profile`: what the book calls
+      each section and what it holds, its notation and its script (`src/corpus/bookProfile.js`).
+      Every chapter-reading role in phases 1 and 2 gets it as `{{BOOK_PROFILE}}`, and the prompts
+      that named Busy People Book 1's sections now speak in kinds. Sections a book prints as styled
+      text rather than headings are added to what a role must account for (`parseSections`), which
+      takes Book 2 from 669 section titles to 938. `node scripts/book-profile.mjs <hash>` checks a
+      profile against its book, and the onboarding survey now counts printed titles, so it can
+      suggest a `headingText` marker. Both Busy People books have a drafted profile.
 - [x] Kanji as the book prints it (2026-12-21). `docs/card-rules-shared.md` tells every card-writing
       pass to write the target as printed and put a printed reading in `ttsText`, with no furigana on
       the card; before, only the v1 prompt said so. The taught-word check (`findUnteachable`,

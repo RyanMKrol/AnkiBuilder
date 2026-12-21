@@ -8,6 +8,14 @@ arithmetic rather than impression, and the answer is the list. Write against it.
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## The vocabulary rule, which is absolute
 
 **Every word you use must already be taught**, from the approved base vocabulary below or the earlier
@@ -97,7 +105,7 @@ why it breaks.
 ## The chapter these gaps come from
 
 **Read this before writing anything. It is not background.** It is where your sentence frames come
-from: its Key Sentences, its dialogue and its drill patterns are the shapes this lesson teaches, and a
+from: its model sentences, its dialogues and its drill patterns are the shapes this lesson teaches, and a
 gap sentence is the learner practising exactly those shapes. When the chapter already has a frame
 that carries the form a gap asks for, build from it: a drill line the book prints beats one you
 invent. Reach for an earlier chapter's pattern only when nothing here will carry the form, and say

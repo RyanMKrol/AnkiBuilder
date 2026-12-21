@@ -17,6 +17,7 @@
 // the review gate, and `confidence` travels with each one so a reviewer can start where the evidence
 // is strongest. A gap it reports may be a word the corpus deliberately excluded.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { renderReferencedMaterial } from "../corpus/bookReferences.js";
 import { existsSync } from "fs";
 import { dirname, join, resolve } from "path";
@@ -49,8 +50,10 @@ export function renderCoverageAdversaryPrompt({
   imagePaths = [],
   targetLanguage,
   references = null,
+  profile = null,
 }) {
   return renderPromptTemplate(COVERAGE_ADVERSARY_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_FILE_PATH: chapterFilePath,
     IMAGE_COUNT: String(imagePaths.length),
@@ -109,11 +112,13 @@ export function enumerateChapter({
   references = null,
   corpusSize = null,
   runClaude,
+  profile = null,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`coverage adversary needs a chapter file that exists: ${chapterFilePath}`);
   }
   const prompt = renderCoverageAdversaryPrompt({
+    profile,
     chapterFilePath,
     imagePaths,
     targetLanguage,

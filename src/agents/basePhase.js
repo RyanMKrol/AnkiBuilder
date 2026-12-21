@@ -28,7 +28,8 @@ import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { writeFileAtomic } from "../util/atomicWrite.js";
 import { parseTables, annotateWithHints } from "../corpus/chapterTables.js";
-import { parseHeadings } from "../corpus/chapterOutline.js";
+import { parseSections } from "../corpus/chapterOutline.js";
+import { bookProfile } from "../corpus/bookProfile.js";
 import { resolveChapterImages } from "../corpus/chapterImages.js";
 import { resolveBookReferences } from "../corpus/bookReferences.js";
 import { judgeTables } from "./tableSpecialist.js";
@@ -187,7 +188,8 @@ function runBasePhaseInner({
     artifact: writeRelative(unitDir, "candidates/tables-raw.json", tables),
   });
 
-  const sections = parseHeadings(chapterHtml);
+  // Headings plus the section names the book profile says it prints as plain text.
+  const sections = parseSections(chapterHtml, bookProfile(meta));
   recordStep(run, {
     step: "sections",
     status: STEP_STATUS.OK,
@@ -319,6 +321,9 @@ function runBasePhaseInner({
       // A count, not the corpus: it decides whether an empty enumeration is believable and goes
       // nowhere near the prompt. See `readEnumeration`.
       corpusSize: merged.items.length,
+      // The book's section names and notation: structure, not content, so the adversary's reading
+      // stays independent of what the other roles found.
+      profile: bookProfile(meta),
       runClaude: agents.runClaude,
     }),
   );
@@ -354,6 +359,7 @@ function runBasePhaseInner({
       targetLanguage,
       references,
       priorItems,
+      profile: bookProfile(meta),
       runClaude: agents.runClaude,
     }),
   );

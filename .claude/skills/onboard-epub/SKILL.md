@@ -97,6 +97,12 @@ signal here, and am I confident enough to write it down?
 | `numberedBlockMarkers` | image stems appearing in runs across many chapters, e.g. `enum` and `wnum`. Each entry is `{ filenamePrefix, label }`, and the label is what the block is called in the book's own words. A book that heads its exercises with printed text instead (`EXERCISE 1`, `EXERCISE 2`) takes `{ headingText, label }`: `headingText` is the words before the number, as printed. Without either, the extras phase cannot run its exercise miner and says so in its notes. |
 | `lessonLabelWords` | the words this book's lesson labels begin with. Usually two or three, with a long tail of front-matter words to ignore. |
 
+**For `numberedBlockMarkers`, read the printed titles too.** The survey also counts titles printed
+in capitals, and the ones followed by a number (`printed titles followed by a number`). A word that
+appears there across many chapters, such as `EXERCISE`, is a `headingText` candidate: the image-stem
+table cannot see a book that numbers its blocks in print, and Busy People Book 2 went unmarked until
+someone read it.
+
 **A remastered book has two answers already.** Its pages were written by the remaster, which marks
 every vocabulary table `class="vocabulary"` and nothing else, so `vocabularyTableClass` is
 `vocabulary`. And every study unit is labelled `Chapter NN: <the book's own name>` (for example
@@ -153,6 +159,41 @@ It is free before the first unit is built and a migration afterwards, so settle 
 
 **This file is versioned and pinned.** A book's config is not a thing to iterate on casually once
 chapters have been built against it.
+
+## 5. Draft the book profile, and check it
+
+The profile tells every agent what this book calls its sections and what each one holds, so the
+prompts can say "every section that holds model sentences" and mean this book's names. It also lets
+code find a section the book prints as styled text rather than an HTML heading: without it, a role can
+skip every such section and the check that a section was read never notices. Add a `profile` block to
+the same library `book.json`:
+
+```json
+"profile": {
+  "script": "kanji as the book prints it: the reading from its ruby goes in ttsText, and no furigana is shown",
+  "sections": [
+    { "name": "TARGET DIALOGUE", "holds": "dialogue" },
+    { "name": "GRAMMAR", "holds": "model-sentences", "numbered": true },
+    { "name": "EXERCISE", "holds": "drill", "numbered": true }
+  ],
+  "notation": ["~ marks a slot in a pattern or where a word attaches"]
+}
+```
+
+`holds` is one of `model-sentences`, `dialogue`, `drill`, `vocabulary`, `explanation`, `listening`,
+`reading`, `culture` or `other` (`SECTION_KINDS` in `src/corpus/bookProfile.js`). The names come
+from the survey's printed-title counts and from `conventions.md` once the first `assemble` has
+written it, which describes each section's markup. Write each name as the book prints it, case
+included, without its number. Then check it against the whole book:
+
+```sh
+node scripts/book-profile.mjs <epubHash>
+```
+
+Free and read-only. It prints the profile as the agents will see it, names any entry that will not
+load and any name that appears nowhere in the book, and counts the section titles headings alone see
+against headings plus the profile. Busy People Book 2 goes from 669 to 938. **The owner confirms the
+profile before the first chapter is built**, like the rest of `book.json`.
 
 ## What onboarding is NOT
 

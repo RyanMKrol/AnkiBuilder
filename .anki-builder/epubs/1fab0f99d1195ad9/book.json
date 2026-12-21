@@ -18,5 +18,49 @@
       "Lesson",
       "Unit"
     ]
+  },
+  "profile": {
+    "script": "kana only, as the book prints it",
+    "sections": [
+      {
+        "name": "TARGET DIALOGUE",
+        "holds": "dialogue"
+      },
+      {
+        "name": "VOCABULARY",
+        "holds": "vocabulary"
+      },
+      {
+        "name": "NOTES",
+        "holds": "explanation"
+      },
+      {
+        "name": "KEY SENTENCES",
+        "holds": "model-sentences"
+      },
+      {
+        "name": "GRAMMAR",
+        "holds": "explanation"
+      },
+      {
+        "name": "WORD POWER",
+        "holds": "vocabulary",
+        "numbered": true
+      },
+      {
+        "name": "EXERCISES",
+        "holds": "drill",
+        "numbered": true
+      },
+      {
+        "name": "SPEAKING PRACTICE",
+        "holds": "dialogue"
+      }
+    ],
+    "notation": [
+      "〜 marks where a word attaches (〜さん) or a slot in a pattern",
+      "a part in brackets, such as (お), is optional",
+      "／ between two words means two words with one gloss"
+    ]
   }
 }

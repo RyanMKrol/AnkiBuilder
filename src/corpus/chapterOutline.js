@@ -22,6 +22,8 @@
 // reported as a bonus and never as the backbone: an empty `groups` must read as "this book does not
 // number things", never as "there is nothing to read".
 
+import { findProfileSections } from "./bookProfile.js";
+
 /**
  * Tags stripped, entities folded, whitespace collapsed. Furigana (`<rt>`) is dropped with its tag,
  * the same rule the nav label decoder applies (epubArchive.js), so 日本<rt>にほん</rt> reads 日本
@@ -61,6 +63,27 @@ export function parseHeadings(html) {
     title: plainText(m[2]) || "(untitled — check the markup)",
     at: m.index,
   }));
+}
+
+/**
+ * The sections a role must account for: every `<h1>`-`<h6>`, plus every place the chapter prints one
+ * of the book profile's section names as text that is not inside a heading (src/corpus/bookProfile.js).
+ * In document order, as `{ level, title, at }`, where a printed name has `level: null`.
+ *
+ * Headings alone see 68% of Busy People Book 2's section titles: every Speaking Practice and 27 of its
+ * exercises are styled paragraphs, so a role could skip them and the accounting would still pass.
+ * A name printed inside a heading is that heading, so it is not listed twice.
+ */
+export function parseSections(html, profile = null) {
+  const source = String(html);
+  const spans = [...source.matchAll(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/g)].map((m) => [
+    m.index,
+    m.index + m[0].length,
+  ]);
+  const printed = findProfileSections(source, profile)
+    .filter(({ at }) => !spans.some(([start, end]) => at >= start && at < end))
+    .map(({ title, at }) => ({ level: null, title, at }));
+  return [...parseHeadings(source), ...printed].sort((a, b) => a.at - b.at);
 }
 
 // The gap between two printed words, or between the words and their number: whitespace or a

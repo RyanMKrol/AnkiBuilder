@@ -12,6 +12,7 @@
 // outcome: a hole that cannot be closed without an untaught word must stay open, since filling it
 // with one would turn one gap into two.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { existsSync, readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -98,9 +99,11 @@ export function renderGapAuthorPrompt({
   baseItems,
   earlierItems = [],
   targetLanguage,
+  profile = null,
 }) {
   const earlier = vocabularyForPrompt(earlierItems);
   return renderPromptTemplate(GAP_AUTHOR_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_TEXT: chapterTextFor({ chapterText, chapterFilePath }),
     EXAMPLES_WANTED: String(EXAMPLES_WANTED),
@@ -158,6 +161,7 @@ export function authorGapFills({
   earlierItems = [],
   targetLanguage,
   runClaude,
+  profile = null,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`gap author needs a chapter file that exists: ${chapterFilePath}`);
@@ -169,6 +173,7 @@ export function authorGapFills({
   }
 
   const prompt = renderGapAuthorPrompt({
+    profile,
     chapterFilePath,
     gaps,
     baseItems,

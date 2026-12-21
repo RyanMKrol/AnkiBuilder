@@ -23,6 +23,7 @@
 // be a sentence belonging to the extras unit, or it may be a name the chapter never taught. But the
 // default is to FILL: an unfilled gap is a card that does not get made, and nobody reads the file.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { renderReferencedMaterial } from "../corpus/bookReferences.js";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -62,8 +63,10 @@ export function renderGapFillerPrompt({
   targetLanguage,
   references = null,
   priorItems = [],
+  profile = null,
 }) {
   return renderPromptTemplate(GAP_FILLER_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_FILE_PATH: chapterFilePath,
     CORPUS_JSON: JSON.stringify(corpusForPrompt(items), null, 2),
@@ -112,6 +115,7 @@ export function fillCoverageGaps({
   references = null,
   priorItems = [],
   runClaude,
+  profile = null,
 } = {}) {
   if (!gaps || gaps.length === 0) {
     return { items: [], declined: [], unfilled: [], skipped: true };
@@ -120,6 +124,7 @@ export function fillCoverageGaps({
   const raw = runRole(
     ROLE_ID,
     renderGapFillerPrompt({
+      profile,
       gaps,
       items,
       chapterFilePath,

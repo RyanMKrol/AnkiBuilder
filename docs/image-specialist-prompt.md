@@ -88,6 +88,14 @@ wins, and say so in that image's `note`.
 
 {{BOOK_HINTS}}
 
+## This book's sections and notation
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## The images
 
 Every image this chapter references, in document order. An image with `referencedFrom` sits on a

@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  bookProfile,
+  findProfileSections,
+  renderBookProfile,
+  sectionNames,
+  unmatchedSectionNames,
+} from "../../src/corpus/bookProfile.js";
+import { parseSections } from "../../src/corpus/chapterOutline.js";
+
+const META = {
+  profile: {
+    script: "kanji as printed",
+    sections: [
+      { name: "TARGET DIALOGUE", holds: "dialogue" },
+      { name: "GRAMMAR", holds: "model-sentences", numbered: true },
+      { name: "SPEAKING PRACTICE", holds: "dialogue" },
+      { name: "EXERCISE", holds: "drill", numbered: true },
+    ],
+    notation: ["~ marks a slot"],
+  },
+};
+
+test("a book with no profile has none, and its prompt block says so", () => {
+  assert.equal(bookProfile({}), null);
+  assert.match(renderBookProfile(null), /no profile yet/);
+});
+
+test("the profile groups this book's names under the kinds the prompts speak in", () => {
+  const profile = bookProfile(META);
+  assert.deepEqual(sectionNames(profile, "dialogue"), ["TARGET DIALOGUE", "SPEAKING PRACTICE"]);
+  const text = renderBookProfile(profile);
+  assert.match(text, /- dialogue: "TARGET DIALOGUE", "SPEAKING PRACTICE"/);
+  assert.match(text, /- model sentences: "GRAMMAR" \(numbered\)/);
+  assert.match(text, /~ marks a slot/);
+  assert.match(text, /Script: kanji as printed/);
+});
+
+test("a malformed entry is dropped or defaulted, and named in problems", () => {
+  const profile = bookProfile({
+    profile: { sections: [{ holds: "dialogue" }, { name: "QUIZ", holds: "quizzes" }] },
+  });
+  assert.deepEqual(profile.sections, [{ name: "QUIZ", holds: "other", numbered: false }]);
+  assert.equal(profile.problems.length, 2);
+});
+
+test("a printed section name is found as a whole text node, with its number, case as printed", () => {
+  const html =
+    '<div><p class="x">TARGET DIALOGUE</p></div><p>GRAMMAR&#160;2</p>' +
+    "<p>Do exercise 3 now.</p><p>SPEAKING  PRACTICE</p>";
+  assert.deepEqual(
+    findProfileSections(html, bookProfile(META)).map((s) => s.title),
+    ["TARGET DIALOGUE", "GRAMMAR 2", "SPEAKING PRACTICE"],
+  );
+});
+
+test("sections are the headings plus printed names, and a name inside a heading is not listed twice", () => {
+  // Busy People Book 2 prints 36 of its exercises as <h3> and the rest, with every Speaking
+  // Practice, as styled paragraphs.
+  const html =
+    "<h3><span>EXERCISE 1</span></h3><p>text</p><div><p>EXERCISE 2</p></div>" +
+    '<div class="heading_s"><p>SPEAKING PRACTICE</p></div><h2>VOCABULARY</h2>';
+  assert.deepEqual(
+    parseSections(html, bookProfile(META)).map((s) => [s.title, s.level]),
+    [
+      ["EXERCISE 1", 3],
+      ["EXERCISE 2", null],
+      ["SPEAKING PRACTICE", null],
+      ["VOCABULARY", 2],
+    ],
+  );
+  assert.deepEqual(
+    parseSections(html, null).map((s) => s.title),
+    ["EXERCISE 1", "VOCABULARY"],
+  );
+});
+
+test("a profile name that matches nothing in the book is reported", () => {
+  const profile = bookProfile(META);
+  const chapters = ["<p>TARGET DIALOGUE</p><h2>GRAMMAR 1</h2>", "<p>EXERCISE 4</p>"];
+  assert.deepEqual(unmatchedSectionNames(profile, chapters), ["SPEAKING PRACTICE"]);
+});

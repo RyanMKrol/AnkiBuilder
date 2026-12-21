@@ -918,6 +918,11 @@ What is built, newest last:
       `untaught-words` and `carried-forms` checks. It runs one way, chains for a third volume, and is
       refused when it cannot be followed (`src/cards/series.js`, the `series-marker` check). The
       decks stay separate. Busy People Book 2 follows Book 1 (declared 2026-12-21).
+- [x] A book can choose where its folder numbers start (2026-12-21). `"firstChapterFolder": 1` in
+      a collection's `book.json` puts its first unit in `chapter-1` instead of `chapter-0`, so a book
+      with no front-matter unit keeps Lesson N in `chapter-N` (`bookFirstChapterFolder`,
+      `src/cli/outputPaths.js`). It only applies before the first folder exists. Busy People Book 2
+      sets it.
 - [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
       Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
       "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).

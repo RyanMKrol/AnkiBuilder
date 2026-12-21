@@ -197,6 +197,9 @@ export function materializeBookInOutput(
   // The book this one follows (src/cards/series.js), declared by hand. Dropping it would build the
   // next chapter as if its learner had never opened the earlier volume.
   let series;
+  // Where the book's folder numbering starts (bookFirstChapterFolder), set by hand. Dropping it
+  // before the first unit is built would put Lesson 1 back in chapter-0.
+  let firstChapterFolder;
   // The title too. It starts as the EPUB's own <dc:title>, which for a converted book runs to
   // "GENKI: An Integrated Course … [Third Edition] 初級日本語げんき[第3版] (everything)", and the
   // owner shortens it by hand in book.json. Re-read from the EPUB on every run, that edit lasted
@@ -217,6 +220,9 @@ export function materializeBookInOutput(
       if (typeof existing.deckName === "string") deckName = existing.deckName;
       if (existing.newCardsPerLesson !== undefined) newCardsPerLesson = existing.newCardsPerLesson;
       if (existing.series !== undefined) series = existing.series;
+      if (existing.firstChapterFolder !== undefined) {
+        firstChapterFolder = existing.firstChapterFolder;
+      }
       if (typeof existing.title === "string" && existing.title.trim()) title = existing.title;
       if (typeof existing.targetLanguage === "string" && existing.targetLanguage.trim()) {
         declaredLanguage = existing.targetLanguage;
@@ -244,6 +250,7 @@ export function materializeBookInOutput(
         ...(deckName ? { deckName } : {}),
         ...(newCardsPerLesson !== undefined ? { newCardsPerLesson } : {}),
         ...(series !== undefined ? { series } : {}),
+        ...(firstChapterFolder !== undefined ? { firstChapterFolder } : {}),
         ...(retired ? { retired: true } : {}),
       },
       null,
@@ -344,7 +351,16 @@ export function resolveTemplateRunDir(outputRoot, templateName, lang) {
  * Shared body of the chapter/lesson allocators: the four-rule reuse ladder, then the
  * mkdir compare-and-swap, then an immediate exclusive claim. See resolveChapterRunDir.
  */
-function resolveUnitRunDir({ parentDir, prefix, seqs, matchesCorpus, claimKey, label, deps = {} }) {
+function resolveUnitRunDir({
+  parentDir,
+  prefix,
+  seqs,
+  matchesCorpus,
+  claimKey,
+  label,
+  firstSeq = 0,
+  deps = {},
+}) {
   const { liveness = claimLiveness } = deps;
   const dirFor = (seq) => join(parentDir, `${prefix}-${seq}`);
 
@@ -378,7 +394,7 @@ function resolveUnitRunDir({ parentDir, prefix, seqs, matchesCorpus, claimKey, l
   }
 
   mkdirSync(parentDir, { recursive: true });
-  let seq = seqs.length > 0 ? Math.max(...seqs) + 1 : 0;
+  let seq = seqs.length > 0 ? Math.max(...seqs) + 1 : firstSeq;
   for (let attempt = 0; attempt < 1000; attempt++, seq++) {
     const dir = dirFor(seq);
     try {
@@ -399,6 +415,25 @@ function resolveUnitRunDir({ parentDir, prefix, seqs, matchesCorpus, claimKey, l
 }
 
 const CHAPTER_DIR_PATTERN = /^chapter-(\d+)$/;
+
+/**
+ * The folder number a book's FIRST unit gets, from `firstChapterFolder` in its `book.json`. New
+ * books number from 0 in build order, which suited Busy People Book 1 because its `chapter-0` was
+ * the front matter, so Lesson N landed in `chapter-N`. A book with no such unit sets 1 by hand so
+ * its folders still match its lesson numbers (owner decision, 2026-12-21). It only matters while
+ * the book has no folders: once one exists the next is always the highest plus one, and an
+ * existing book is never renumbered, because folder paths are in its delivered state.
+ */
+export function bookFirstChapterFolder(bookDir) {
+  const path = join(bookDir, "book.json");
+  if (!existsSync(path)) return 0;
+  try {
+    const n = JSON.parse(readFileSync(path, "utf-8")).firstChapterFolder;
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function existingChapterSeqs(bookDir) {
   if (!existsSync(bookDir)) {
@@ -448,6 +483,7 @@ export function resolveChapterRunDir(outputRoot, slug, epubHash, chapterNumber, 
     matchesCorpus: (meta) => meta?.epubHash === epubHash && meta?.chapterNumber === chapterNumber,
     claimKey: { kind: "chapter", epubHash, chapterNumber },
     label: `chapter ${chapterNumber} of "${slug}"`,
+    firstSeq: bookFirstChapterFolder(bookDir),
     deps,
   });
 }

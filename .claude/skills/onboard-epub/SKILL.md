@@ -145,6 +145,12 @@ change to code. `assertConfigSeparation` exists to keep that honest.
 concluded, and which ones you left unset and why. The unset ones matter most, because those are the
 checks that will report *unknown* on this book, and the user should know that is deliberate.
 
+**Decide where the folder numbers start.** A book's units are built into
+`output/epubs/<slug>/chapter-<seq>/`, numbered from 0 in build order. If the first unit you will
+build is Lesson 1 (no front-matter unit, unlike Busy People Book 1), set `"firstChapterFolder": 1` in
+`output/epubs/<slug>/book.json` so Lesson N lands in `chapter-N`. Deck names do not depend on it.
+It is free before the first unit is built and a migration afterwards, so settle it now.
+
 **This file is versioned and pinned.** A book's config is not a thing to iterate on casually once
 chapters have been built against it.
 

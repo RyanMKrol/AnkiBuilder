@@ -387,9 +387,10 @@ non-zero before doing anything, and `--help` prints the header comment. Flags us
 `remaster-epub`, `glyph-images` and `restore-anki-backup`. `deliver-to-anki`, `backup-anki-decks`
 and `queue-new-cards` already refused with their own code. The remaining scripts still ignore one.
 
-Fourteen scripts under `scripts/` are spent migrations: each ran once against the live decks and is
-kept as a record (its header starts `// SPENT:`). A spent one exits 1 and explains itself unless it
-is given `--i-know-this-is-spent`. `test/scripts/spentMigrations.test.js` lists them.
+A one-off migration is deleted once it has run against the live decks; git keeps it. The fourteen
+removed on 2026-12-21 are readable with `git show c3f200d:scripts/<name>.mjs`. Until a new one is
+deleted, its header starts `// SPENT:` and it exits 1 and explains itself unless it is given
+`--i-know-this-is-spent`. `test/scripts/spentMigrations.test.js` classifies every script.
 
 ### The final review: `node scripts/final-review.mjs`
 
@@ -979,7 +980,7 @@ What is built, newest last:
   word, and `reading-uncarded-kanji` (ACK) names a kanji a shipping word uses that has no card
   anywhere in the collection, which is what a word added outside the chapter build (an addition, the
   vocabulary scan) leaves behind unless its kanji are carded with it. The existing Genki chapters were done before this rule and were fixed by a one-shot backfill,
-  `scripts/backfill-reading-word-cards.mjs` (SPENT, 2026-10-18: 39 kanji cards became voiced words,
+  since removed from `scripts/` (2026-10-18: 39 kanji cards became voiced words,
   年 and 後 kept silent with both senses; 有 stays silent, since the reading a reader gave it was 有る's).
   A chapter cards every word it puts in front of the learner, wherever it appears (dialogues,
   exercises, Culture Notes too), except a word a later chapter's vocabulary list introduces, which the

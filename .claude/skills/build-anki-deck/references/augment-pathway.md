@@ -123,14 +123,14 @@ two, because a carried-over clip has already been heard in the deck it came from
 one has been heard by nobody, and only the second needs auditioning with care. Record it as you copy
 the clip: reconstructing it later is unreliable, because the audio stage renames a cached clip when
 it re-resolves it, so "the filename changed" marks cards nobody generated
-(`scripts/migrate-mark-inherited-audio.mjs` had to reconstruct it from the routing table instead).
+(the Nihongo absorption had to reconstruct it from the routing table instead).
 
 **Stamp every card with `addition: "<batch-id>"` as you append it.** That is what holds it out of the
 deck until it is reviewed, and it is never cleared afterwards, so which retrofit a card arrived in
 stays answerable for the life of the deck.
 
-`scripts/absorb-nihongo.mjs` is a worked example of all of this, kept as a spent migration for that
-reason.
+The Nihongo absorption is a worked example of all of this. Its script has been removed from
+`scripts/`, and git still has it: `git show c3f200d:scripts/absorb-nihongo.mjs`.
 
 ## 5. Hand over the ADDITIONS review
 

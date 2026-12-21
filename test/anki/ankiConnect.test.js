@@ -52,7 +52,7 @@ test("typed helpers send the right action + params", async () => {
   // watch for here: this file can only prove what we SEND, never what Anki does with it.
   //
   // The guarantee now lives where it can actually hold: the caller counts the cards in the deck and
-  // refuses if the count is not zero. See scripts/retire-nihongo-course.mjs.
+  // refuses if the count is not zero. See retire-nihongo-course.mjs in git history (c3f200d).
   await anki.deleteDecks(["Old Course"], true);
   assert.deepEqual(calls.at(-1).body.params, { decks: ["Old Course"], cardsToo: true });
 

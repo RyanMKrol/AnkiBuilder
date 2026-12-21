@@ -142,7 +142,7 @@ To list what is here: `grep '^## ' .harness/custom/docs/DECISIONS.md`
   an unpadded deck list runs 1, 10, 11, 2, 3. Padding is the only lever available.
 - **Impact:** two digits caps a book at 99 lessons before the sort breaks again, and the deck list
   reads "Lesson 01" where the book says "Lesson 1". Any collection created before this change needs
-  the one-shot `scripts/migrate-deck-numbering.mjs` (create + changeDeck + delete the empty
+  the one-shot `migrate-deck-numbering.mjs`, since deleted (create + changeDeck + delete the empty
   original, since AnkiConnect has no rename action), or delivery will file new cards in the padded
   deck while old cards sit in the unpadded one.
 - **Status:** open
@@ -455,7 +455,7 @@ To list what is here: `grep '^## ' .harness/custom/docs/DECISIONS.md`
   citation form ahead of the lesson that explains the concept means meeting a form before its
   explanation, and gathering them into Lesson 15 (the one lesson that does teach it) piled that lesson
   with verbs whose own lesson was chapters earlier. It was applied by the spent migration
-  `scripts/add-verb-forms-family.mjs`; see `docs/designs/verb-forms-family-2026-09.md`
+  `add-verb-forms-family.mjs` (since deleted); see `docs/designs/verb-forms-family-2026-09.md`
   for the batch and the reversal, and the "Card every verb form the source teaches, and none it does
   not" rule in `card-authoring-rules.md`. The three-verb miss has no such defence and is simply open.
 - **Impact:** a learner through Lesson 16 can say たべます and not たべる for most verbs, which is the
@@ -588,7 +588,7 @@ per-source boolean should become an explicit per-source table.
 - **Status:** open
 - **When to revisit:** if a script ever runs unattended alongside a build. The cross-lesson note pass
   is the one to watch: it reads every sibling lesson's `cards.json`, so running the whole-book form of
-  `scripts/enhance-card-notes.mjs` while a lesson is being prepared reads that lesson mid-flight.
+  `enhance-card-notes.mjs` (since deleted) while a lesson is being prepared reads that lesson mid-flight.
 
 ## Every clip is stored twice
 
@@ -620,26 +620,20 @@ per-source boolean should become an explicit per-source table.
   nothing to put in a prompt, no check that could catch it, no code comment that would be read. None
   of the 138 open entries was that, which is why it went.
 
-## A spent migration stays in `scripts/`, marked, rather than moving
+## A spent migration is deleted, not kept
 
-- **What was decided:** a one-off migration that has already run against the live decks keeps a
-  `// SPENT: <date>` header saying not to run it, and stays where it is.
-  `test/scripts/spentMigrations.test.js` requires every `.mjs` in `scripts/` to be classified as
-  either a standing tool or a spent migration, so a new script makes the suite red until someone
-  says which it is.
-- **Why:** moving them to `scripts/migrations/` would break every doc reference and every
-  muscle-memory path, for a distinction that only has to be visible at the top of the file.
-- **The spent ones**, named here so they stay discoverable from a document rather than only from a
-  test array: `absorb-nihongo.mjs`, `migrate-nihongo-absorption.mjs`,
-  `migrate-absorption-to-additions.mjs`, `migrate-reading-to-ttstext.mjs`,
-  `backfill-audio-text-hash.mjs`, `add-verb-forms-family.mjs`, `enhance-card-notes.mjs`,
-  `strip-restatement-notes.mjs`, `split-front-hint.mjs`, `jumble-number-runs.mjs`.
-- **A spent one also refuses to run** (2026-12-20). Its first import is `src/cli/refuseSpent.js`,
-  which exits 1 with an explanation unless `--i-know-this-is-spent` is passed. The header alone
-  stopped nobody: several of these write by default, and two change the live Anki collection when
-  run with no arguments. The same test checks the import from source.
-- **What would reopen it:** `scripts/` growing large enough that the two kinds are hard to tell
-  apart by eye, at which point the folder split becomes worth its cost.
+- **What was decided (2026-12-21, owner):** once a one-off migration has run against the live decks,
+  delete it. Git is the record: the fourteen deleted that day are all readable at
+  `git show c3f200d:scripts/<name>.mjs`, and the docs that use one as a worked example say so.
+- **Until it is deleted** it carries a `// SPENT: <date>` header, and its first import is
+  `src/cli/refuseSpent.js`, which exits 1 unless `--i-know-this-is-spent` is passed.
+  `test/scripts/spentMigrations.test.js` still requires every `.mjs` in `scripts/` to be classified
+  as a standing tool or a spent migration.
+- **Why:** this replaced "a spent migration stays in `scripts/`, marked" (2026-08). Fourteen of them
+  sat beside the standing tools, about a quarter of `scripts/`, so finding the tool you need meant
+  reading past them, and keeping them runnable cost a guard module and a test.
+- **What would reopen it:** a migration that has to be re-run on data restored from an old backup
+  often enough that fetching it from git becomes a real cost.
 
 ## A Japanese reading collection cards its kana words once, in one kana deck
 

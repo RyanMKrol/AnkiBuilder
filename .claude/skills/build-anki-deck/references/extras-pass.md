@@ -451,9 +451,10 @@ matters, because three separate guards stand between you and a signed-off unit t
    from the corpus schema's own fields, or `corpus-drift` reports it.
 5. **`npm run validate:decks`, then `finalize-extras`,** then both gates as usual.
 
-`scripts/absorb-nihongo.mjs` is a worked example of all of this: a spent migration that folded a
-retired course and two PDFs of class notes into fifteen delivered extras units at once. Read it if
-you are about to do something similar.
+The Nihongo absorption is a worked example of all of this: a one-off migration that folded a
+retired course and two PDFs of class notes into fifteen delivered extras units at once. It has been
+removed from `scripts/`; read it from git (`git show c3f200d:scripts/absorb-nihongo.mjs`) if you are about to do something
+similar.
 
 **Cross-check the result afterwards, because these failures are silent.**
 `scripts/absorption-crosscheck.mjs` is the pass written for the Nihongo absorption, and its shape is

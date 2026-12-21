@@ -2,7 +2,7 @@
 // into a run directory's corpus.json, then chain into `prepare` unless told not to.
 // Moved verbatim from src/cli/index.js when the CLI was split per command.
 import { existsSync, readFileSync } from "fs";
-import { join, resolve } from "path";
+import { dirname, join, resolve } from "path";
 import { withClaim } from "../runClaim.js";
 import { assertSpeakingSourceBook } from "../../remaster/speakingSource.js";
 import { validateCorpus, projectCorpusItem, isKnownProvenanceField } from "../../model/index.js";
@@ -16,6 +16,8 @@ import { bookConventionsPath } from "../../corpus/epubLibrary.js";
 import { isRetiredCollection, loadBookMarker } from "../outputPaths.js";
 import { BOOK_CONVENTIONS_PROMPT_PATH } from "../../corpus/epubBookConventions.js";
 import { promptDriftWarning } from "../../corpus/artifactMeta.js";
+import { loadSeriesItems } from "../../cards/earlierUnits.js";
+import { earlierVolumes } from "../../cards/series.js";
 
 // A RETIRED collection is not a build target. Its Anki deck was deliberately removed and its cards
 // are kept only as the record of what it held, so a unit assembled into it can never ship: `deliver`
@@ -532,6 +534,11 @@ async function assembleIntoRunDir(flags, ctx, runDir) {
           );
 
     // The one thing v2 changes about an EPUB build: how a chapter becomes candidate items.
+    // Read before anything is spent: a series that cannot be followed stops the build here.
+    const volumes = earlierVolumes(dirname(resolve(runDir)));
+    for (const { title } of volumes) {
+      ctx.log(`series: this book follows "${title}", so what that book teaches counts as learned`);
+    }
     // Everything below this line is the same work in the same order for either extraction.
     corpus = usePhaseExtraction(flags)
       ? ctx.extractBaseCorpus({
@@ -560,7 +567,11 @@ async function assembleIntoRunDir(flags, ctx, runDir) {
 
     const backward = ctx.dedupBackward(
       corpus.items,
-      ctx.loadPriorChapterItems(epubHash, chapterNumber),
+      // The volumes a series puts before this book, then this book's own signed-off chapters.
+      [
+        ...loadSeriesItems(dirname(resolve(runDir)), { baseOnly: true }),
+        ...ctx.loadPriorChapterItems(epubHash, chapterNumber),
+      ],
       {
         // Candidates here still carry editorial spaces / trailing 。 (display normalization runs
         // later), while the stored library is post-normalization — the dedup normalizes both sides.
@@ -585,6 +596,7 @@ async function assembleIntoRunDir(flags, ctx, runDir) {
       chapterNumber: lastChapterNumber,
       targetLanguage: flags.lang,
       bookConventions,
+      earlierVolumes: volumes,
       log: ctx.log,
     });
     recordPass(

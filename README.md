@@ -436,7 +436,8 @@ Three things make it a gate rather than a wall of text:
   today is one of the first two, and that is a rule, not an accident: **collections are isolated**
   (see CLAUDE.md). Two decks built from two different sources are two separate products, and nothing
   compares them. A `workspace` check may walk the whole tree to apply per-collection logic; it must
-  never read a second collection's cards to answer its question.
+  never read a second collection's cards to answer its question. The one exception is a declared
+  series: see `src/cards/series.js`.
 - **Three tiers.** `FAIL` blocks. `ACK` blocks only while instances are _unreviewed_. An instance is
   acknowledged with `preflight --accept`, recorded in the collection's own tracked
   `.preflight-accepted.json`, and still reported afterwards as a standing count. `INFO` never affects

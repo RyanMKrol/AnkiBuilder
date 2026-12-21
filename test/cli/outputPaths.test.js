@@ -915,3 +915,20 @@ test("materializeBookInOutput preserves a hand-set newCardsPerLesson when it ref
     assert.strictEqual(collectionNewPerLesson(dir), 60);
   });
 });
+
+test("materializeBookInOutput preserves a hand-set series when it refreshes the marker", () => {
+  // Dropped, the next chapter would be built as if its learner had never opened the earlier volume,
+  // and nothing in the output would say so.
+  withTempDirs(({ outputRoot, libraryHomeDir, sourceDir }) => {
+    const { epubPath, epubHash } = registerFixtureEpub(sourceDir, libraryHomeDir, "Volume Two");
+    const slug = resolveBookSlug(outputRoot, epubPath, epubHash, { libraryHomeDir });
+    const dir = join(outputRoot, "epubs", slug);
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "ja");
+    assert.ok(!("series" in loadBookMarker(dir)), "never invented");
+
+    const series = { follows: "volume-one" };
+    writeFileSync(join(dir, "book.json"), JSON.stringify({ ...loadBookMarker(dir), series }));
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "ja");
+    assert.deepStrictEqual(loadBookMarker(dir).series, series);
+  });
+});

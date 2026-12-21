@@ -2,6 +2,7 @@ import { defineCheck } from "../registry.js";
 import { unitChapterNumber } from "../units.js";
 import { parseUnitDir } from "../../model/unitDir.js";
 import { missingCarriedForms } from "../../cards/carriedForms.js";
+import { loadSeriesItems } from "../../cards/earlierUnits.js";
 
 /**
  * Verbs that never got a form the book had already taught (src/cards/carriedForms.js): the
@@ -22,7 +23,7 @@ export const carriedFormsCheck = defineCheck({
   title: "carried forms",
   scope: "collection",
   tier: "ACK",
-  run({ units }) {
+  run({ collection, units }) {
     const ordered = units
       .map((unit) => ({ unit, number: unitChapterNumber(unit.meta) }))
       .filter((u) => u.number !== null)
@@ -33,12 +34,15 @@ export const carriedFormsCheck = defineCheck({
     });
     if (bases.length === 0) return { skipped: "no base units carry a chapter number" };
 
+    // A form an earlier volume taught is owed from this book's first lesson (src/cards/series.js).
+    const seriesItems = loadSeriesItems(collection.dir);
     const findings = [];
     let unconfigured = 0;
     for (const { unit, number } of bases) {
-      const priorItems = ordered
-        .filter((u) => u.number < number)
-        .flatMap((u) => u.unit.items ?? []);
+      const priorItems = [
+        ...seriesItems,
+        ...ordered.filter((u) => u.number < number).flatMap((u) => u.unit.items ?? []),
+      ];
       // A form carded in a LATER lesson is still in the deck: the learner has it, just not where the
       // rule would have put it, so it is not reported.
       const laterItems = ordered

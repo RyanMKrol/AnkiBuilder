@@ -1472,7 +1472,25 @@ still checks it. The filter keeps dead decks out of a whole-root sweep, not out 
 Every check reads ONE collection. **Collections are isolated:** two decks built from two different
 sources are separate products, and preflight never compares them, cues one against the other, or
 reports them in reference to each other. Cross-referencing WITHIN a collection (a book's lessons and
-its extras) is unchanged and is the whole point of the duplicate and collision checks.
+its extras) is unchanged and is the whole point of the duplicate and collision checks. The one
+exception is a declared series, below.
+
+### A book that follows another book
+
+When a book is the next volume of one that already has a deck, say so before its first chapter is
+built. Add this to `output/epubs/<slug>/book.json` of the LATER book, naming the earlier book's
+folder:
+
+```json
+"series": { "follows": "japanese-for-busy-people-book-1-kana" }
+```
+
+Everything the earlier book's deck teaches then counts as already learned. `assemble` prints a
+`series:` line and `build-extras --dry` prints one too, so check for it: without the declaration
+nearly every sentence in the new book looks as if it uses untaught words, and the authors drop them.
+Repeats of an earlier book's cards arrive at the review flagged, with the book and lesson named, and
+are never removed for you. The two decks stay separate in every other way. Preflight's `series` check
+fails if the named book is missing, teaches another language, or is a reading deck.
 
 Run it at the end of a build, before you post the link, and run `npm run check` before a deliver.
 

@@ -26,6 +26,7 @@ import { ROLES } from "../src/agents/roles.js";
 import { assertSpeakingSourceHash } from "../src/remaster/speakingSource.js";
 import { assertCollectionKind } from "../src/cli/outputPaths.js";
 import { loadEarlierUnitItems, loadEarlierTaughtItems } from "../src/cards/earlierUnits.js";
+import { earlierVolumes } from "../src/cards/series.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const argv = process.argv.slice(2);
@@ -115,6 +116,9 @@ console.log(
     thisNumber === Infinity ? "?" : thisNumber
   }`,
 );
+for (const { title } of earlierVolumes(collection)) {
+  console.log(`series:  that includes everything "${title}" teaches`);
+}
 console.log(`chapter: ${chapterFilePath}`);
 
 if (reentry.action === "clean") {

@@ -15,6 +15,10 @@ Two independent reasons make an item worth flagging:
 
 Use this as grounding for the book's own teaching order and level progression alongside the index.
 
+## What the learner already knows
+
+{{EARLIER_BOOKS}}
+
 ## Input Format
 
 The candidate items are a JSON array of objects, one per item already extracted from chapter {{CHAPTER_NUMBER}}:

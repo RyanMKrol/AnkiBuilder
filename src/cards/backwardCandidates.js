@@ -150,6 +150,12 @@ const REASON_RANK = {
   [MATCH_REASON.GLOSS]: 2,
 };
 
+/** Where a prior card lives. From an earlier volume, the label: both books have a chapter-4. */
+export function priorUnitName(prior) {
+  if (prior.__series) return prior.__chapterLabel;
+  return prior.__unit ?? prior.__chapterLabel ?? "an earlier unit";
+}
+
 /** The candidates as the compact shape the prompt sends. */
 export function describeCandidatesForPrompt(candidates) {
   return candidates.map((candidate, index) => ({
@@ -163,7 +169,7 @@ export function describeCandidatesForPrompt(candidates) {
       .sort((a, b) => REASON_RANK[a.reason] - REASON_RANK[b.reason])
       .slice(0, MAX_MATCHES_SHOWN)
       .map(({ prior, reason }) => ({
-        unit: prior.__unit ?? prior.__chapterLabel ?? "an earlier unit",
+        unit: priorUnitName(prior),
         target: prior.target ?? null,
         english: prior.english ?? null,
         noticed: reason,

@@ -180,7 +180,7 @@ export function findUntaughtWords(collectionDir, units) {
       // Verbs are found by their endings instead, because the "seen inside an earlier card" rule
       // above is what let おきます ("get up") through: its おき sits inside おおきい ("big").
       // src/cards/uncardedVerbs.js.
-      const others = taughtItems.filter((item) => item.id !== card.id);
+      const others = taughtItems.filter((item) => item.__series || item.id !== card.id);
       for (const verb of uncardedVerbs(sentence, others, languageCode) ?? []) {
         if (!words.some((word) => verb.includes(word) || word.includes(verb))) words.push(verb);
       }

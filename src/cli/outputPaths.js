@@ -194,6 +194,9 @@ export function materializeBookInOutput(
   // How many new cards the dashboard's queue button tops a lesson up to each day
   // (collectionNewPerLesson). Set by hand, so carried forward like `deckName`.
   let newCardsPerLesson;
+  // The book this one follows (src/cards/series.js), declared by hand. Dropping it would build the
+  // next chapter as if its learner had never opened the earlier volume.
+  let series;
   // The title too. It starts as the EPUB's own <dc:title>, which for a converted book runs to
   // "GENKI: An Integrated Course … [Third Edition] 初級日本語げんき[第3版] (everything)", and the
   // owner shortens it by hand in book.json. Re-read from the EPUB on every run, that edit lasted
@@ -213,6 +216,7 @@ export function materializeBookInOutput(
       if (existing.retired === true) retired = true;
       if (typeof existing.deckName === "string") deckName = existing.deckName;
       if (existing.newCardsPerLesson !== undefined) newCardsPerLesson = existing.newCardsPerLesson;
+      if (existing.series !== undefined) series = existing.series;
       if (typeof existing.title === "string" && existing.title.trim()) title = existing.title;
       if (typeof existing.targetLanguage === "string" && existing.targetLanguage.trim()) {
         declaredLanguage = existing.targetLanguage;
@@ -239,6 +243,7 @@ export function materializeBookInOutput(
         ...(requestedKind !== SPEAKING_LISTENING ? { deckKind: requestedKind } : {}),
         ...(deckName ? { deckName } : {}),
         ...(newCardsPerLesson !== undefined ? { newCardsPerLesson } : {}),
+        ...(series !== undefined ? { series } : {}),
         ...(retired ? { retired: true } : {}),
       },
       null,

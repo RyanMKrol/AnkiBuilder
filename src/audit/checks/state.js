@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
+import { earlierVolumes } from "../../cards/series.js";
 import { defineCheck } from "../registry.js";
 import { collectionState, unitState } from "../state.js";
 import { drillPassExpected } from "../../cards/readiness.js";
@@ -98,6 +99,29 @@ export const readinessExemptionsCheck = defineCheck({
         ? `${exempt.length} readiness exemption(s), ${degraded.length} degraded`
         : "every done unit records its passes",
     };
+  },
+});
+
+/**
+ * A book's `series` declaration can be followed (src/cards/series.js).
+ *
+ * FAIL because the build refuses one that cannot, and this says so before a build is started. It
+ * reads the earlier volume's manifest and none of its cards.
+ */
+export const seriesMarkerCheck = defineCheck({
+  id: "series-marker",
+  title: "series",
+  scope: "collection",
+  tier: "FAIL",
+  appliesTo: (collection) => collection.kind === "epub",
+  run({ collection }) {
+    try {
+      const volumes = earlierVolumes(collection.dir);
+      if (volumes.length === 0) return { skipped: "this book declares no series" };
+      return { findings: [], summary: `follows ${volumes.map((v) => v.title).join(", then ")}` };
+    } catch (error) {
+      return { findings: [{ key: "series", message: error.message }] };
+    }
   },
 });
 

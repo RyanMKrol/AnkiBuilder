@@ -203,3 +203,45 @@ test("state: a delivered collection says so, and says which units are live", () 
     cleanup();
   }
 });
+
+test("series: a declaration that can be followed passes, one that cannot is a FAIL", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    const marker = { title: "Volume One", targetLanguage: "ja" };
+    writeMarker(root, "epubs/one", "book.json", marker);
+    writeMarker(root, "epubs/two", "book.json", { ...marker, series: { follows: "one" } });
+    writeMarker(root, "epubs/lost", "book.json", { ...marker, series: { follows: "nowhere" } });
+    const found = findings(runOnly(root, "series-marker"));
+    assert.equal(found.length, 1);
+    assert.match(found[0].message, /lost\/book\.json .*no book "nowhere"/);
+  } finally {
+    cleanup();
+  }
+});
+
+test("carried forms: a form the earlier volume taught is owed from this book's first lesson", () => {
+  const { root, cleanup } = makeOutputRoot();
+  try {
+    writeUnit(root, "epubs/one/chapter-1", {
+      meta: { chapterNumber: 9 },
+      items: [
+        card("tabemasu", { target: "たべます", english: "To eat" }),
+        card("taberu", { target: "たべる", english: "To eat (dictionary form)" }),
+      ],
+    });
+    writeUnit(root, "epubs/two/chapter-1", {
+      meta: { chapterNumber: 3 },
+      items: [card("nomimasu", { target: "のみます", english: "To drink" })],
+    });
+    writeMarker(root, "epubs/one", "book.json", { title: "Volume One", targetLanguage: "ja" });
+    const two = { title: "Volume Two", targetLanguage: "ja" };
+    writeMarker(root, "epubs/two", "book.json", two);
+    const owed = () =>
+      findings(runOnly(root, "carried-forms")).filter((f) => f.key.includes("nomimasu"));
+    assert.equal(owed().length, 0, "alone, no form has been taught");
+    writeMarker(root, "epubs/two", "book.json", { ...two, series: { follows: "one" } });
+    assert.equal(owed().length, 1);
+  } finally {
+    cleanup();
+  }
+});

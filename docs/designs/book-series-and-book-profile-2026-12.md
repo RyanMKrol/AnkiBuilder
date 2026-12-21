@@ -1,8 +1,9 @@
 # Book series, and prompts that fit any book (December 2026)
 
 Two owner requests from 2026-12-21, scoped together because both decide how Busy People Book 2 is
-built. The first, a series, is built on the branch `feat/book-series`. The second, prompts that do
-not assume one book, is measured here and proposed, not built.
+built. Both are built: the series on `feat/book-series`, merged 2026-12-21 with Book 2 declared to
+follow Book 1, and the book profile and the kanji rule below, approved by the owner on 2026-12-21
+and built the same day.
 
 ## Part 1: a book can follow another book
 

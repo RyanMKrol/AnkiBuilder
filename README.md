@@ -917,7 +917,7 @@ What is built, newest last:
       phase 2 authors' vocabulary, the backward and forward flags, the carried verb forms, and the
       `untaught-words` and `carried-forms` checks. It runs one way, chains for a third volume, and is
       refused when it cannot be followed (`src/cards/series.js`, the `series-marker` check). The
-      decks stay separate.
+      decks stay separate. Busy People Book 2 follows Book 1 (declared 2026-12-21).
 - [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
       Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
       "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).

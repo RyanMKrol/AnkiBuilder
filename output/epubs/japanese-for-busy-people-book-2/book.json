@@ -4,5 +4,8 @@
   "epubHash": "0ed6200707690119",
   "targetLanguage": "ja",
   "guidNamespace": "japanese-for-busy-people-book-2",
-  "newCardsPerLesson": 60
+  "newCardsPerLesson": 60,
+  "series": {
+    "follows": "japanese-for-busy-people-book-1-kana"
+  }
 }

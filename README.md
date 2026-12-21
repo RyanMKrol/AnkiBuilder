@@ -925,6 +925,11 @@ What is built, newest last:
       with no front-matter unit keeps Lesson N in `chapter-N` (`bookFirstChapterFolder`,
       `src/cli/outputPaths.js`). It only applies before the first folder exists. Busy People Book 2
       sets it.
+- [x] Kanji as the book prints it (2026-12-21). `docs/card-rules-shared.md` tells every card-writing
+      pass to write the target as printed and put a printed reading in `ttsText`, with no furigana on
+      the card; before, only the v1 prompt said so. The taught-word check (`findUnteachable`,
+      `src/agents/extrasVocabulary.js`) also compares a card's `ttsText`, so 友だち is not reported
+      as untaught where ともだち was taught. Busy People Book 2 needs this from Lesson 2.
 - [x] Gate 1 is handed over by one command (2026-12-21). `node scripts/finalize-base.mjs <unit>`
       runs the chapter outline, the image list, the vocabulary diff, the adversary learnings, the
       base final review, validate and preflight in order, and prints the review link only if every

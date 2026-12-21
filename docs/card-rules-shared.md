@@ -122,6 +122,13 @@ added to separate parts of a word, and no sentence-final punctuation the languag
 a card. Pronunciation and TTS text are separate fields with their own rules, and neither is ever
 rendered on a card.
 
+**Write a word the way the source prints it, and put a printed reading in the TTS text.** Where
+the source prints a reading beside or above a word, the target is the word as printed and the reading
+goes in the TTS text, with the whole sentence in its spoken form. Never merge the two into one
+string, and never show the reading on the card. Do not change the script the source chose: a word it
+prints phonetically stays phonetic, and a word it prints in characters stays in characters, even when
+an earlier lesson taught it the other way.
+
 **When a source sorts inflected forms into classes, name the class in the note.** A note giving
 only the change teaches one word; naming the class teaches the learner to inflect the next one
 alone. Use the source's own class names, and never promote a form the source marks as an exception

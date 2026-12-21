@@ -43,36 +43,47 @@ export function findUnteachable(items, taught, { languageCode, maxResidue = 2 } 
 
   for (const item of items ?? []) {
     if (typeof item?.target !== "string" || !item.target.trim()) continue;
-    const sentence = normalizeDisplayText(item.target.trim(), languageCode);
-    const covered = new Array(sentence.length).fill(false);
-
-    for (const form of forms) {
-      let from = 0;
-      for (;;) {
-        const at = sentence.indexOf(form, from);
-        if (at === -1) break;
-        for (let i = at; i < at + form.length; i++) covered[i] = true;
-        from = at + 1;
-      }
+    const written = coverage(item.target, forms, languageCode);
+    if (written.residue.length <= maxResidue) continue;
+    // A target written as the book prints it can use kanji for a word an earlier card taught in kana
+    // (友だち, taught as ともだち), and its reading is in `ttsText` (docs/card-rules-shared.md). So a
+    // sentence whose READING is covered is not untaught. The finding still quotes the written form,
+    // which is what the reviewer sees on the card.
+    if (typeof item.ttsText === "string" && item.ttsText.trim()) {
+      const spoken = coverage(item.ttsText, forms, languageCode);
+      if (spoken.residue.length <= maxResidue) continue;
     }
-
-    const residue = [...sentence].filter((_, i) => !covered[i]).join("");
-    if (residue.length > maxResidue) {
-      // `runs` keeps the residue's contiguous pieces apart, so a caller can ask about one word at a
-      // time (is THIS piece glossed in the note?) instead of a string that joins two of them.
-      const runs = [];
-      let run = "";
-      for (let i = 0; i < sentence.length; i++) {
-        if (covered[i]) {
-          if (run) runs.push(run);
-          run = "";
-        } else run += sentence[i];
-      }
-      if (run) runs.push(run);
-      findings.push({ id: item.id, target: item.target, residue, runs });
-    }
+    findings.push({ id: item.id, target: item.target, ...written });
   }
   return findings;
+}
+
+// Walk the text and mark every character a taught form accounts for. `runs` keeps the residue's
+// contiguous pieces apart, so a caller can ask about one word at a time (is THIS piece glossed in the
+// note?) instead of a string that joins two of them.
+function coverage(text, forms, languageCode) {
+  const sentence = normalizeDisplayText(text.trim(), languageCode);
+  const covered = new Array(sentence.length).fill(false);
+  for (const form of forms) {
+    let from = 0;
+    for (;;) {
+      const at = sentence.indexOf(form, from);
+      if (at === -1) break;
+      for (let i = at; i < at + form.length; i++) covered[i] = true;
+      from = at + 1;
+    }
+  }
+  const residue = [...sentence].filter((_, i) => !covered[i]).join("");
+  const runs = [];
+  let run = "";
+  for (let i = 0; i < sentence.length; i++) {
+    if (covered[i]) {
+      if (run) runs.push(run);
+      run = "";
+    } else run += sentence[i];
+  }
+  if (run) runs.push(run);
+  return { residue, runs };
 }
 
 /** A compact vocabulary list for a prompt: the forms, without the card machinery around them. */

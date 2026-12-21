@@ -93,7 +93,12 @@ function resultLines(result, { verbose }) {
       lines.push(
         `  ${mark} ${label}${result.unreviewed.length} UNREVIEWED of ${result.findings.length} [ACK]`,
       );
-      for (const finding of result.unreviewed) lines.push(`      ${finding.message}`);
+      for (const finding of result.unreviewed) {
+        lines.push(`      ${finding.message}`);
+        if (finding.acceptedAs) {
+          lines.push(`        changed since it was accepted as: ${finding.acceptedAs.message}`);
+        }
+      }
       lines.push(`      accept these with:  ${acceptCommand(result)}`);
     } else if (result.findings.length) {
       lines.push(`  ✓ ${label}${result.findings.length} finding(s), all acknowledged [ACK]`);

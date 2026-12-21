@@ -59,17 +59,41 @@ export function readAccepted(dir) {
   };
 }
 
-/** True when this check's finding key has been explicitly acknowledged for this directory. */
-export function isAccepted(record, checkId, key) {
-  return Boolean(record?.accepted?.[checkId]?.[key]);
+/**
+ * True when this check's finding has been explicitly acknowledged for this directory, AS IT READS
+ * NOW.
+ *
+ * An acceptance is keyed by check and card, so on its own it outlives a rewrite of the card: in
+ * Japan Trip Phrases a finding accepted for この機械の使い方がわかりません was rewritten to
+ * これはどうやって使いますか, and the new card's finding showed as already accepted. So the entry's
+ * stored `message` is compared too, and a finding whose message has changed since it was accepted
+ * is unreviewed again (owner decision, 2026-12-21). An entry with no stored message predates the
+ * field and still matches by key alone. `message` undefined means the caller is asking about the
+ * key only.
+ */
+export function isAccepted(record, checkId, key, message) {
+  const entry = record?.accepted?.[checkId]?.[key];
+  if (!entry) return false;
+  return !acceptanceChanged(entry, message);
+}
+
+/** The accepted entry for a finding whose message no longer matches it, or null. */
+export function changedAcceptance(record, checkId, key, message) {
+  const entry = record?.accepted?.[checkId]?.[key];
+  return entry && acceptanceChanged(entry, message) ? entry : null;
+}
+
+function acceptanceChanged(entry, message) {
+  return typeof entry.message === "string" && message !== undefined && entry.message !== message;
 }
 
 /**
  * Records acknowledgements for one directory and writes the file.
  *
- * `entries` is `[{ checkId, key, message }]`. Re-accepting an already-accepted key keeps the
- * ORIGINAL timestamp, so the file records when a decision was first made rather than when preflight
- * was last run with `--accept`. Returns `{ path, added }`.
+ * `entries` is `[{ checkId, key, message }]`. Re-accepting an already-accepted key with the same
+ * message keeps the ORIGINAL timestamp, so the file records when a decision was first made rather
+ * than when preflight was last run with `--accept`. Re-accepting one whose message has changed is
+ * a new decision about new content, so it replaces the entry. Returns `{ path, added }`.
  */
 export function writeAccepted(dir, entries, { note = null, now = () => new Date() } = {}) {
   const record = readAccepted(dir);
@@ -78,7 +102,7 @@ export function writeAccepted(dir, entries, { note = null, now = () => new Date(
 
   for (const { checkId, key, message } of entries) {
     const forCheck = (record.accepted[checkId] ||= {});
-    if (forCheck[key]) continue;
+    if (forCheck[key] && !acceptanceChanged(forCheck[key], message ?? null)) continue;
     forCheck[key] = { at, message: message ?? null, ...(note ? { note } : {}) };
     added++;
   }

@@ -76,8 +76,12 @@ this pass exists is that they must not be.
   "teach" narrows what the learner is taught and nothing downstream can restore the half you dropped.
 - **Do not invent a gloss you cannot support.** Where the table gives the word but no meaning, supply
   your best English, set `"uncertain": true`, and say so in `reviewNote`.
-- **Leave placeholders alone.** A bare morpheme printed with `〜` is a real entry; keep the `〜` and
-  do not resolve it into a word the book did not print.
+- **A morpheme printed with `〜` is a real entry, but the `〜` never goes in `target`.** A card's
+  front is something a person can say, and `〜ましょう` is not (the shared rules forbid a schematic
+  pattern, and the `placeholder-target` check fails one). Card the bare word when it stands on its
+  own, such as `さん` for `〜さん`, or a complete example the book itself prints, such as `おかし` for
+  `お〜`. Do not invent a word the book did not print, and keep the book's `〜` form in `note` so
+  the reviewer can see what the table taught.
 
 ## What NOT to extract
 

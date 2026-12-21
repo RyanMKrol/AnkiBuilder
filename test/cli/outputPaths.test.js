@@ -20,6 +20,7 @@ import {
   resolveBookEpubPath,
   isRetiredCollection,
   collectionNewPerLesson,
+  bookFirstChapterFolder,
 } from "../../src/cli/outputPaths.js";
 import { withClaim, readClaim } from "../../src/cli/runClaim.js";
 import { buildFixtureEpub } from "../support/epubFixtures.js";
@@ -364,6 +365,45 @@ test("resolveChapterRunDir() allocates chapter-0 when no chapters exist yet", ()
   withTempDirs(({ outputRoot }) => {
     const runDir = resolveChapterRunDir(outputRoot, "my-book", "hash-a", 1);
     assert.equal(runDir, join(outputRoot, "epubs", "my-book", "chapter-0"));
+  });
+});
+
+test("resolveChapterRunDir() starts a new book at its firstChapterFolder", () => {
+  // Busy People Book 2 has no front-matter unit, so its Lesson 1 belongs in chapter-1.
+  withTempDirs(({ outputRoot }) => {
+    const bookDir = join(outputRoot, "epubs", "my-book");
+    mkdirSync(bookDir, { recursive: true });
+    writeFileSync(join(bookDir, "book.json"), JSON.stringify({ firstChapterFolder: 1 }));
+    assert.equal(
+      resolveChapterRunDir(outputRoot, "my-book", "hash-a", 3),
+      join(bookDir, "chapter-1"),
+    );
+  });
+});
+
+test("firstChapterFolder never renumbers a book that already has a folder", () => {
+  withTempDirs(({ outputRoot }) => {
+    const bookDir = join(outputRoot, "epubs", "my-book");
+    writeChapterCorpus(bookDir, 0, { epubHash: "hash-a", chapterNumber: 14 });
+    writeFileSync(join(bookDir, "book.json"), JSON.stringify({ firstChapterFolder: 5 }));
+    assert.equal(
+      resolveChapterRunDir(outputRoot, "my-book", "hash-a", 15),
+      join(bookDir, "chapter-1"),
+    );
+  });
+});
+
+test("bookFirstChapterFolder() falls back to 0 for a missing, unreadable or invalid value", () => {
+  withTempDirs(({ outputRoot }) => {
+    const bookDir = join(outputRoot, "epubs", "my-book");
+    assert.equal(bookFirstChapterFolder(bookDir), 0);
+    mkdirSync(bookDir, { recursive: true });
+    writeFileSync(join(bookDir, "book.json"), "{not json");
+    assert.equal(bookFirstChapterFolder(bookDir), 0);
+    writeFileSync(join(bookDir, "book.json"), JSON.stringify({ firstChapterFolder: -1 }));
+    assert.equal(bookFirstChapterFolder(bookDir), 0);
+    writeFileSync(join(bookDir, "book.json"), JSON.stringify({ firstChapterFolder: 1 }));
+    assert.equal(bookFirstChapterFolder(bookDir), 1);
   });
 });
 
@@ -930,5 +970,22 @@ test("materializeBookInOutput preserves a hand-set series when it refreshes the 
     writeFileSync(join(dir, "book.json"), JSON.stringify({ ...loadBookMarker(dir), series }));
     materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "ja");
     assert.deepStrictEqual(loadBookMarker(dir).series, series);
+  });
+});
+
+test("materializeBookInOutput preserves a hand-set firstChapterFolder when it refreshes the marker", () => {
+  withTempDirs(({ outputRoot, libraryHomeDir, sourceDir }) => {
+    const { epubPath, epubHash } = registerFixtureEpub(sourceDir, libraryHomeDir, "Volume Two");
+    const slug = resolveBookSlug(outputRoot, epubPath, epubHash, { libraryHomeDir });
+    const dir = join(outputRoot, "epubs", slug);
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "ja");
+    assert.ok(!("firstChapterFolder" in loadBookMarker(dir)), "never invented");
+
+    writeFileSync(
+      join(dir, "book.json"),
+      JSON.stringify({ ...loadBookMarker(dir), firstChapterFolder: 1 }),
+    );
+    materializeBookInOutput(outputRoot, slug, epubPath, epubHash, "ja");
+    assert.strictEqual(loadBookMarker(dir).firstChapterFolder, 1);
   });
 });

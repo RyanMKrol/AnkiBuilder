@@ -7,5 +7,6 @@
   "newCardsPerLesson": 60,
   "series": {
     "follows": "japanese-for-busy-people-book-1-kana"
-  }
+  },
+  "firstChapterFolder": 1
 }

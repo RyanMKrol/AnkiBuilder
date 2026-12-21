@@ -923,6 +923,10 @@ What is built, newest last:
       with no front-matter unit keeps Lesson N in `chapter-N` (`bookFirstChapterFolder`,
       `src/cli/outputPaths.js`). It only applies before the first folder exists. Busy People Book 2
       sets it.
+- [x] Phase 1 no longer makes pattern cards (2026-12-21). The table specialist and the chapter
+      reader were told to keep a `〜` in a target, which the shared rules forbid and the
+      `placeholder-target` check fails; six such cards in chapters 18 to 20 were cut by hand. Both
+      prompts now card the bare word (`さん`) or a complete example the book prints.
 - [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
       Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
       "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).

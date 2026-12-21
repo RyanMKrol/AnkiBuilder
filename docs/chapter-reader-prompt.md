@@ -83,7 +83,10 @@ far better than a silent gap.
 
 ## What counts as vocabulary here
 
-- Single words and bound morphemes (`お〜`, `〜さん`), as the book prints them.
+- Single words and bound morphemes (`お〜`, `〜さん`). A `〜` never goes in `target`: card the bare
+  word when it stands on its own (`さん`), or a complete example the chapter prints (`おかし` for
+  `お〜`), and keep the book's `〜` form in `note`. A schematic pattern is not a card (see the
+  shared rules), and the `placeholder-target` check fails one.
 - Fixed expressions the book treats as one unit (`いただきます`, `もういちどおねがいします`).
 - Counters and numbers, including a reading printed as an alternate.
 - **A word that appears ONLY in a drill's cue or a caption still counts.** Scaffolding is skipped

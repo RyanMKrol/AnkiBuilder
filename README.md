@@ -946,7 +946,12 @@ What is built, newest last:
 - [x] Phase 1 no longer makes pattern cards (2026-12-21). The table specialist and the chapter
       reader were told to keep a `〜` in a target, which the shared rules forbid and the
       `placeholder-target` check fails; six such cards in chapters 18 to 20 were cut by hand. Both
-      prompts now card the bare word (`さん`) or a complete example the book prints.
+      prompts now card the bare word (`さん`) or a complete example the book prints, and the shared
+      card rules say so for every pass, after the gap filler carded `〜め` on a Lesson 19 test run.
+- [x] One gap-author sentence can close several gaps (2026-12-21). `fillsGap` may name them in one
+      string, split on `;` or `,` with a trailing note in brackets ignored, or as an array
+      (`namedHandles`, `src/agents/gapAuthor.js`). An exact match had failed Lesson 19's extras
+      phase over a gap the model had filled.
 - [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
       Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
       "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).

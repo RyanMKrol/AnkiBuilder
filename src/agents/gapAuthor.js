@@ -134,11 +134,29 @@ export function renderGapAuthorPrompt({
  */
 export function unaddressedGaps(gaps, { items = [], unfillable = [] } = {}) {
   const named = new Set(
-    [...items.map((i) => i.fillsGap), ...unfillable.map((u) => u.gap)].filter(Boolean),
+    [...items.map((i) => i.fillsGap), ...unfillable.map((u) => u.gap)].flatMap(namedHandles),
   );
   return gapHandleGroups(gaps)
     .filter((handles) => !handles.some((handle) => named.has(handle)))
     .map((handles) => handles[0]);
+}
+
+/**
+ * The handles one `fillsGap` (or `unfillable[].gap`) names. One sentence can close two gaps, and the
+ * model says so in one string: Book 1 Lesson 19's run labelled a sentence
+ * `houkoku-shimasu (neverUsed); ni-tsuite (neverUsed + underExampled example 1/3)`, and an exact
+ * match counted ほうこくします as never filled and failed the whole extras phase. So the whole string
+ * counts, and so does each part split on `;`, `,` or a newline, with a trailing `(...)` note dropped.
+ * An array counts element by element.
+ */
+export function namedHandles(value) {
+  if (Array.isArray(value)) return value.flatMap(namedHandles);
+  if (typeof value !== "string" || !value.trim()) return [];
+  const parts = value
+    .split(/[;,、\n]/)
+    .map((part) => part.replace(/\s*[(（][^)）]*[)）]\s*$/, "").trim())
+    .filter(Boolean);
+  return [value.trim(), ...parts];
 }
 
 export function assertGapsAddressed(gaps, { items = [], unfillable = [] } = {}) {

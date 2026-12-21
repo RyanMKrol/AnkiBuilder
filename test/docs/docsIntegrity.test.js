@@ -50,8 +50,9 @@ function markdownUnder(roots) {
 
 const DOCS = markdownUnder(DOC_ROOTS);
 
-// `scripts/foo.mjs`, but not `.harness/scripts/foo.mjs` — that tree belongs to the harness.
-const SCRIPT_REFERENCE = /(^|[^/\w])scripts\/([\w.-]+\.mjs)/g;
+// `scripts/foo.mjs`, but not `.harness/scripts/foo.mjs` — that tree belongs to the harness — and not
+// `git show <sha>:scripts/foo.mjs`, which is how a doc points at a script deleted from the tree.
+const SCRIPT_REFERENCE = /(^|[^/\w:])scripts\/([\w.-]+\.mjs)/g;
 
 test("every scripts/ path named in a doc exists on disk", () => {
   const missing = [];
@@ -210,11 +211,12 @@ test("the card-rules reference sends its reader to the shared rules and claims n
 //
 // "Shown as a command" means one of two shapes: the script named inside a fenced code block, or the
 // script named straight after `node` anywhere. A bare `scripts/foo.mjs` in a sentence is neither.
-test("no spent migration is shown as a runnable command in the procedure docs", () => {
+test("no spent migration is shown as a runnable command in the procedure docs", (t) => {
   const spent = readdirSync(join(REPO, "scripts")).filter((name) =>
     /^\/\/ SPENT: \d{4}-\d{2}-\d{2}/m.test(readFileSync(join(REPO, "scripts", name), "utf-8")),
   );
-  assert.ok(spent.length > 0, "found no script with a SPENT header, so this test checks nothing");
+  // Spent migrations are deleted once run (DECISIONS.md), so most of the time there is none waiting.
+  if (spent.length === 0) return t.skip("no script carries a SPENT header right now");
 
   const procedureDocs = markdownUnder([
     "README.md",

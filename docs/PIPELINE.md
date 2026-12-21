@@ -661,9 +661,9 @@ The field was called `reading` until the 2026-08 rename. `reading` read like a d
 the deck's own Anki note type has a field of that name, so the two were easy to confuse; nothing
 renders either one. The Anki field is still named "Reading" (the live collection was not touched)
 and `src/deck/collection.js`'s `fieldValue` maps `ttsText` onto it in one line.
-`scripts/migrate-reading-to-ttstext.mjs` did the one-time data migration (key rename only, no value
-touched, through `writeUnitJson`); it is kept so the change is auditable and re-runnable against any
-older unit that turns up, and it is a no-op on a file that has already been migrated.
+A one-time data migration did the rename (key only, no value touched, through `writeUnitJson`).
+It has been removed from `scripts/`; an older unit that turns up can be migrated with it from git,
+`git show c3f200d:scripts/migrate-reading-to-ttstext.mjs`, and it is a no-op on a file already migrated.
 
 Prompts are Markdown-structured (Overview / Input Format /
 Example Input / Output Format / Example Output / Important / Input Data). How `pronunciation` gets
@@ -977,7 +977,7 @@ Three rules make the record trustworthy rather than decorative:
 
 - It is **never bulk-stamped from a card's current text.** That would declare every drifted clip
   correct in one pass and permanently destroy the signal. Existing clips were backfilled from their
-  filenames by `scripts/backfill-audio-text-hash.mjs` (2,143 of 2,173 recoverable; 30 hand-named or
+  filenames by a one-off backfill, since removed (2,143 of 2,173 recoverable; 30 hand-named or
   uploaded takes carry no hash and report as unverifiable).
 - It is a **badge, never a gate.** "Mark done" has no gate of any kind, and a mismatch has no exit
   that does not destroy the reviewer's trim or pick — so a block would only teach an override habit.

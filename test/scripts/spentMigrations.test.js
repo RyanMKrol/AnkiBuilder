@@ -19,22 +19,10 @@ const SCRIPTS = resolve(join(dirname(fileURLToPath(import.meta.url)), "..", ".."
  * a spent migration says so, and a standing tool does not.
  */
 
-const SPENT = [
-  "migrate-deck-numbering.mjs",
-  "migrate-reading-to-ttstext.mjs",
-  "jumble-number-runs.mjs",
-  "split-front-hint.mjs",
-  "strip-restatement-notes.mjs",
-  "enhance-card-notes.mjs",
-  "backfill-audio-text-hash.mjs",
-  "absorb-nihongo.mjs",
-  "migrate-nihongo-absorption.mjs",
-  "retire-nihongo-course.mjs",
-  "migrate-absorption-to-additions.mjs",
-  "migrate-mark-inherited-audio.mjs",
-  "add-verb-forms-family.mjs",
-  "backfill-reading-word-cards.mjs",
-];
+// Empty since 2026-12-21, when the owner had the fourteen spent migrations deleted: git keeps them
+// (`git show c3f200d:scripts/<name>`). A new one-off migration goes here, with the SPENT header and the
+// refusal below, for the short time between running it and deleting it.
+const SPENT = [];
 
 const STANDING = [
   "build-reading.mjs",

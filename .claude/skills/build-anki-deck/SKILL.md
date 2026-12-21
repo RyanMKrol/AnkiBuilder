@@ -79,11 +79,6 @@ human has ALREADY approved, so excluding a base card can never orphan a sentence
 TTS credit is spent on any card that might still be cut, because audio comes after both content
 gates.
 
-**Three gates is one fewer than v1 had**, and the one that went is the point. v1 ran
-base→corpus→audio→done and then started extras as a whole second arc months later, which meant a
-chapter's two units were audio-reviewed months apart and every chapter cost four visits. Moving audio
-to the end keeps the ordering and drops a gate.
-
 **There is a fourth review, and it is not a chapter state.** The **Additions** review
 (`/additions/<type>/<id>`) covers cards RETROFITTED into a unit that is already finished, which is
 pathway 2. Its gates are per CARD, not per unit, and there are TWO of them:
@@ -97,10 +92,8 @@ A retrofitted card carries an `addition` batch and ships only once it has BOTH, 
 landed in keeps its own sign-offs untouched. Audio is generated between the two, for the same reason
 it is generated between gates 2 and 3: nothing spends TTS credits on a card that might be cut.
 
-That distinction is the whole reason pathway 2 exists separately. Approving a dozen new cards through
-a unit's own corpus gate would mean clearing `done`, withdrawing the sign-off, and re-reading every
-card in it; doing exactly that across fifteen units by hand is what caused the additions gate to be
-built.
+That is why pathway 2 is separate: approving a dozen new cards through a unit's own corpus gate
+would mean clearing `done`, withdrawing the sign-off and re-reading every card in it.
 
 **Never hand over a gate and stop. Arm a watcher and continue by yourself when the sign-off lands.**
 Handing over a review link and then waiting to be told "I've reviewed it" costs the user a message
@@ -109,15 +102,12 @@ background watcher that polls the flag the dashboard writes and exits once it is
 notification is your cue to carry straight on: phase 2 after gate 1, phase 3 after gate 2, and the
 merge or the deliver after gate 3.
 
-**Run the watcher SILENTLY, and speak only when the owner has acted.** Start it as a background
-command (Bash with `run_in_background`, output redirected to a file) so the only message it produces
-is its completion. Say once, when you hand over the link, that it is armed. After that, say nothing
-until it fires. Do NOT run it under the Monitor tool: Monitor turns the script's heartbeat lines into
-chat messages, so the owner got "still waiting" every four minutes while reviewing, and its 30-minute
-cap forced re-arms that added more. On 2026-10-13 the owner ruled: "Ping me when I've done something.
-Don't ping me optimistically for no reason." The heartbeat still goes to the log file, where it is
-useful if you need to check the watcher is alive. Give it a long `--timeout` (a review can take
-hours), and if it does time out, re-arm it silently.
+**Run the watcher SILENTLY, and speak only when the owner has acted** (owner ruling, 2026-10-13).
+Start it as a background command (Bash with `run_in_background`, output redirected to a file) so the
+only message it produces is its completion. Say once, when you hand over the link, that it is armed,
+then nothing until it fires. Do NOT run it under the Monitor tool, which turns its heartbeat lines
+into chat messages. Give it a long `--timeout` (a review can take hours), and if it times out,
+re-arm it silently.
 
 | Chapter gate | Watcher | When it exits 0 |
 | --- | --- | --- |
@@ -137,46 +127,21 @@ Exit codes, so you know what happened without reading the log: **0** signed off 
 collection package really did rebuild too), **1** timed out with no sign-off, **2** the unit could
 not be read, which is a bug: this watch could never have fired, **3** Mark done only: marked done
 but the package is missing or was not built from the current `cards.json`, and still is after two
-minutes. The wait is there because Mark done writes the flag before it rebuilds: on Lesson 20 the
-watcher polled inside that six-second gap and reported a rebuild that had worked as failed. Missing
-means the rebuild failed. Not built from the current cards has two causes the check cannot tell
-apart: a failed rebuild, or a successful one followed by an edit (an exclusion or a trim made after
-Mark done). Rebuild with `deck --book-dir`: if it succeeds, it was the edit, and nothing was wrong.
-On Lesson 19 it was the edit.
+minutes (Mark done writes the flag a few seconds before it rebuilds). Missing means the rebuild
+failed. Not built from the current cards means either a failed rebuild or an edit made after Mark
+done; rebuild with `deck --book-dir`, and if that succeeds it was the edit and nothing was wrong.
 
-Use the script; do not hand-roll a poll loop. It encodes four rules, each of which was learned by
-getting it wrong in a real build:
+Use the script; do not hand-roll a poll loop. What it gets right that a loop would not:
 
-- **"Cannot read the file" must never look like "not signed off yet."** This is the one bug that
-  silently defeats the whole mechanism, and it has actually happened: a watcher armed with a
-  RELATIVE run path, after an earlier `cd` had moved the shell's persistent working directory, so
-  every poll threw `MODULE_NOT_FOUND`. A `2>/dev/null` swallowed the error and the non-zero exit was
-  indistinguishable from "still waiting". The reviewer clicked **Mark reviewed**, nothing happened,
-  and they had to send exactly the message the watcher was supposed to save. So the script resolves
-  the path to an absolute one and prints it on its first line (a wrong path is visible immediately,
-  not never), and it treats unreadable as its own state, exiting 2 rather than polling a path that
-  can never resolve. Pass an absolute `<runDir>` anyway, since the shell's cwd drifts.
-- **After Mark done, the flag is not the outcome: CHECK THE REBUILD.** `Mark done` does two things:
-  it sets `meta.done`, and it rebuilds the collection package. A watcher polling only `meta.done`
-  reports success on the first even when the second FAILED, because the flag really did flip. That
-  has happened: a duplicate card id made the package build refuse, the dashboard showed
-  `✓ done — but deck rebuild FAILED`, and the watcher announced the unit was done and moved on. So
-  `--gate 2` checks that the package was built from the unit's current `cards.json` and exits 3
-  when it was not, or is missing. Every package build writes `<package>.apkg.inputs.json` beside it,
-  a digest of each unit's cards as the build read them, so this is a content comparison: a checkout
-  or branch switch that only touches file times no longer reads as stale. A package built before
-  that record existed is still judged by file times until its next rebuild. Preflight's
-  `package-freshness` check and the collection state line use the same function
-  (`src/deck/packageInputs.js`), so the three cannot disagree. It derives the package path from the
-  collection directory itself, so a mistyped slug cannot make a stale package look fresh. More generally: when a click triggers work, watch the
-  work's *artifact*, not the click.
-- **It waits for the human; it never replaces them.** The script only reads. Setting a review flag
-  yourself to unblock a stage defeats the gate that exists to keep unseen cards out of the deck. If a
-  stage refuses because a unit is unreviewed, that is the system working.
-- **The wait is bounded, and the heartbeat stays out of the conversation.** An unattended session
-  ends with a clear timeout rather than a process that quietly lingers. The heartbeat goes to the
-  log file, never to the owner (see above). Tell the user it is armed when you hand over the link,
-  so they know the next step runs on its own and no follow-up message is needed.
+- **"Cannot read the file" never looks like "not signed off yet."** It resolves the path to an
+  absolute one, prints it on its first line, and exits 2 on an unreadable unit rather than polling
+  forever. Pass an absolute `<runDir>` anyway, since the shell's cwd drifts.
+- **After Mark done it checks the REBUILD, not the flag.** `--gate 2` compares the package's
+  `<package>.apkg.inputs.json` digest with the unit's current `cards.json` and exits 3 when the
+  package is stale or missing (the same function as preflight's `package-freshness`,
+  `src/deck/packageInputs.js`). When a click triggers work, watch the work's artifact, not the click.
+- **It waits for the human; it never replaces them.** It only reads. Never set a review flag yourself
+  to unblock a stage.
 
 One more thing to do before you hand the link over, which is not the watcher's job:
 
@@ -199,8 +164,7 @@ One more thing to do before you hand the link over, which is not the watcher's j
   actually looked at: the whole point of the tier is that the number it prints is instances nobody
   has judged yet.
 
-  A check id, scope or flag preflight does not know exits 2 and lists the valid ones. It used to
-  run nothing and print `preflight clean`.
+  A check id, scope or flag preflight does not know exits 2 and lists the valid ones.
 
 - **Do not run a build or a test suite while someone is editing in the dashboard.** The pre-push
   hook snapshots `output/`, `.anki-builder/` and `anki-backups/` around the test run to catch a test
@@ -225,13 +189,9 @@ Reviews happen in the dashboard, never a terminal table. Start it once and leave
 npm run serve   # then open the printed http://localhost:… URL (Ctrl+C to stop)
 ```
 
-**RESTART it after any change to the server, the note type, or the card templates.** "Leave it
-running" means across a review, not across a week: the process serves the code it started with, and
-a long-lived dashboard silently keeps rendering the old review page. A session once reviewed a lesson
-through a dashboard six days old, so the Card faces view did not exist on the page, the exclusion
-provenance badge was missing, and a badge fixed days earlier still did not render. Nothing warns you,
-because a stale page looks exactly like a current one. On-disk state is unaffected, so a restart costs
-one command and a reload.
+**RESTART it after any change to the server, the note type, or the card templates.** The process
+serves the code it started with, and a stale review page looks exactly like a current one. On-disk
+state is unaffected, so a restart costs one command and a reload.
 
 ## Step 0: Which pathway?
 
@@ -277,11 +237,9 @@ absorbed elsewhere, or the deck was abandoned. Its cards stay on disk as the rec
 which is exactly why listing the directory makes it look alive. `listBooks` and `listCourses` both
 report the flag, so filter on it rather than on whether the folder exists.
 
-Getting this wrong is silent and expensive: the lesson builds, spends model and TTS credits, passes
-both review gates, and only then goes nowhere, because `deliver` skips the whole collection and
-preflight never scans it. `assemble` now refuses outright (`--force` overrides), but the refusal
-comes AFTER the user has picked, so the option should never have been on the list. This is exactly
-how the retired Nihongo 101 course got offered as a build target.
+Getting this wrong is silent and expensive: `deliver` skips a retired collection, so the lesson
+spends credits, passes both gates and goes nowhere. `assemble` refuses one (`--force` overrides), but
+only after the user has picked, so never put it on the list.
 
 - **Which book? (EPUB) — always ask, even when there is exactly one.** List the EPUBs already worked
   on by calling `listBooks(outputRoot)` (`src/cli/outputPaths.js`) and offer each (labelled by
@@ -301,9 +259,8 @@ how the retired Nihongo 101 course got offered as a build target.
   `anki-builder assemble --output-root output {--epub <path> | --book <slug>} --list-lessons --lang <lang>`
   (or `listLessons(epubPath)` in `src/corpus/epubLessons.js`) and pass the chosen `label` to
   `assemble --lesson`. Prefer the label over the `[number]`: a bare number is the nav ORDINAL, not
-  the book's lesson number, and on this book they never agree (`--lesson 20` is entry [20], Quiz 1;
-  Lesson 20 is [46]). A number that another entry's label also carries is now refused as ambiguous,
-  but the label is what you mean, so type it. Fall back to `--chapter-number <spine index>` only when
+  the book's lesson number (on Busy People Book 1, `--lesson 20` is Quiz 1). A number another entry's
+  label also carries is refused as ambiguous. Fall back to `--chapter-number <spine index>` only when
   the book has no navigation document.
 
   **Present EVERY nav entry, with its `type` as an annotation — never as a filter.** `classifyLesson`
@@ -383,37 +340,22 @@ worth reaching for only to compare against.
 | backward deduplicator | agent, higher model | flags cards an earlier unit already teaches, extras units included |
 
 **Nothing else in either phase decides whether two items are the same card.** The merge before it
-is a script comparing normalised strings, which is strict on purpose: loosening it is how a sense
-gets deleted, because `はし` (bridge) and `はし` (chopsticks) share a spelling. The cost of that
-strictness, measured on a real run, was 19 duplicate items in an 83-item corpus, all differing only
-in whether the gloss used a comma or a semicolon. The deduplicator is what closes that, and it runs
-**after** the snapshot so the learning pass can see what it cut.
+compares normalised strings, strict on purpose (`はし` bridge and `はし` chopsticks share a spelling),
+and the semantic deduplicator closes the near-duplicates that leaves. It runs **after** the snapshot
+so the learning pass can see what it cut.
 
-**The overlap between the three specialists is deliberate.** No EPUB is reliably consistent, so they
-disagree, and the disagreement is the signal: union for existence, then dedup, because in a recall
-task the minority report is exactly what you want to keep. On the first live run against chapter 2,
-the adversary caught four number readings all three specialists had recorded as prose rather than as
-entries.
-
-**Everything else about the build is unchanged.** The phase swaps one step. Registering
-the book, the cached whole-book conventions, extracting the chapter's bytes, the unit's identity, the
-backward dedup against what the book already taught, the forward flags for vocabulary a later chapter
-introduces, the pedagogical sort, and the chaining into `prepare` all run exactly as they always have.
+**The overlap between the three specialists is deliberate:** union for existence, then dedup,
+because in a recall task the minority report is exactly what you want to keep.
 
 **Base units are lexical entries. Sentences belong to phase 2.** That is the split the two phases
 exist to enforce, and `prepare` no longer mines drills into a phase-built unit.
 
-**Check the artifact, not the exit code — that applies to SCRIPTS, not just to review clicks.**
-`build-audio.mjs` once printed the two commands it should have run and exited 0, having generated
-nothing, while its own header warned in capitals that it spends real money. A clean exit from a
-script that says it spends money reads as money spent, and the only symptom was that no card had an
-`audio` field. Before reporting a stage done, count the thing it was supposed to produce: clips on
-disk, cards with the field set, units in the package build's own line.
+**Check the artifact, not the exit code.** Before reporting a stage done, count the thing it was
+supposed to produce: clips on disk, cards with the field set, units in the package build's own line.
 
 **The dry flag is `--dry`, and a flag a script does not know stops it.** The scripts that spend,
-delete or touch Anki exit non-zero with `unknown flag <flag>. Nothing was done.` and the list of
-flags they do know. `--dry-run` used to match nothing, so `build-extras.mjs ... --dry-run` ran the
-paid phase. `--help` on any of them prints the usage and does nothing else.
+delete or touch Anki exit non-zero on an unknown flag and list the ones they know. `--help` prints
+the usage and does nothing else.
 
 **Do not report a lesson to the user until `assemble` has returned.** Its last line is
 `prepare: <runDir> is ready for the corpus review` — that, not `wrote corpus with N item(s)`, is the
@@ -498,12 +440,9 @@ it, along with whether an index already exists). It costs one model pass over ev
 minutes on a 57-chapter book — and it is the only time that book pays for it. The command refuses to
 re-spend on a book that already has one unless you pass `--force`.
 
-A book with no index is not blocked: the forward pass falls back to having the model read every
-chapter after the lesson, which is what it did before the index existed. It just costs more, on
-every single lesson. The reason this is a command rather than something the first lesson does for
-you: it used to build itself lazily, and on lesson 15 that meant a 57-chapter pass firing unasked in
-the middle of one lesson's build. It exhausted the usage window, and the four passes queued behind
-it in the same build all failed in turn.
+A book with no index is not blocked: the forward pass falls back to reading every later chapter,
+which costs more on every lesson. It is a separate command so a whole-book pass never fires unasked
+in the middle of one lesson's build.
 
 **Build a book's lessons in ascending order, and mark each one reviewed before assembling the next.**
 A lesson's build reads what the book has already taught from two places: the backward-dedup library,
@@ -518,8 +457,7 @@ index), not by folder number or build date: a supplement built late is judged wh
 **Gate 1 must see the FINAL card set.** Everything that changes which cards exist or what they say
 (extraction, translation, FIB mining, semantic de-dup, cross-lesson notes) runs inside
 `assemble`/`prepare`, before the review opens, never after it. A human signs off once, on the
-complete lesson. This is enforced by the CLI, not by discipline: those steps used to be separate
-commands, which is exactly why they got skipped. The dashboard enforces it too — a lesson missing a
+complete lesson. The CLI enforces it, and so does the dashboard — a lesson missing a
 pass shows no **Mark reviewed** button and sits under **Not finished** with the command that finishes
 it (`anki-builder prepare --run <dir>`). Templates are exempt from the drill/notes passes (nothing to
 mine, no siblings), and a phase-built chapter from the drill passes (phase 2 owns its sentences).
@@ -544,11 +482,8 @@ If you did not see this line, you have not read the chapter.
 
 That works for any EPUB: a textbook, a novel, a book in any language.
 
-**Do NOT page the raw XHTML with `sed -n 'A,Bp'` windows.** That is exactly how this goes wrong,
-because nothing inside a window tells you the file kept going. On Lesson 16 the chapter was 942
-lines, the reading stopped at 780, and two whole exercises were never seen — one of them the only
-place the chapter used half of its own station-exit vocabulary, so those cards were built and then
-appeared in no sentence. The extraction pass had the same partial view, and nothing anywhere said so.
+**Do NOT page the raw XHTML with `sed -n 'A,Bp'` windows:** nothing inside a window tells you the
+file kept going, and that is how whole exercises have gone unread.
 
 **Two annotations come free, and they are worth different amounts:**
 
@@ -602,33 +537,20 @@ open it. Prose that promises a chart ("the chart on the following page", "repeat
 "memorize their forms") is a guarantee that the next image is one.
 
 **And having listed the images you intend to open, open ALL of them before you call the sweep done.**
-Naming an image as load-bearing and then not reading it is the same outcome as never noticing it,
-with more paperwork. This happened on Lesson 15: four charts were identified, two were read, the sweep
-was reported complete, and the two unread ones turned out to hold the lesson's main grammar table —
-thirteen verb pairs, of which four verbs (lend, wait, be, take) were on no card at all. The owner
-found them by reading the book.
+Naming an image as load-bearing and then not reading it is the same outcome as never noticing it.
 
 For the rest (the illustrations), judge each by POSITION, not filename and not by what conventions.md
 called it: a figure sitting under a heading whose text then runs out, or referenced by prose with no
 visible referent, is load-bearing; an illustration whose labels already appear in the text is
-decoration. Being unnamed in `conventions.md` is an absence, not
-a verdict — that pass read 57 files in one call and can have missed one. `conventions.md` describes
-the book's MARKUP and where things are; it never decides what gets extracted, and the extraction
-prompt says so in as many words. It is also cached for the life of the book, so `assemble` warns when
-the prompt that produced it has been edited since (the sibling `conventions.md.meta.json` records
-which version ran). Nothing regenerates it automatically — that is a paid whole-book pass, so deleting
-the file is a deliberate choice you make, not something the build does for you.
+decoration. Being unnamed in `conventions.md` is an absence, not a verdict. `conventions.md`
+describes the book's MARKUP and never decides what gets extracted. It is cached for the life of the
+book; `assemble` warns when the prompt that produced it has changed, and regenerating it (a paid
+whole-book pass) is a deliberate choice: delete the file.
 **A paradigm you find in an image is BASE-lesson work, and gate 1 is your only chance at it.** Audit
 it cell by cell against the built cards now, before you hand the link over, and add whatever is
 missing: a chapter's own grammar table belongs in the lesson that teaches it, and nothing may be added
 after the reviewer signs off. Leaving it for Step 3b is too late: Step 3b is for drilling what the
 lesson already teaches, not for the teaching the extraction dropped.
-
-This is not hypothetical. Lesson 15's ます→dictionary-form chart (the whole grammar point of the
-chapter) reached gate 1 with seven of its ten cells uncarded, including both irregular verbs, because
-the extraction applied its paradigm-table restraint rule to a group the chart itself headed
-**Irregular**. The sweep is what caught it; the prompt has since been amended so restraint never
-overrides an irregular cell.
 
 **Report what you find WITH the review link**, so the reviewer signs off gate 1 knowing whether the
 chapter taught anything the cards cannot have covered. Full procedure for the cell-by-cell method:
@@ -637,10 +559,8 @@ chapter taught anything the cards cannot have covered. Full procedure for the ce
 **Check the target against its own romaji, because a scanned book's kana can be WRONG.** This book's
 OCR turns small kana into large ones — ょ into よ, ゅ into ゆ, っ into つ — and the extraction is right
 to copy what it sees rather than silently correct a source it cannot second-guess. The result is
-cards whose target is not a word: `いっしよに`, `たべましよう`, `しゆうまつ`, `ちよつと`, `しよくじ`. On
-Lesson 16 there were ten of them, including the chapter's entire ましょう paradigm, and the same
-chapter spelled `しましょう` correctly two rows away — which is how you can tell OCR damage from an
-orthography choice.
+cards whose target is not a word: `いっしよに`, `たべましよう`, `しよくじ`. The same chapter usually
+spells the word correctly elsewhere, which is how you tell OCR damage from an orthography choice.
 
 **The romaji is the tell, and it is free.** The romanization pass reads the intended word and
 normalizes it, so a corrupt target comes out with a CORRECT romanization sitting beside it:
@@ -653,10 +573,9 @@ its "nearest card target".
 
 **`preflight` checks this for you.** Its `small-kana` check (ACK) flags a card whose kana has a
 large や, ゆ or よ directly after an i-column kana that the card's own romaji does not spell out
-(`しよくじ` beside `shokuji`). Real words such as `にぎやか`, `おみやげ` and `にちようび` pass, because
-their romaji does spell it. It cannot see a wrong kana whose romaji agrees with it (Lesson 16 had
-`つき` for `つぎ`, romanized `tsuki`) or a lost small っ, so those still need the reviewer's eye and
-the two confirmations above.
+(`しよくじ` beside `shokuji`); real words like `にぎやか` pass because their romaji spells it. It cannot
+see a wrong kana whose romaji agrees with it (`つき` for `つぎ`) or a lost small っ, so those still
+need the reviewer's eye and the two confirmations above.
 
 Correct the real ones at gate 1, leave them flagged **Uncertain** with a note saying what you
 changed, and say so when you hand over the link: you have edited the book's own text, and the
@@ -684,10 +603,7 @@ included, and reports the ones no card's `target` contains.
 **A `／` in a headword means TWO words, and each needs its own card.** The book writes
 `つま ／ かない` for "(my) wife" and `おっと ／ しゅじん` for "(my) husband" — different words, one
 gloss. The script splits them and checks each separately, because reporting the cell whole is a miss
-that LOOKS like a false positive: the `nearest card target` comes back as the half that IS carded,
-and the row reads exactly like the optional-parts noise below. That is how `かない` and `しゅじん`
-stayed unreported, with four sentence cards already using `しゅじん` and nothing teaching it. Counter
-sound-variants (`〜ほん ／ ぼん ／ ぽん`) split the same way and should: a beginner cannot derive
+that LOOKS like a false positive. Counter sound-variants (`〜ほん ／ ぼん ／ ぽん`) split the same way and should: a beginner cannot derive
 `ろっぽん` from `にほん`, so each shape has to appear somewhere.
 
 **A headword can also be hidden by a LONGER word that contains it.** `しゅじん` reads as covered
@@ -757,10 +673,8 @@ every chapter, silently, in two extra model calls.
 The script counts and clusters; it never decides. Read three things:
 
 - **The decline reasons.** A reason that dominates is usually the adversary's own calibration rather
-  than a miss. On Lesson 17, 38 of 59 declines were *already taught in an earlier chapter*, which is
-  the adversary working exactly as designed: it reads ONE chapter and has no dedup library, on
-  purpose, so it cannot be anchored by what the other passes saw. The gap filler, which can see
-  earlier units, drops those. Nothing to fix.
+  than a miss. *Already taught in an earlier chapter* is the common one, and expected: the adversary
+  reads ONE chapter with no dedup library, on purpose, and the gap filler drops those. Nothing to fix.
 - **Where the recoveries came from.** Scattered across the chapter is ordinary. Concentrated in one
   section is the shape of a rule the upstream passes do not have, and the script flags it when one
   place accounts for half or more.
@@ -774,47 +688,18 @@ lesson in front of you, and the owner may know the cluster is just what this cha
 the owner does want the edit, check it afterwards with `node scripts/shadow-run.mjs` on a reviewed
 unit (`--dry` first: it spends agent calls).
 
-**The worked example, because this convention exists because of it.** On Lesson 17 the adversary
-reported 84 gaps and the gap filler carded 25. Nineteen of those 25 were cells of one conjugation
-table the chapter tells the learner to memorize, present and past, affirmative and negative. Not
-nineteen oversights: one missing rule, recovered nineteen times. The specialists had a rule
-protecting *irregular* cells from being sampled away and no rule about regular ones, while the
-adversary's own prompt said to enumerate every cell of a paradigm. The fix was one line in
-`docs/card-rules-shared.md`. Nobody would have found it by reading 84 gaps once.
+**The worked example:** on Lesson 17, 19 of the 25 gaps the filler carded were cells of one
+conjugation table. Not nineteen oversights but one missing rule, fixed with one line in
+`docs/card-rules-shared.md`.
 
-**A high gap count is not itself a finding.** 84 gaps against a 74-item corpus sounds alarming and
-mostly is not: the adversary is tuned for recall over precision, told in its own prompt to be
-exhaustive rather than tidy, so over-reporting is the design. What matters is the shape of what
-survived the gap filler, which is what this step reads.
+**A high gap count is not itself a finding.** The adversary is tuned for recall over precision, so
+over-reporting is the design. What matters is the shape of what survived the gap filler.
 
-### Known rough edges at this gate
-
-Recorded so the next session does not rediscover them. Real and open, left on purpose because it
-does not change what reaches the deck.
+### Known rough edge at this gate
 
 - **`drillCoverage` cannot tell homograph te-forms apart.** いって "go" and いって "say" share a
   spelling, so the count for either includes the other. Report such a count as unresolvable rather
   than trusting it.
-
-Four entries that used to sit here are FIXED, kept briefly so nobody re-files them.
-
-The deduplicator "missing" すみません/じゃ variants was never the deduplicator: candidates are grouped
-in code by exact target or exact gloss, and a pair that differs by a leading interjection matches
-neither, so the judge was never shown it. A third grouping now finds them (`dedupGroups.js`,
-`same-after-interjection`) and still leaves the verdict to the judge. Run over Lesson 19's snapshot it
-found the three pairs the final review caught plus a fourth nobody did; across the other 18 extras
-units it fires twice, both はい-answer pairs where the opening word may genuinely matter.
-
-The gap author was handed the chapter as a file path headed "for context", and skipped it: its
-Lesson 19 transcript reads "I did not read the chapter file". It now receives the chapter as inline
-text, headed as the source of its sentence frames. This also explains why the Lesson 18 rule telling
-it to prefer the chapter's own grammar changed nothing: it had never seen that grammar.
-
-The other two:
-book-order sorting on the review page now works (it never had: two field allowlists dropped
-`sourceOrder` between the stamp and the page, and the sort's unit test passed because it never
-exercised what the page received), and a rejected agent response is now written, since `runRole` tees
-every call, failures included, into `<unit>/agent-logs/`.
 
 ### Hand over gate 1 with one command
 
@@ -843,11 +728,8 @@ Open the lesson's **Review** view on the dashboard (distinct from the read-only 
 
 `<n>` in the chapter view is the unit FOLDER number, the `N` in `chapter-N`, the same one the unit
 view and every script use (`/chapter/book/my-book-slug/17` is `chapter-17` and `chapter-17-extras`).
-It is never the book's internal file number (`meta.chapterNumber`, 47 for Busy People's Lesson 21).
-It is not the book's lesson number either: folders are numbered from 0 in the order they were built,
-and the two agree in Busy People Book 1 only because `chapter-0` holds its front matter. Until
-2026-10-11 the page filtered on that file number while its Mark done posted the folder number, so the
-page loaded only at the file number and Mark done then reported "no units found for this chapter".
+It is never the book's internal file number (`meta.chapterNumber`), and not necessarily the book's
+lesson number: folders are numbered from 0 in the order they were built.
 
 **`<type>` is the ADAPTER name — `book`, `course` or `template` — not the folder under `output/`.**
 The directories are `output/epubs/…`, `output/courses/…`, `output/templates/…`, and guessing `epubs`
@@ -862,32 +744,12 @@ exclude it here (or tell me the rows and I'll edit `cards.json`). Excluding a ca
 reversible `excluded` flag: the `audio` stage skips excluded cards (no TTS spent) and the deck build
 drops them.
 
-**Filter the table rather than scrolling it.** A chip bar above the review shows only the flags this
-page actually has, with a count on each: **Not excluded**, **Excluded**, **Cut by a script**,
-**Uncertain**, **AI-suggested**, **Has a review note**, and at the audio gate **Marker audible** and
-**No audio**.
-
-**Flag chips widen; "Not excluded" narrows.** Two flags on means both sets: "Uncertain" plus
-"AI-suggested" shows either. "Not excluded" is a scope instead, so it intersects: "Not excluded" plus
-"Uncertain" is the *shipping* cards that are uncertain, which is usually the review you actually want,
-since an excluded card is not going into the deck. Unioning it would pull every excluded uncertain card
-straight back in. It is drawn with a dashed border to mark the difference, and switching it on switches
-off Excluded and Cut by a script, which it contradicts, rather than leaving an empty table.
-
-"Not excluded" only appears when something IS excluded. On a unit with no exclusions it would match
-every row and narrow nothing.
-
-Two of those are worth reaching for deliberately:
-
-- **Cut by a script** is the one the provenance badge exists for. A human exclusion is a decision
-  already made; a sweep's is one to re-check, and this is how you see only the second kind.
-- **No audio** means a SHIPPING card with no clip. Excluded cards never get one (the audio stage
-  skips them so no TTS is spent on a card that may be cut), so they are deliberately not counted;
-  otherwise the chip would just restate "Excluded".
-
-A chip renders only when at least one row matches it, so a clean unit shows no bar rather than a row
-of zeroes. Filtering is a view: a filtered row keeps its inline editors and its Exclude box, and the
-`#` column is never renumbered, because that number is what ties a row back to the full table.
+**Filter the table rather than scrolling it.** The chip bar shows only the flags the page has, with
+counts. Flag chips widen (two on shows either set); the dashed **Not excluded** chip narrows, so
+"Not excluded" plus "Uncertain" is the shipping cards that are uncertain, usually the review you
+want. **Cut by a script** shows only exclusions a sweep made, which are the ones to re-check, and
+**No audio** counts only shipping cards. A filtered row keeps its editors, and `#` is never
+renumbered.
 
 **Open the Card faces view too** (the "Card faces →" link in the review lede, or `/faces/...` with
 the same path). It renders every card through the deck's real templates and real CSS — both
@@ -915,11 +777,10 @@ uncued collisions, which preflight FAILs. Decide each one:
   and put a scene on both sides of the collision. The earlier side is a field edit on a done unit, so
   follow the field-only rules in Step 4b.
 
-On Lesson 20 that was 35 flags: 30 excluded and 5 kept as new senses. Doing it by hand is the design,
-because a word re-taught in a new role is a legitimate card and only someone reading both can tell.
-Expect far fewer now: since 2026-12-21 the chapter reader and the gap filler are shown the words the
-learner already knows and leave them out, so most of what is still flagged is a new sense, or a word
-the chapter prints again in its own vocabulary table.
+Doing it by hand is the design: a word re-taught in a new role is a legitimate card, and only
+someone reading both can tell. Expect few: the chapter reader and the gap filler are shown the words
+the learner already knows, so most of what is still flagged is a new sense or a word the chapter
+prints again in its own vocabulary table.
 
 In a book that follows another, the earlier card may be in the other book, and the flag names it.
 Exclude a repeat the same way. For a new sense, put the scene on this book's card only: the earlier
@@ -935,10 +796,8 @@ place noun, which should be excluded in favour of the common noun). Each names a
 **Read every note the `note-claims` check lists, and decide whether it is TRUE.** This is a required
 step of Gate 1, not an optional one. Every other note check in this project is structural — does the
 note exist, does it restate the gloss, does it carry a romanization, does it point backwards — and
-none of them asks whether what the note says is correct. A shipped card currently teaches a false
-morphological analysis (なんじ and なんにん presented as instances of なんの) that got through
-extraction, the cross-lesson note pass, the corpus review and Mark done, because nothing in that
-chain was ever looking.
+none of them asks whether what the note says is correct. A false morphological analysis (なんじ and
+なんにん presented as instances of なんの) once got through every other step for exactly that reason.
 
 ```sh
 node scripts/preflight.mjs --all --only note-claims --verbose
@@ -955,16 +814,13 @@ confirm — an unverifiable note is worth less than none, because the learner ha
 **Excluding a schematic target? Check what goes with it, and what is left teaching that headword.**
 `placeholder-target` is right that a `〜` form is notation rather than an utterance, but the check
 reports the card and stops; deciding what replaces it is yours, and there are two ways to get it
-wrong. On Lesson 19 both happened in one sweep:
+wrong:
 
-- **The note leaves with the card.** `〜め` was excluded because `ふたつめ` was carded and "demonstrates
-  the ordinal suffix", but `ふたつめ` shipped as a bare gloss, "Second", with no note, so the suffix
-  the chapter explicitly teaches was taught nowhere. A learner who meets only `ふたつめ` cannot form
-  `みっつめ`. Move the excluded card's explanation onto the instance you named as its survivor.
-- **Sometimes there is no survivor.** `〜について` was excluded the same way, and nothing else carded
-  it at all. Strip the tilde and keep the card instead: this deck already ships bare particles
-  (`を`, `で`, `まで`, `までに`) on exactly that reasoning, because the tilde marks where a noun
-  attaches and is not part of the word.
+- **The note leaves with the card.** Excluding `〜め` because `ふたつめ` is carded leaves the suffix
+  taught nowhere if `ふたつめ` ships as a bare "Second". Move the excluded card's explanation onto the
+  instance you named as its survivor.
+- **Sometimes there is no survivor.** If nothing else cards it (`〜について`), strip the tilde and keep
+  the card: this deck already ships bare particles (`を`, `で`, `まで`) on that reasoning.
 
 The rule underneath both: before excluding, ask which card is left teaching that headword, and say
 so in the `excludedReason`. If the answer is "none", it is not a redundant card.
@@ -1100,9 +956,7 @@ are not worth asking twice:
 **Gate 1 is the run that can still change anything.** Nothing may be added to a lesson after its
 reviewer signs off, so a word the chapter teaches and nobody carded is only fixable HERE. The
 chapter-mode run happens when both units are frozen, which is why its questions are about shape
-rather than coverage: by then a missing card costs a trip back through the gate. Running only the
-late one (which is what this did until 2026-09-20) meant the base unit was reviewed after it was
-frozen AND after the extras had been authored on top of it, two gates too late to act.
+rather than coverage: by then a missing card costs a trip back through the gate.
 
 **What it ties together, and why that is the point.** Three things in this repo compute something
 true and then leave it in a report: `preflight`'s INFO findings, the drill-shape measurements, and
@@ -1110,21 +964,12 @@ the agent transcripts. This script is the loop that closes: it runs the determin
 gathers the transcripts, and hands both to a role pinned above everything that produced the chapter,
 along with the chapter itself.
 
-**The division of labour is a measured result, not a preference.** Code computes the facts, because
-arithmetic over cards is exact and free. The agent supplies the one thing code cannot, which is what the
-chapter actually teaches, and the comparison is mechanical again. The reverse was tried first: a
-deterministic "one frame dominates this unit" threshold was calibrated against every unit already
-shipped, and it fires on the units that are RIGHT (the invitation lesson is 48% the invitation
-frame, because a chapter with one grammar point should drill it). The full calibration is in the
-header of `src/cards/drillShape.js`.
+**Code computes the facts; the agent supplies what the chapter actually teaches.** A purely
+deterministic "one frame dominates" threshold fires on units that are right, because a chapter with
+one grammar point should drill it (calibration: the header of `src/cards/drillShape.js`).
 
-**It reads the per-role yield too, which is the cheapest signal in the pipeline.** The learning pass
-already computes how many cards each role produced and how many survived, and until now nothing
-consumed it automatically. On Lesson 18 the gap author kept 16 of 50 while every other role in the
-same run kept nearly everything (13/13, 7/7, 10/11). That is the same defect the frame analysis found by
-hand, visible for free and from a different direction. A low keep rate is not automatically a fault,
-since a role can be doing its job and being legitimately deduplicated, but it is the one number that
-points at a CAUSE rather than a symptom.
+**It reads the per-role yield too.** A role whose keep rate is far below the others' is not
+automatically at fault, but it is the one number that points at a cause rather than a symptom.
 
 **It cannot pass by saying nothing.** The standing risk with any reviewing agent is that a miss and a
 clean run look identical. So the prompt asks six fixed questions (what the chapter teaches, whether
@@ -1138,14 +983,11 @@ something false or could not study a shipping card. The verdict is recomputed fr
 rather than trusted from the response, so a model that reports a blocker and then says "ready"
 is overridden.
 
-**A chapter built before 2026-09-20 has no agent transcripts**, and the script says so rather than
-reporting a clean run over missing evidence.
+A chapter built before 2026-09-20 has no agent transcripts, and the script says so.
 
 ## Step 4: Phase 3, the chapter's audio, then Gate 3
 
-**Both of a chapter's units get their audio in one run and one review.** That is the gate v2 removed
-a visit for: v1 generated a base unit's clips months before its extras sibling's, so one chapter cost
-two audio reviews.
+**Both of a chapter's units get their audio in one run and one review.**
 
 ```sh
 node scripts/build-audio.mjs <collectionDir> <chapterNumber> --dry   # ALWAYS first
@@ -1153,11 +995,7 @@ node scripts/build-audio.mjs <collectionDir> <chapterNumber>
 ```
 
 **`<chapterNumber>` here is the unit FOLDER number, not the spine number and not the book's lesson
-number.** `chapter-16` is 16, even though its `meta.chapterNumber` is spine file 38 and that is the
-number `assemble --lesson` resolved. Pass
-the spine number and it now tells you which unit you meant and what to type instead, rather than
-reporting `no units found for this chapter` and leaving you to work out that a chapter has two
-numbers.
+number.** `chapter-16` is 16. Pass the spine number and it tells you which unit you meant.
 
 **A pathway 3 lesson with no extras unit is voiced with `anki-builder audio --run <runDir>`
 instead.** `build-audio.mjs` refuses any unit that has no `-extras` sibling, because for a book
@@ -1181,12 +1019,11 @@ chapter 16: chapter-16, chapter-16-extras
 ```
 
 **Read the refetch line before you spend.** A non-zero "would be refetched" on a chapter that already
-has audio means a `ttsText` derivation changed, and the 1,264 hand-curated takes in this collection
-exist only in run directories and cannot be regenerated at any price. The gate itself is
-chapter-level: it refuses unless BOTH corpus reviews are signed off, because generating between them
-splits one review into two and re-introduces the visit this design removed.
+has audio means a `ttsText` derivation changed, and hand-curated takes exist only in run directories
+and cannot be regenerated at any price. The gate is chapter-level: it refuses unless BOTH corpus
+reviews are signed off.
 
-The stage underneath is unchanged from v1. It
+The stage
 fetches one default clip per card (ElevenLabs `eleven_v3`), trims trailing silence and cleans noise
 (needs optional system `ffmpeg`), caches fetches in `.anki-builder/audio/`, copies clips into the run
 directory, and writes the references into `cards.json`. `--voice` can be omitted for a language with
@@ -1204,7 +1041,7 @@ cards, editing a `ttsText`, or dropping the cache) only regenerates default clip
 
 **Drop the whole audio cache (`rm -rf .anki-builder/audio`) whenever the audio-generation algorithm
 changes.** The cache key doesn't encode processing, so old clips are served stale forever otherwise.
-The full rule and the incident behind it: [audio-pipeline](references/audio-pipeline.md).
+Details: [audio-pipeline](references/audio-pipeline.md).
 
 **Gate 3: one audio review for the chapter.** Open `/chapter/<type>/<id>/<n>`, which renders both
 units' clips together. Each unit's own Review view still works and is where the per-card controls
@@ -1223,21 +1060,16 @@ rebuild button; **Mark done** folds the lesson into the group package and rebuil
 
 **Mark done, the Gate 3 sign-off. Click it on the CHAPTER page (`/chapter/…/<n>`), not on one
 unit's own review page.** The chapter page signs off both units in one request; a unit page signs off
-only the unit you are looking at, which is correct for a single-lesson deck and wrong for a chapter.
-Getting this wrong is silent and expensive: the merge selects on `done`, so a chapter whose extras
-unit never got one ships without it. That happened on Lesson 17 -- 111 reviewed, voiced cards left
-out of the package, and the only visible symptom was the unit count in the `deck --book-dir` line.
-**Read that line.** It says how many units went in, and you know how many the chapter has.
+only the unit you are looking at, which is correct for a single-lesson deck and wrong for a chapter:
+the merge selects on `done`, so a chapter whose extras unit never got one silently ships without it.
+**Read the unit count in the `deck --book-dir` line** against how many units the chapter has.
 
 It sets `cards.meta.done` on BOTH units and rebuilds the collection package, so a
 chapter is signed off once rather than twice. This is the gate the book/course merge checks:
 `deck --book-dir` and the dashboard package only `done` units.
 
-**`await-review.mjs` numbers gates per UNIT; the chapter arc numbers them per CHAPTER.** There are
-two flags on a unit, `reviewed` and `done`, and three gates in a chapter, because its two units share
-one audio review. So a chapter's gates 1 and 2 are both `--gate 1`, on the base and extras unit
-directories, and its gate 3 is `--gate 2` on either. `--gate 3` is accepted as a name for that last
-one, since every v2 doc calls it gate 3; it runs the same check.
+`await-review.mjs` numbers gates per UNIT (see the watcher table above): `--gate 3` is the same
+check as `--gate 2`.
 
 ## Step 4b: The learning pass
 
@@ -1295,11 +1127,8 @@ and rebuild once at the end. The boundary that makes it safe:
 
 ## Step 4c: Review the session, not just the chapter
 
-**Do this before you report the chapter finished.** Step 4b's learning pass reads what the REVIEWER
-changed, and Step 2b reads what the ADVERSARY found. Neither looks at what went wrong in the work
-itself, and on the chapter these conventions came from that was the larger list: a documented URL
-that 404'd, a script that exited 0 having generated nothing, a rule present in three prompts and
-absent from the shared ones, a guard that discarded a miner's whole output over a section name.
+**Do this before you report the chapter finished.** Step 4b reads what the REVIEWER changed, and
+Step 2b what the ADVERSARY found. Neither looks at what went wrong in the work itself.
 
 One question: **did anything cost time that a document, a prompt, a check or a comment could have
 prevented?** Then fix each where it is enforced, per CLAUDE.md golden rule 5 -- a prompt for an agent
@@ -1370,10 +1199,9 @@ re-read on-disk deck files before every edit. Full detail, including the restore
 managed-collection rules: [deliver](references/deliver.md).
 
 **Read the dry run's summary line, not the per-card lines.** It prints one line per collection,
-`7 updated, 140 added, 2651 unchanged`, and those three sum to the package's note count, which is a
-check worth doing. The per-card listing only shows ADDS, so counting its lines reports zero updates
-even when field edits are about to be pushed. On Lesson 19 that nearly hid seven collision cues
-written onto earlier chapters' cards. An update is in place by GUID and keeps scheduling.
+`7 updated, 140 added, 2651 unchanged`, and those three sum to the package's note count. The per-card
+listing only shows ADDS, so counting its lines hides updates. An update is in place by GUID and
+keeps scheduling.
 
 A deliver can stop on one of four guards, and none of them is a reason to reach for a flag without
 reading: the parent deck was renamed (the lookup found no notes where the marker says a delivery
@@ -1456,11 +1284,9 @@ npm run check                                        # ci + validate:decks + pre
 ```
 
 Runs every deterministic check in one command. It opens with a **coverage header** naming what it
-looked at (collections by kind, units by shape, anything it could not place, and any collection
-skipped as **retired**), so "clean" can never mean "I did not look", and it reports in three tiers:
+looked at, so "clean" can never mean "I did not look", and it reports in three tiers:
 
-- **FAIL** blocks. Schema, duplicate card ids (a clash makes the package build refuse, and it used
-  to surface only at Mark done), uncued collisions, editorial spacing in a hand-authored unit, a
+- **FAIL** blocks. Schema, duplicate card ids (a clash makes the package build refuse), uncued collisions, editorial spacing in a hand-authored unit, a
   schematic `〜` in a shipped target, an `-extras` unit that would overwrite its base chapter's
   dedup-library entry, a reviewed chapter missing from that library, a foreign `.apkg` in a
   collection folder, a package not built from a done unit's current `cards.json` (compared by
@@ -1484,15 +1310,8 @@ skipped as **retired**), so "clean" can never mean "I did not look", and it repo
   counts (how many clips still match their card's text), and the template path's
   readiness/enrichment exemptions.
 
-A **retired** collection is not swept: its Anki deck is gone on purpose and its cards are frozen, so
-every finding against it is noise nobody will act on. It is named in the coverage header rather than
-dropped in silence, and pointing preflight at it directly (`node scripts/preflight.mjs <its-dir>`)
-still checks it. The filter keeps dead decks out of a whole-root sweep, not out of reach.
-
-Every check reads ONE collection. **Collections are isolated:** two decks built from two different
-sources are separate products, and preflight never compares them, cues one against the other, or
-reports them in reference to each other. Cross-referencing WITHIN a collection (a book's lessons and
-its extras) is unchanged and is the whole point of the duplicate and collision checks. The one
+A **retired** collection is not swept, but is named in the coverage header, and pointing preflight
+at it directly still checks it. Every check reads ONE collection (CLAUDE.md golden rule 7); the one
 exception is a declared series, below.
 
 ### A book that follows another book
@@ -1524,12 +1343,11 @@ node scripts/verify-apkg-import.mjs output/epubs/<slug>/<slug>.apkg --expect-not
 Imports the package into a **throwaway** Anki collection using the pinned `anki` Python package in a
 virtualenv it bootstraps itself. No running Anki, nothing on port 8765. It reports the note/deck/
 note-type counts that actually landed, plus what a re-import does (guid match vs duplicate) and what
-happens to the deck-options preset with id 1. Three shipped `.apkg` format bugs passed every
-synthetic check in this repo because nothing ever ran a real import; this is that.
+happens to the deck-options preset with id 1.
 
 Not part of `npm run ci` or `npm run check` — it needs a Python toolchain and a one-time wheel
-download. Run it for the first-ever build of a new source type, and after any change to how packages
-are written.
+download — though a smoke version runs in GitHub CI as its own job (`npm run test:apkg-import`). Run
+it for the first-ever build of a new source type, and after any change to how packages are written.
 
 ### Finalize an extras unit
 
@@ -1537,12 +1355,9 @@ are written.
 node scripts/finalize-extras.mjs <extras-run-dir> [--seed <text>] [--dry]
 ```
 
-The tail of the extras pass as one command, in the order the steps depend on: `prepare` (which grows
-a hand-authored unit, so it goes first; on a phase-built unit it adds no cards) → duplicate check →
-collision audit → re-order with a fresh seed → validate → preflight. Every report is printed for you to read; nothing but the ordering is applied,
-and no audit is given `--apply`. Exit 2 means a report is waiting for your judgment, not that
-something is broken. ⚠️ `prepare` spends model credits. Full reasoning:
-[extras-pass](references/extras-pass.md).
+`prepare` → duplicate check → collision audit → re-order with a fresh seed → validate → preflight.
+Only the ordering is applied; exit 2 means a report is waiting for your judgement. ⚠️ `prepare`
+spends model credits. See Step 3b and [extras-pass](references/extras-pass.md).
 
 ### Hand over a base unit's gate 1
 
@@ -1550,11 +1365,8 @@ something is broken. ⚠️ `prepare` spends model credits. Full reasoning:
 node scripts/finalize-base.mjs <base-run-dir> [--dry]
 ```
 
-Chapter outline → image list → vocabulary diff → adversary learnings → base final review → validate
-→ preflight, then the review link, printed only if every step ran and preflight and the final review
-both passed. Refuses a unit that is not ready for review, already reviewed, or an extras unit.
-⚠️ The final review spends one Opus call. Step 2 and "Hand over gate 1 with one command" say what
-it does not do for you.
+Refuses a unit that is not ready for review, already reviewed, or an extras unit. ⚠️ Spends one Opus
+call. See "Hand over gate 1 with one command" for what it runs and what it leaves to you.
 
 ### Check no card teaches an invented name
 
@@ -1567,9 +1379,7 @@ A textbook invents hotels, schools and shops to populate its drills, and a learn
 `docs/card-rules-shared.md` so every card-writing pass has it; this script is the second pair of eyes,
 and it works by reading the names THIS publisher labels "(fictitious … name)" in its own text.
 
-**An empty result means this book does not label them, never that the deck is clean.** Five such
-cards reached gate 1 on Lesson 17 and were caught by the owner reading the review table, which is the
-failure this exists to make less likely rather than impossible.
+**An empty result means this book does not label them, never that the deck is clean.**
 
 ### The final review of a built chapter
 
@@ -1577,10 +1387,7 @@ failure this exists to make less likely rather than impossible.
 node scripts/final-review.mjs <collectionDir> <chapterNumber> [--dry]
 ```
 
-⚠️ Spends one Opus call. Runs the deterministic checks, gathers the agent transcripts, and hands
-both plus the chapter itself to a role pinned above every role that produced it. Six fixed
-questions, all of which must be answered. Exit 1 on a blocker. Step 3c is where it belongs in the
-flow: once at each corpus gate, and before any audio is bought.
+⚠️ Spends one Opus call. Exit 1 on a blocker. See Step 3c.
 
 ### Read what the adversary taught you about the other passes
 
@@ -1588,10 +1395,7 @@ flow: once at each corpus gate, and before any audio is bought.
 node scripts/adversary-learnings.mjs <unitDir>
 ```
 
-Counts the coverage adversary's gaps, groups the gap filler's declines by reason, and clusters the
-recoveries by where in the chapter they came from. Flags it when one section accounts for half or
-more, because that shape is usually a rule the upstream passes are missing rather than bad luck.
-Read-only, exits 0 always: it reports, it never gates. Step 2b is where it belongs in the flow.
+Read-only, exits 0 always. See Step 2b.
 
 ### Recover a pass that failed — `anki-builder resume`
 
@@ -1635,10 +1439,8 @@ node scripts/await-review.mjs <runDir> --gate 1 [--timeout 30m] [--interval 15s]
 node scripts/await-review.mjs <runDir> --gate 2
 ```
 
-Polls the flag the reviewer's click writes and exits when it lands: `meta.reviewed` at gate 1,
-`meta.done` plus a genuinely rebuilt collection package at gate 2. Read-only. Exit 0 signed off,
-1 timed out, 2 the unit could not be read, 3 done but the package did not rebuild. The reasoning
-behind each of those is in [The shape of the workflow](#the-shape-of-the-workflow) above.
+Exit 0 signed off, 1 timed out, 2 the unit could not be read, 3 done but the package did not
+rebuild. See [The shape of the workflow](#the-shape-of-the-workflow).
 
 For a one-shot answer instead of a wait — "is this unit really shipped?" — `node
 scripts/check-done.mjs <runDir>` runs the same gate-2 check once and exits 0 / 1 (not done yet) /
@@ -1659,9 +1461,7 @@ delivered stay in the live collection with their scheduling, and only the packag
 
 That flag name is the same across every tool that writes into a unit. `--force` means "yes, change a
 unit a human signed off"; `--force-delivered` means "yes, and those cards are already in the live
-collection". They are separate consents because they have different consequences, and one flag
-covering both is how "re-order this finished unit" turned into "edit the deck I studied this
-morning". The states themselves (`authored`, `reviewed`, `done`, `packaged`, `delivered`) are
+collection". They are separate consents because they have different consequences. The states (`authored`, `reviewed`, `done`, `packaged`, `delivered`) are
 computed in one place, `src/audit/state.js`.
 
 ### Validate every deck's JSON against the schemas
@@ -1670,13 +1470,9 @@ computed in one place, `src/audit/state.js`.
 npm run validate:decks              # or: node scripts/validate-decks.mjs [output-root]
 ```
 
-Checks every `corpus.json`/`cards.json` under `output/` against `src/model/index.js` and exits
-non-zero on the first invalid file, listing them all. Worth running after any hand-edit and before
-handing over a review link — a hand-authored unit (an extras unit above all) skips the stages that
-would normally shape its fields, and the dashboard only reports the breakage one field at a time when
-the reviewer clicks a gate. Deliberately NOT part of `npm run ci`: the deck JSON is tracked, but the
-audio, images and chapter cache are gitignored, so a fresh clone has too little deck data for the
-check to mean anything there.
+Checks every `corpus.json`/`cards.json` under `output/` against `src/model/index.js`, listing every
+invalid file. Run it after any hand-edit and before handing over a review link. Not part of
+`npm run ci`, because a fresh clone has too little deck data for it to mean anything.
 
 ### Restyle a deck's font
 
@@ -1737,10 +1533,8 @@ a template (or a one-off `--run` build) has a package beside its cards, because 
 step above it.
 
 Review happens live in the dashboard, which reads these files directly. **Older unit dirs may still
-contain `review-corpus.html` / `review-translate.html` / `review-audio.html`** from the CLI-rendered
-reviews this project used to write. Nothing generates or updates them any more: they are frozen
-snapshots of a state long since edited, so never read one as current state, and never hand one to a
-reviewer. `cards.json` and the dashboard are the state.
+contain `review-*.html` files**: frozen snapshots nothing updates. Never read one as current state;
+`cards.json` and the dashboard are the state.
 
 Under `--output-root`, each source type nests under its own reserved segment of `output/`:
 
@@ -1777,11 +1571,8 @@ Audio is cached in `.anki-builder/audio/<voiceId>/<model>/`; see
   resolves its run directory by ALLOCATING the next free sequence number, and the number it already
   gave this lesson is only reclaimed by the claim file a FAILED build leaves behind. A build that
   succeeded and was then emptied by hand has no claim, so the rebuild takes a fresh number and the
-  lesson lands one directory along, leaving an empty husk behind: this happened on Lesson 15, which
-  rebuilt into `chapter-16` while `chapter-15` kept nothing but backup files. Nothing downstream
-  breaks (the deck path comes from `meta.chapterLabel`, and `meta.chapterNumber` is the spine index,
-  so directory numbers never matched lesson numbers anyway) but the tree becomes a puzzle. Pass
-  `--run` and it rebuilds in place.
+  lesson lands one directory along, leaving an empty husk behind. Pass `--run` and it rebuilds in
+  place.
 - **A lesson sits under "Not finished"**: its build stopped early. Re-run the same `assemble`
   command, or `anki-builder prepare --run <dir>` directly; nothing already done is redone. If the
   readiness message names failed translations (`translateErrors`), a re-run retries just those items.

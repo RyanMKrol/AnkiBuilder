@@ -307,8 +307,8 @@ and the matured original is merely reported as `orphaned`. The fix is to move th
 target tree BEFORE delivering, so the next deliver resolves them by `abid` and updates them in place.
 
 That is a migration, not a standing control, and it is written as one:
-`scripts/migrate-nihongo-absorption.mjs` did it once for the Nihongo 101 absorption. If you ever need
-another, copy its shape rather than reaching for a flag:
+A migration did it once for the Nihongo 101 absorption (`git show c3f200d:scripts/migrate-nihongo-absorption.mjs`, removed
+from `scripts/` since). If you ever need another, copy its shape rather than reaching for a flag:
 
 - snapshot `due`, `ivl`, `factor`, `reps`, `lapses`, `queue` and `type` for every affected card,
   re-read them after the move, and abort unless every field of every card still matches. `changeDeck`
@@ -328,8 +328,8 @@ That is usually the point of the move, but it is a real consequence and worth sa
 Deliver never deletes. A card that leaves the corpus is reported as `orphaned` for a human to act
 on, and that is deliberate: deletion takes a note's cards and its entire review log with it, and
 nothing in Anki brings them back. So retiring a collection is its own explicit act, not a flag on a
-delivery. `scripts/retire-nihongo-course.mjs` did it once, for the collection the Nihongo absorption
-emptied. Its shape is what any future one should copy:
+delivery. A script did it once, for the collection the Nihongo absorption emptied
+(`git show c3f200d:scripts/retire-nihongo-course.mjs`, removed from `scripts/` since). Its shape is what any future one should copy:
 
 - delete ONLY notes a written record says are redundant, matched by their `abid:` tag, and confirm
   the card each one duplicates is genuinely still shipping before removing it. A duplicate whose twin

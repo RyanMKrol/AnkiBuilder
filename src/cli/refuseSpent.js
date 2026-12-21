@@ -7,12 +7,11 @@ import { basename } from "path";
  * `scripts/`. ESM evaluates a file's imports in the order they are written, so this module runs,
  * and exits, before any other module the script imports has evaluated.
  *
- * Why it exists. The `// SPENT:` header is a comment, and a comment stops nobody. These scripts
- * ran once against the live decks and stay in `scripts/` as the record of what they did
- * (DECISIONS.md, "A spent migration stays in scripts/"). Several write by default.
- * `jumble-number-runs.mjs` with no arguments ran the model over every cards.json under `output/`,
- * and `migrate-deck-numbering.mjs` with no arguments moved and deleted decks in the live Anki
- * collection. A mistyped name or a shell-history recall was enough.
+ * Why it exists. The `// SPENT:` header is a comment, and a comment stops nobody. A migration that
+ * has run against the live decks waits in `scripts/` only until it is deleted (DECISIONS.md, "A
+ * spent migration is deleted, not kept"), and while it waits it may write by default: two earlier
+ * ones ran the model over every cards.json, or moved and deleted decks in the live Anki collection,
+ * when run with no arguments. A mistyped name or a shell-history recall was enough.
  *
  * The flag is removed from `process.argv` once it has been seen. Several of these scripts treat
  * every argument that is not `--dry` as a directory, so leaving it in would hand them a path named

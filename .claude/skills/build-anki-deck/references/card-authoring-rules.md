@@ -93,8 +93,8 @@ distinct run is jumbled on its own** (a minutes run and an o'clock run are shuff
 trap: a run can be **interleaved by counter type** — e.g. `1-flat, 1-long, 1-general, 2-general, 3-flat,
 3-long, 3-general, 4-flat, …` (Japanese counters ～まい/～ほん/～つ taught side by side). No single counter
 forms a clean contiguous 1→10 run, so a naive detector skips it and the numbers stay predictable; treat
-the **whole interleaved block as one run** and shuffle it as a unit. (For an older deck built before
-this rule, `scripts/jumble-number-runs.mjs` de-sequences its number runs, reversibly via a `.bak`.)
+the **whole interleaved block as one run** and shuffle it as a unit. (Older decks were de-sequenced once by a
+migration since removed from `scripts/`: `git show c3f200d:scripts/jumble-number-runs.mjs`.)
 
 **Every review stage reflects this one pedagogical order.** The sort runs once, at assemble, and the
 order flows straight through: `translate` and `audio` preserve the item order, so the corpus,
@@ -377,10 +377,8 @@ stacked in one column, plus **Note** + **Review note**):
 - **`reviewNote`**: internal rationale (why `uncertain` / why `aiSuggested`), shown ONLY at the
   review gate, NEVER in the deck or viewer.
 
-(A one-off migration for decks built before this split, `scripts/split-front-hint.mjs`, moves
-disambiguation parentheticals out of `english` into `hint` and renames the old `cardNote` to `note`,
-book by book, backing up to `.pre-hint.bak`. Every deck on disk has been through it; it is kept for a
-deck restored from an old backup.)
+(Every deck on disk went through a one-off migration to this split, since removed from `scripts/`.
+A deck restored from a pre-split backup can use it from git: `git show c3f200d:scripts/split-front-hint.mjs`.)
 
 **Any `scene`/`hint`/`note` that quotes non-Roman target script ALWAYS shows BOTH its romanization
 and an English gloss in brackets** — `はじめまして (hajimemashite, "nice to meet you")`, not bare
@@ -581,9 +579,8 @@ what make of" (それはどこのコーヒーカップですか), だれ (dare) 
 vs a determiner (それ (sore) "that one" vs その (sono) "that ___"). These are the cards a learner silently
 misreads, so a full sentence that hinges on one earns a note even though sentences usually don't.
 
-(The whole-book backfill that first wrote these notes, `scripts/enhance-card-notes.mjs`, is a spent
-migration and rewrites the notes of finished lessons. Do not run it: `prepare` already runs the pass
-for every new lesson.)
+(`prepare` runs this pass for every new lesson. The whole-book backfill that first wrote these notes
+ran once and has been removed.)
 
 ## Never restate the card
 
@@ -594,5 +591,4 @@ it (`phrased as "wine from France"`), or a field that re-gives the reading alrea
 ("First floor (read いっかい)") teaches nothing — on a recognition card a restating hint even hands over
 the answer; most number/counter cards and self-evident sentences should have NO note or hint. The
 extraction prompt is told not to emit these, and the enhance pass DELETES a note that only restates its
-card. (A companion migration for older decks, `scripts/strip-restatement-notes.mjs`, clears notes and
-hints that just echo the card; reversible via a `.bak`.)
+card.

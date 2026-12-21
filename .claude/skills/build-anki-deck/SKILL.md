@@ -816,6 +816,20 @@ book-order sorting on the review page now works (it never had: two field allowli
 exercised what the page received), and a rejected agent response is now written, since `runRole` tees
 every call, failures included, into `<unit>/agent-logs/`.
 
+### Hand over gate 1 with one command
+
+**Run `node scripts/finalize-base.mjs <runDir>` to hand over gate 1** (`--dry` prints the plan and
+spends nothing). It runs, in order, the steps above that a script can run: the chapter outline with
+its numbered runs, the image list, the vocabulary diff, the adversary learnings, the base run of the
+final review (Step 3c, one Opus call), validate and preflight. It prints the review link only when
+every step ran and neither preflight nor the final review reported a blocker; otherwise it says which
+step stopped it. A vocabulary miss or an adversary cluster does not withhold the link: it is
+something to report with it.
+
+It does not replace the parts that need eyes. Read the whole chapter, open every chart the image
+list names, audit any paradigm cell by cell, and then hand the link over with a line on each
+numbered run and on anything a report flagged.
+
 ## Step 3: Gate 1, the base corpus review
 
 Open the lesson's **Review** view on the dashboard (distinct from the read-only **Browse** view):
@@ -1529,6 +1543,18 @@ collision audit → re-order with a fresh seed → validate → preflight. Every
 and no audit is given `--apply`. Exit 2 means a report is waiting for your judgment, not that
 something is broken. ⚠️ `prepare` spends model credits. Full reasoning:
 [extras-pass](references/extras-pass.md).
+
+### Hand over a base unit's gate 1
+
+```sh
+node scripts/finalize-base.mjs <base-run-dir> [--dry]
+```
+
+Chapter outline → image list → vocabulary diff → adversary learnings → base final review → validate
+→ preflight, then the review link, printed only if every step ran and preflight and the final review
+both passed. Refuses a unit that is not ready for review, already reviewed, or an extras unit.
+⚠️ The final review spends one Opus call. Step 2 and "Hand over gate 1 with one command" say what
+it does not do for you.
 
 ### Check no card teaches an invented name
 

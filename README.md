@@ -383,7 +383,7 @@ The scripts that spend, delete or touch Anki refuse a flag they do not know, thr
 non-zero before doing anything, and `--help` prints the header comment. Flags used to be read with
 `args.includes("--dry")`, so `--dry-run` matched nothing and the real run went ahead. Covered:
 `build-base`, `build-extras`, `build-audio`, `final-review`, `build-reading`, `clean-audio`,
-`prune-baks`, `undone-unit`, `finalize-extras`, `extras-order`, `generate-kanji-tts`,
+`prune-baks`, `undone-unit`, `finalize-base`, `finalize-extras`, `extras-order`, `generate-kanji-tts`,
 `remaster-epub`, `glyph-images` and `restore-anki-backup`. `deliver-to-anki`, `backup-anki-decks`
 and `queue-new-cards` already refused with their own code. The remaining scripts still ignore one.
 
@@ -925,6 +925,10 @@ What is built, newest last:
       with no front-matter unit keeps Lesson N in `chapter-N` (`bookFirstChapterFolder`,
       `src/cli/outputPaths.js`). It only applies before the first folder exists. Busy People Book 2
       sets it.
+- [x] Gate 1 is handed over by one command (2026-12-21). `node scripts/finalize-base.mjs <unit>`
+      runs the chapter outline, the image list, the vocabulary diff, the adversary learnings, the
+      base final review, validate and preflight in order, and prints the review link only if every
+      step ran and neither preflight nor the final review said no (`src/cards/finalizeBase.js`).
 - [x] Phase 1 no longer makes pattern cards (2026-12-21). The table specialist and the chapter
       reader were told to keep a `〜` in a target, which the shared rules forbid and the
       `placeholder-target` check fails; six such cards in chapters 18 to 20 were cut by hand. Both

@@ -2,7 +2,7 @@
 // Phase 3: generate a chapter's audio, for BOTH its units, in one run.
 //
 // Usage:
-//   node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <code> [--dry]
+//   node scripts/build-audio.mjs <collectionDir> <chapterNumber> [--lang <code>] [--dry]
 //
 // v2 gives a chapter's two units one shared audio review, so their clips are generated together
 // rather than months apart. The gate is chapter-level: both corpus reviews must be signed off first
@@ -17,17 +17,21 @@ import { chapterUnits, chapterAudioReadiness } from "../src/review/chapterGate.j
 import { parseUnitDir } from "../src/model/unitDir.js";
 import { auditChapterRefetch, describeRefetchAudit } from "../src/audio/refetchAudit.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import { settleScriptLanguage } from "../src/cli/scriptLanguage.js";
 
 const argv = process.argv.slice(2);
 // An unknown flag stops the run here. `--dry-run` used to match nothing and fetch paid clips.
-checkScriptArgs(argv, { script: import.meta.url, flags: ["--dry"], valueFlags: ["--lang"] });
-const positional = argv.filter((a) => !a.startsWith("--"));
+const { positional } = checkScriptArgs(argv, {
+  script: import.meta.url,
+  flags: ["--dry"],
+  valueFlags: ["--lang"],
+});
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");
-const targetLanguage = langAt === -1 ? "ja" : argv[langAt + 1];
+const givenLang = langAt === -1 ? null : argv[langAt + 1];
 
 if (positional.length < 2) {
-  console.error("usage: build-audio.mjs <collectionDir> <chapterNumber> --lang <code> [--dry]");
+  console.error("usage: build-audio.mjs <collectionDir> <chapterNumber> [--lang <code>] [--dry]");
   process.exit(1);
 }
 
@@ -88,6 +92,16 @@ const withCards = units.map((unit) => {
   return { name: unit.name, dir: unit.dir, items: cards.items ?? [], meta: cards.meta ?? {} };
 });
 
+let targetLanguage;
+try {
+  targetLanguage = settleScriptLanguage(givenLang, {
+    collectionDir: collectionDir,
+    unitMeta: withCards[0]?.meta,
+  });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
 const audit = auditChapterRefetch(withCards, targetLanguage);
 console.log(describeRefetchAudit(audit));
 

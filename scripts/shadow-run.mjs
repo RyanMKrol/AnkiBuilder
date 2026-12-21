@@ -38,12 +38,19 @@ import { runExtrasPhase, EXTRAS_PHASE_STEPS } from "../src/agents/extrasPhase.js
 import { loadEarlierUnitItems } from "../src/cards/earlierUnits.js";
 import { diffItemSets } from "../src/cards/itemSetDiff.js";
 import { ROLES } from "../src/agents/roles.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import { settleScriptLanguage } from "../src/cli/scriptLanguage.js";
 
 const REPO = resolve(join(import.meta.dirname, ".."));
 const BOOK = join(REPO, "output/epubs/japanese-for-busy-people-book-1-kana");
 
 const argv = process.argv.slice(2);
-const positional = argv.filter((a) => !a.startsWith("--"));
+// It spends, so a flag it does not know stops it, and a flag's value is never read as the unit.
+const { positional } = checkScriptArgs(argv, {
+  script: import.meta.url,
+  flags: ["--dry", "--keep", "--extras", "--list"],
+  valueFlags: ["--lang", "--from"],
+});
 const dry = argv.includes("--dry");
 const keep = argv.includes("--keep");
 const withExtras = argv.includes("--extras");
@@ -55,7 +62,7 @@ const withExtras = argv.includes("--extras");
 const fromAt = argv.indexOf("--from");
 const reuseFrom = fromAt === -1 ? null : resolve(argv[fromAt + 1] ?? "");
 const langAt = argv.indexOf("--lang");
-const targetLanguage = langAt === -1 ? "ja" : argv[langAt + 1];
+const givenLang = langAt === -1 ? null : argv[langAt + 1];
 
 const reviewedUnits = () =>
   readdirSync(BOOK)
@@ -85,6 +92,13 @@ if (!existsSync(cardsPath)) {
 
 const cards = JSON.parse(readFileSync(cardsPath, "utf-8"));
 const meta = cards.meta ?? {};
+let targetLanguage;
+try {
+  targetLanguage = settleScriptLanguage(givenLang, { collectionDir: BOOK, unitMeta: meta });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
 const chapterFilePath =
   typeof meta.lastChapterNumber === "number" && meta.lastChapterNumber > meta.chapterNumber
     ? chapterRangeCachePath(meta.epubHash, meta.chapterNumber, meta.lastChapterNumber)

@@ -11,15 +11,21 @@
 //
 // Strictly read-only. It reports; changing a prompt on the strength of it is a human's call.
 import { existsSync, readFileSync } from "fs";
-import { join, resolve } from "path";
+import { dirname, join, resolve } from "path";
 import { readSnapshot } from "../src/agents/snapshot.js";
 import { learnFromReview, describeLearning } from "../src/agents/learningPass.js";
+import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import { settleScriptLanguage } from "../src/cli/scriptLanguage.js";
 
 const argv = process.argv.slice(2);
-const positional = argv.filter((a) => !a.startsWith("--"));
+const { positional } = checkScriptArgs(argv, {
+  script: import.meta.url,
+  flags: ["--json"],
+  valueFlags: ["--lang"],
+});
 const asJson = argv.includes("--json");
 const langAt = argv.indexOf("--lang");
-const languageCode = langAt === -1 ? null : argv[langAt + 1];
+const givenLang = langAt === -1 ? null : argv[langAt + 1];
 
 if (positional.length === 0) {
   console.error("usage: learning-pass.mjs <unitDir> [--lang ja] [--json]");
@@ -49,8 +55,19 @@ if (approved.meta?.reviewed !== true) {
   process.exit(2);
 }
 
+let languageCode;
+try {
+  languageCode = settleScriptLanguage(givenLang, {
+    collectionDir: dirname(unitDir),
+    unitMeta: approved.meta,
+  });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
 const report = learnFromReview(snapshot, approved, {
-  languageCode: languageCode ?? approved.meta?.targetLanguage,
+  languageCode,
 });
 
 if (asJson) {

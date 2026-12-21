@@ -9,6 +9,12 @@
     "lessonLabelWords": [
       "Lesson",
       "Unit"
+    ],
+    "numberedBlockMarkers": [
+      {
+        "headingText": "EXERCISE",
+        "label": "EXERCISE"
+      }
     ]
   }
 }

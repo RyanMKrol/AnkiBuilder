@@ -480,3 +480,32 @@ test("the adversary is told how many cards the corpus holds, and nothing else ab
     assert.equal("corpus" in seen, false);
   });
 });
+
+test("the reader and the gap filler are told what is known, and the adversary is not", () =>
+  withUnit(({ unitDir, chapterFile }) => {
+    const priorItems = [{ id: "inu", target: "いぬ", english: "Dog", __unit: "chapter-1" }];
+    const got = {};
+    const spy = (name, fn) => (args) => {
+      got[name] = args.priorItems;
+      return fn(args);
+    };
+    runBasePhase({
+      unitDir,
+      chapterFilePath: chapterFile,
+      chapterHtml: HTML,
+      targetLanguage: "ja",
+      priorItems,
+      agents: {
+        ...agents,
+        readChapter: spy("reader", agents.readChapter),
+        enumerateChapter: spy("adversary", agents.enumerateChapter),
+        fillCoverageGaps: spy("filler", () => ({
+          items: [],
+          declined: [],
+          unfilled: [],
+          skipped: false,
+        })),
+      },
+    });
+    assert.deepEqual(got, { reader: priorItems, adversary: undefined, filler: priorItems });
+  }));

@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "path";
 import { renderPromptTemplate, extractJsonObjectText } from "../util/promptTemplate.js";
 import { runCrossLessonClaude as defaultRunClaude } from "../translate/runClaude.js";
 import { mergeIntoCardsFile } from "./mergeIntoCardsFile.js";
+import { earlierVolumes } from "./series.js";
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -12,6 +13,16 @@ const DEFAULT_TEMPLATE_PATH = resolve(
 );
 
 const NO_EARLIER_LESSONS = "(nothing — this is the first lesson)";
+
+/**
+ * The learner's position when an earlier volume exists. Its cards are not sent, and a note must not
+ * cite its lessons: both books have a "Lesson 4", and a note saying so would point at the wrong one.
+ */
+const seriesNote = (volumes) =>
+  volumes.length === 0
+    ? null
+    : `everything in ${volumes.map((v) => `"${v.title}"`).join(" and ")}, finished before this ` +
+      `book. Its cards are not listed here, so never refer to it in a note`;
 
 // The tag that goes in this pass's stamped backup filenames: `<file>.pre-enhance-<YYYYMMDDHHmm>.bak`.
 // It used to be an unstamped `.pre-enhance.bak` written through `backupFileOnce`, which keeps the
@@ -95,13 +106,17 @@ export function renderCrossLessonNotePrompt({
   earlierDigest = [],
   currentLabel,
   earlierLabels,
+  earlierVolumes: volumes = [],
   targetLanguage,
   templatePath = DEFAULT_TEMPLATE_PATH,
 } = {}) {
   return renderPromptTemplate(templatePath, {
     TARGET_LANGUAGE: targetLanguage,
     CURRENT_LESSON: currentLabel,
-    EARLIER_LESSONS: earlierLabels.length ? earlierLabels.join(", ") : NO_EARLIER_LESSONS,
+    EARLIER_LESSONS:
+      [seriesNote(volumes), earlierLabels.join(", ")]
+        .filter(Boolean)
+        .join("; and from this book: ") || NO_EARLIER_LESSONS,
     CARDS_JSON: JSON.stringify(
       cards.map((card) => ({
         id: card.id,
@@ -228,6 +243,7 @@ export function enhanceLessonNotes({
           earlierDigest,
           currentLabel: current.label,
           earlierLabels,
+          earlierVolumes: earlierVolumes(deckDir),
           targetLanguage: language,
         }),
       ),

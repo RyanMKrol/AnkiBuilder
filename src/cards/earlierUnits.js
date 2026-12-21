@@ -23,6 +23,7 @@ import { existsSync, readFileSync, readdirSync } from "fs";
 import { join } from "path";
 import { parseUnitDir } from "../model/unitDir.js";
 import { isPredicateShaped } from "./predicateShape.js";
+import { earlierVolumes } from "./series.js";
 
 // WHY ORDER IS THE BOOK'S AND NOT THE FOLDER'S. "Earlier" means earlier in the BOOK, which is
 // `meta.chapterNumber` (the lesson's first spine index; see the invariant in src/audit/units.js).
@@ -74,6 +75,46 @@ function unitsInBookOrder(collectionDir) {
 }
 
 /**
+ * Every shipping item of the volumes this collection's series puts before it, in study order. All of
+ * them count as earlier than any unit here, whatever their own spine numbers are.
+ *
+ * `__series` names the volume, and the label carries it too, because both books have a "Lesson 4".
+ */
+function seriesItems(collectionDir) {
+  const items = [];
+  for (const volume of earlierVolumes(collectionDir)) {
+    for (const { unit, parsed } of unitsInBookOrder(volume.dir)) {
+      const label = `${volume.title}, ${parsed.meta?.chapterLabel ?? unit.name}`;
+      for (const item of parsed.items ?? []) {
+        if (item?.excluded) continue;
+        const stamped = {
+          ...item,
+          __unit: unit.name,
+          __chapterLabel: label,
+          __series: volume.title,
+        };
+        items.push({ item: stamped, extras: unit.extras });
+      }
+    }
+  }
+  return items;
+}
+
+/**
+ * The shipping cards of the volumes before this one, or with `baseOnly` just their base cards.
+ *
+ * `baseOnly` is for the exact-repeat matcher in `assemble`. That matcher reads this book's dedup
+ * library, which holds base units only, and leaves extras repeats to the backward judge
+ * (src/cards/backwardCandidates.js). The same split applies across a series.
+ */
+export function loadSeriesItems(collectionDir, { baseOnly = false } = {}) {
+  if (!collectionDir || !existsSync(collectionDir)) return [];
+  return seriesItems(collectionDir)
+    .filter(({ extras }) => !(baseOnly && extras))
+    .map(({ item }) => item);
+}
+
+/**
  * The book position of the unit being built: the caller's `chapterNumber` when given, else its own
  * cards.json, else (for an extras unit) its base sibling's. A unit on its first build has no
  * cards.json yet, which is why every build script passes the number it is building.
@@ -100,6 +141,8 @@ function selfChapterNumber(collectionDir, self, chapterNumber) {
  * has no cards.json yet (a first build); without it, and with nothing on disk to read it from, this
  * throws rather than guess, because a guess from the folder number is exactly the bug above.
  *
+ * When the collection declares a series, the volumes before it come first (src/cards/series.js).
+ *
  * Returns `[]` for a collection directory that does not exist, which is the shadow-run and
  * first-chapter case rather than an error.
  */
@@ -117,7 +160,7 @@ export function loadEarlierUnitItems(collectionDir, unitName, { chapterNumber } 
   }
   const selfRank = rank(ownNumber, self.extras);
 
-  const items = [];
+  const items = seriesItems(collectionDir).map(({ item }) => item);
   for (const { unit, parsed, rank: unitRank } of unitsInBookOrder(collectionDir)) {
     if (unitRank >= selfRank || unit.name === unitName) continue;
     for (const item of parsed.items ?? []) {
@@ -144,16 +187,21 @@ export function loadEarlierUnitItems(collectionDir, unitName, { chapterNumber } 
  *
  * So an extras card counts when `isPredicateShaped` says it is NOT a sentence. For a language with no
  * markers that returns null, and null keeps the card out: the old strict rule, which fails safe.
+ * The same rule applies to the volumes a series puts before this book, all of which count as earlier.
+ *
  * Different from `loadEarlierUnitItems`, which is prior art for backward dedup and reads everything.
  */
 export function loadEarlierTaughtItems(collectionDir, beforeChapterNumber, targetLanguage) {
   if (!collectionDir || !existsSync(collectionDir)) return [];
-  const items = [];
+  const teaches = (item, extras) =>
+    !extras || isPredicateShaped(item.target, targetLanguage) === false;
+  const items = seriesItems(collectionDir)
+    .filter(({ item, extras }) => teaches(item, extras))
+    .map(({ item }) => item);
   for (const { unit, parsed, chapterNumber } of unitsInBookOrder(collectionDir)) {
     if (chapterNumber >= beforeChapterNumber) continue;
     for (const item of parsed.items ?? []) {
-      if (item?.excluded) continue;
-      if (unit.extras && isPredicateShaped(item.target, targetLanguage) !== false) continue;
+      if (item?.excluded || !teaches(item, unit.extras)) continue;
       items.push(item);
     }
   }

@@ -221,6 +221,16 @@ its `-extras` units are one product being made coherent with itself, so the back
 the cross-lesson note pass, the duplicate check and the collision audit all stay exactly as they are.
 The boundary is the collection, not the lesson.
 
+**The one exception is a declared series.** A book whose `output/epubs/<slug>/book.json` says
+`"series": { "follows": "<slug>" }` is a later volume of the book it names, and its learner has
+finished that one. Passes building the later book may then count the earlier book's cards as already
+taught: words the authors may use, prior art for the "already taught" flags, and verb forms already
+owed. It runs one way (an earlier volume never reads a later one), and it goes no further: decks,
+folders, guids, delivery, the dedup library, the duplicate check and the collision audit stay
+separate. The code is `src/cards/series.js`, and nothing should reach a second collection's cards by
+any other route. The owner asked for this on 2026-12-21, when Book 2 was about to be built as if
+Book 1 had never been taught.
+
 This was an owner ruling on 2026-08-14, after three cross-collection checks had already been written
 and merged. They were removed. See the addendum in `docs/designs/skill-review-2026-08-plan.md` and
 `DECISIONS.md` for the one mechanical concern that survives it and how that concern is handled

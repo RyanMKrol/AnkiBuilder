@@ -30,6 +30,7 @@ import { renderPromptTemplate, extractJsonObjectText } from "../util/promptTempl
 import { CATEGORIES } from "../model/categories.js";
 import { describeScheme } from "../cards/inflectionSchemes.js";
 import { runRole } from "./runRole.js";
+import { renderKnownWords } from "./knownWords.js";
 
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 export const GAP_FILLER_PROMPT_PATH = resolve(
@@ -60,6 +61,7 @@ export function renderGapFillerPrompt({
   chapterFilePath,
   targetLanguage,
   references = null,
+  priorItems = [],
 }) {
   return renderPromptTemplate(GAP_FILLER_PROMPT_PATH, {
     TARGET_LANGUAGE: targetLanguage,
@@ -69,6 +71,7 @@ export function renderGapFillerPrompt({
     CATEGORY_LIST: CATEGORIES.join(", "),
     INFLECTION_SCHEME: describeScheme(targetLanguage),
     REFERENCED_MATERIAL: renderReferencedMaterial(references),
+    KNOWN_WORDS: renderKnownWords(priorItems, targetLanguage),
   });
 }
 
@@ -107,6 +110,7 @@ export function fillCoverageGaps({
   chapterFilePath,
   targetLanguage,
   references = null,
+  priorItems = [],
   runClaude,
 } = {}) {
   if (!gaps || gaps.length === 0) {
@@ -115,7 +119,14 @@ export function fillCoverageGaps({
 
   const raw = runRole(
     ROLE_ID,
-    renderGapFillerPrompt({ gaps, items, chapterFilePath, targetLanguage, references }),
+    renderGapFillerPrompt({
+      gaps,
+      items,
+      chapterFilePath,
+      targetLanguage,
+      references,
+      priorItems,
+    }),
     runClaude ? { runClaude } : {},
   );
   const parsed = JSON.parse(extractJsonObjectText(raw));

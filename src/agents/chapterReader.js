@@ -23,6 +23,7 @@ import { renderCardFacesBlock } from "../deck/cardFaces.js";
 import { CATEGORIES } from "../model/categories.js";
 import { renderBookHints } from "../corpus/bookConfig.js";
 import { runRole } from "./runRole.js";
+import { renderKnownWords } from "./knownWords.js";
 import { describeScheme } from "../cards/inflectionSchemes.js";
 import { sectionTitleKey } from "../corpus/chapterOutline.js";
 
@@ -43,6 +44,7 @@ export function renderChapterReaderPrompt({
   targetLanguage,
   meta = null,
   references = null,
+  priorItems = [],
 }) {
   return renderPromptTemplate(CHAPTER_READER_PROMPT_PATH, {
     INFLECTION_SCHEME: describeScheme(targetLanguage),
@@ -52,6 +54,7 @@ export function renderChapterReaderPrompt({
     CARD_FACES: renderCardFacesBlock(),
     BOOK_HINTS: renderBookHints(meta) ?? NO_HINTS,
     REFERENCED_MATERIAL: renderReferencedMaterial(references),
+    KNOWN_WORDS: renderKnownWords(priorItems, targetLanguage),
     SECTIONS_JSON: JSON.stringify(
       sections.map((s) => ({ title: s.title, level: s.level })),
       null,
@@ -120,6 +123,8 @@ export function readChapter({
   targetLanguage,
   meta = null,
   references = null,
+  // Every earlier card, for the list of words this chapter does not need to teach again.
+  priorItems = [],
   runClaude,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
@@ -131,6 +136,7 @@ export function readChapter({
     targetLanguage,
     meta,
     references,
+    priorItems,
   });
   const raw = runRole(ROLE_ID, prompt, runClaude ? { runClaude } : {});
   const parsed = JSON.parse(extractJsonObjectText(raw));

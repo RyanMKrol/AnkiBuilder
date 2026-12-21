@@ -789,12 +789,9 @@ survived the gap filler, which is what this step reads.
 
 ### Known rough edges at this gate
 
-Recorded so the next session does not rediscover them. These are real and open, left on purpose
-because neither changes what reaches the deck.
+Recorded so the next session does not rediscover them. Real and open, left on purpose because it
+does not change what reaches the deck.
 
-- **The gap filler works without the taught index.** On Lesson 19 it proposed 34 words and 30 were
-  already taught, then correctly cut by backward dedup. Nothing ships wrong, but it spends a call
-  rediscovering old vocabulary every chapter.
 - **`drillCoverage` cannot tell homograph te-forms apart.** いって "go" and いって "say" share a
   spelling, so the count for either includes the other. Report such a count as unresolvable rather
   than trusting it.
@@ -906,6 +903,13 @@ uncued collisions, which preflight FAILs. Decide each one:
 
 On Lesson 20 that was 35 flags: 30 excluded and 5 kept as new senses. Doing it by hand is the design,
 because a word re-taught in a new role is a legitimate card and only someone reading both can tell.
+Expect far fewer now: since 2026-12-21 the chapter reader and the gap filler are shown the words the
+learner already knows and leave them out, so most of what is still flagged is a new sense, or a word
+the chapter prints again in its own vocabulary table.
+
+In a book that follows another, the earlier card may be in the other book, and the flag names it.
+Exclude a repeat the same way. For a new sense, put the scene on this book's card only: the earlier
+book is a separate deck and is not edited for this one.
 
 Run `npm run preflight` before you hand over the link. Its INFO checks name what the columns cannot:
 `answerable-alone` (a reply-shaped English with no scene), `production-length` (a Production face
@@ -1472,7 +1476,25 @@ still checks it. The filter keeps dead decks out of a whole-root sweep, not out 
 Every check reads ONE collection. **Collections are isolated:** two decks built from two different
 sources are separate products, and preflight never compares them, cues one against the other, or
 reports them in reference to each other. Cross-referencing WITHIN a collection (a book's lessons and
-its extras) is unchanged and is the whole point of the duplicate and collision checks.
+its extras) is unchanged and is the whole point of the duplicate and collision checks. The one
+exception is a declared series, below.
+
+### A book that follows another book
+
+When a book is the next volume of one that already has a deck, say so before its first chapter is
+built. Add this to `output/epubs/<slug>/book.json` of the LATER book, naming the earlier book's
+folder:
+
+```json
+"series": { "follows": "japanese-for-busy-people-book-1-kana" }
+```
+
+Everything the earlier book's deck teaches then counts as already learned. `assemble` prints a
+`series:` line and `build-extras --dry` prints one too, so check for it: without the declaration
+nearly every sentence in the new book looks as if it uses untaught words, and the authors drop them.
+Repeats of an earlier book's cards arrive at the review flagged, with the book and lesson named, and
+are never removed for you. The two decks stay separate in every other way. Preflight's `series` check
+fails if the named book is missing, teaches another language, or is a reading deck.
 
 Run it at the end of a build, before you post the link, and run `npm run check` before a deliver.
 

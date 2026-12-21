@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert";
-import { mkdtempSync, writeFileSync, rmSync } from "fs";
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { deflateRawSync } from "zlib";
@@ -512,5 +512,45 @@ test("flagForwardConcerns() no-ops without calling runClaude when there are no c
     assert.equal(callCount, 0);
     assert.deepEqual(items, []);
     assert.deepEqual(flagged, []);
+  });
+});
+
+test("flagForwardConcerns() tells the model what the earlier volumes of a series taught", () => {
+  withTempDir((dir) => {
+    const epubPath = buildFixtureEpub(dir, 3);
+    const library = join(dir, "epubs", "volume-one-hash");
+    mkdirSync(library, { recursive: true });
+    writeFileSync(
+      join(library, "taught-index.json"),
+      JSON.stringify({
+        chapters: [
+          { chapter: 1, label: "Preface", teaches: [] },
+          { chapter: 9, label: "Lesson 9", teaches: ["the te-form"] },
+        ],
+      }),
+    );
+    const promptFor = (earlierVolumes) => {
+      let seen;
+      flagForwardConcerns({
+        candidateItems: [candidate("a", "A", "あ")],
+        epubPath,
+        chapterNumber: 1,
+        targetLanguage: "ja",
+        libraryHomeDir: dir,
+        earlierVolumes,
+        getTaughtIndex: () => ({ chapters: [] }),
+        runClaude: (prompt) => {
+          seen = prompt;
+          return JSON.stringify({ flag: [] });
+        },
+      });
+      return seen;
+    };
+    const withSeries = promptFor([{ title: "Volume One", epubHash: "volume-one-hash" }]);
+    assert.match(withSeries, /### Volume One/);
+    assert.match(withSeries, /the te-form/);
+    assert.doesNotMatch(withSeries, /Preface/);
+    assert.match(promptFor([{ title: "Unindexed", epubHash: "none" }]), /no index of what it/);
+    assert.match(promptFor(undefined), /the learner's first/);
   });
 });

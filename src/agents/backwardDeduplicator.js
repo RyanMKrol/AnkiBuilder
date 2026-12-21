@@ -23,6 +23,7 @@ import { renderPromptTemplate, extractJsonObjectText } from "../util/promptTempl
 import {
   findBackwardCandidates,
   describeCandidatesForPrompt,
+  priorUnitName,
 } from "../cards/backwardCandidates.js";
 import { runRole } from "./runRole.js";
 
@@ -88,7 +89,11 @@ export function applyBackwardVerdicts(items, candidates, verdicts) {
     flagged.push({
       id: candidate.item.id,
       reason,
-      priorUnits: [...new Set(candidate.matches.map((m) => m.prior.__unit).filter(Boolean))],
+      priorUnits: [
+        ...new Set(
+          candidate.matches.map((m) => m.prior.__unit && priorUnitName(m.prior)).filter(Boolean),
+        ),
+      ],
     });
   });
 

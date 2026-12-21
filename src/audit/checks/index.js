@@ -24,6 +24,7 @@ import {
   guidNamespaceCheck,
   readinessExemptionsCheck,
   unitMarkerCheck,
+  seriesMarkerCheck,
 } from "./state.js";
 import { templateExemptionsCheck, sourceTypeCheck, unmatchedDirsCheck } from "./templates.js";
 import { reviewedUntrackedCheck } from "./tracked.js";
@@ -96,6 +97,10 @@ function forSpeaking(check) {
  * not add a new one. The `workspace` scope survives in ../registry.js as a mechanism, and a
  * workspace-scope check may iterate collections to apply PER-COLLECTION logic, but it must never
  * compare one collection's cards against another's.
+ *
+ * The one declared exception is a SERIES (src/cards/series.js, owner request 2026-12-21): a book
+ * whose manifest says it follows another may count that book's cards as already taught. It is read
+ * through src/cards/earlierUnits.js by `untaught-words` and `carried-forms` and by nothing else here.
  */
 const SPEAKING_AND_SHARED_CHECKS = [
   passLedgerCheck,
@@ -120,6 +125,7 @@ const SPEAKING_AND_SHARED_CHECKS = [
   guidNamespaceCheck,
   readinessExemptionsCheck,
   unitMarkerCheck,
+  seriesMarkerCheck,
   reviewedUntrackedCheck,
   cardIdsCheck,
   collisionsCheck,

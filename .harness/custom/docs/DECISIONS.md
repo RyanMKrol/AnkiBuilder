@@ -200,6 +200,24 @@ To list what is here: `grep '^## ' .harness/custom/docs/DECISIONS.md`
 - **When to revisit:** if the gate is skipped in practice, add the preflight half to the hook as
   ADVISORY: print, never contribute a non-zero exit.
 
+## A later volume of a series counts the earlier one as taught
+
+- **What:** a book can declare that it follows another (`series.follows` in its collection's
+  `book.json`). Building it then treats every shipping card of the earlier volumes as known: the
+  phase 2 authors may use those words, the backward flags compare against them, the forward flags
+  stop calling their grammar premature, a new verb is owed the forms they taught, and the
+  `untaught-words` and `carried-forms` checks agree. Requested by the owner on 2026-12-21.
+- **Why:** it is a fact about the learner, not a comparison of two products. Without it the first
+  lesson of Busy People Book 2 is judged as a beginner's: 54 of the 55 sentences it prints use a word
+  "never taught", against 8 when Book 1 counts.
+- **Impact:** this narrows the isolation ruling below and does not replace it. It is one-way,
+  declared by hand, and limited to what the learner knows. No duplicate, collision or gloss check
+  reads a second collection, and a card's note never cites a lesson of another volume, because both
+  books have a "Lesson 4".
+- **Status:** decided. Speaking and listening decks only; a reading deck that declares a series is
+  refused.
+- **When to revisit:** when a second volume of a reading deck is built.
+
 ## Collections are isolated, so nothing detects a bare-guid overlap between two decks
 
 - **What:** an owner ruling on 2026-08-14 established that two collections (one book, one course, one

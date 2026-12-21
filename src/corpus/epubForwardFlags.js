@@ -2,7 +2,12 @@ import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join, resolve } from "path";
 import { listChapters, extractChapterToFile, describeChapter } from "./epubArchive.js";
-import { hashEpubFile, chapterCachePath, resolveLabelDecoding } from "./epubLibrary.js";
+import {
+  hashEpubFile,
+  chapterCachePath,
+  resolveLabelDecoding,
+  loadTaughtIndex,
+} from "./epubLibrary.js";
 import { getTaughtIndex as defaultGetTaughtIndex } from "./epubTaughtIndex.js";
 import { runForwardFlagsClaude as defaultRunClaude } from "./epubLlmRunClaude.js";
 import { extractJsonObjectText } from "../util/promptTemplate.js";
@@ -20,6 +25,26 @@ const INDEX_TEMPLATE_PATH = resolve(
   join(MODULE_DIR, "..", "..", "docs", "epub-forward-flag-index-prompt.md"),
 );
 
+const NO_EARLIER_BOOKS = "This book is the learner's first. Nothing was taught before it.";
+
+/**
+ * What the volumes before this one taught (src/cards/series.js), so their grammar and words are not
+ * reported as premature. Each volume's own taught index when it has one, else its title alone.
+ */
+function describeEarlierBooks(earlierVolumes, { libraryHomeDir } = {}) {
+  if (!earlierVolumes?.length) return NO_EARLIER_BOOKS;
+  return [
+    "The learner finished the book(s) below before starting this one. Everything they teach is " +
+      "already learned: never flag an item for relying on it.",
+    ...earlierVolumes.map(({ title, epubHash }) => {
+      const index = epubHash ? loadTaughtIndex(epubHash, { libraryHomeDir }) : null;
+      const teaches = (index?.chapters ?? []).filter((entry) => entry.teaches?.length);
+      if (teaches.length === 0) return `### ${title}\n\n(no index of what it teaches is available)`;
+      return `### ${title}\n\n\`\`\`json\n${JSON.stringify(teaches, null, 2)}\n\`\`\``;
+    }),
+  ].join("\n\n");
+}
+
 const NO_BOOK_CONVENTIONS = "(no book-wide conventions available for this source)";
 
 function substitute(template, values) {
@@ -36,6 +61,7 @@ export function renderForwardFlagPrompt({
   candidateItems,
   laterChapterFilePaths,
   bookConventions = null,
+  earlierBooks = NO_EARLIER_BOOKS,
   templatePath = DEFAULT_TEMPLATE_PATH,
 } = {}) {
   const template = readFileSync(templatePath, "utf-8");
@@ -48,6 +74,7 @@ export function renderForwardFlagPrompt({
     CANDIDATE_ITEMS_JSON: JSON.stringify(candidateData, null, 2),
     LATER_CHAPTER_FILE_PATHS: laterChapterFilePaths.map((path) => `- ${path}`).join("\n"),
     BOOK_CONVENTIONS: bookConventions || NO_BOOK_CONVENTIONS,
+    EARLIER_BOOKS: earlierBooks,
   });
 
   const unresolved = rendered.match(/\{\{[A-Z_]+\}\}/);
@@ -64,6 +91,7 @@ export function renderForwardFlagIndexPrompt({
   candidateItems,
   laterChaptersIndex,
   bookConventions = null,
+  earlierBooks = NO_EARLIER_BOOKS,
   templatePath = INDEX_TEMPLATE_PATH,
 } = {}) {
   const template = readFileSync(templatePath, "utf-8");
@@ -76,6 +104,7 @@ export function renderForwardFlagIndexPrompt({
     CANDIDATE_ITEMS_JSON: JSON.stringify(candidateData, null, 2),
     LATER_CHAPTERS_INDEX_JSON: JSON.stringify(laterChaptersIndex, null, 2),
     BOOK_CONVENTIONS: bookConventions || NO_BOOK_CONVENTIONS,
+    EARLIER_BOOKS: earlierBooks,
   });
 
   const unresolved = rendered.match(/\{\{[A-Z_]+\}\}/);
@@ -155,6 +184,8 @@ export function flagForwardConcerns({
   chapterNumber,
   targetLanguage,
   bookConventions = null,
+  // The volumes a series puts before this book: `[{ title, epubHash }]`.
+  earlierVolumes = [],
   log = () => {},
   // Deliberately undefined-by-default rather than defaulted here: the taught index is a DIFFERENT
   // pass with its own pinning (see epubLlmRunClaude.js), and defaulting here would have forwarded
@@ -191,6 +222,7 @@ export function flagForwardConcerns({
     log,
   });
 
+  const earlierBooks = describeEarlierBooks(earlierVolumes, { libraryHomeDir });
   let prompt;
   if (taughtIndex) {
     const laterChaptersIndex = taughtIndex.chapters.filter(
@@ -206,6 +238,7 @@ export function flagForwardConcerns({
       candidateItems,
       laterChaptersIndex,
       bookConventions,
+      earlierBooks,
     });
   } else {
     const epubHash = hashEpubFile(epubPath);
@@ -227,6 +260,7 @@ export function flagForwardConcerns({
       candidateItems,
       laterChapterFilePaths,
       bookConventions,
+      earlierBooks,
     });
   }
 

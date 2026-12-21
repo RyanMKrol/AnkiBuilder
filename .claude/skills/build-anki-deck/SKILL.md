@@ -907,6 +907,10 @@ uncued collisions, which preflight FAILs. Decide each one:
 On Lesson 20 that was 35 flags: 30 excluded and 5 kept as new senses. Doing it by hand is the design,
 because a word re-taught in a new role is a legitimate card and only someone reading both can tell.
 
+In a book that follows another, the earlier card may be in the other book, and the flag names it.
+Exclude a repeat the same way. For a new sense, put the scene on this book's card only: the earlier
+book is a separate deck and is not edited for this one.
+
 Run `npm run preflight` before you hand over the link. Its INFO checks name what the columns cannot:
 `answerable-alone` (a reply-shaped English with no scene), `production-length` (a Production face
 of 60 characters or more), `near-siblings` (one sentence frame drilled three times with a swapped name),

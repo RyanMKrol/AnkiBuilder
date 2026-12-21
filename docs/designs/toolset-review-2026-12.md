@@ -163,11 +163,11 @@ the real decks was clean before and after every merge.
 Found during the work and not fixed. None is urgent; the first four matter for Book 2.
 
 - **The example-sentence miner's prompt is built around Book 1's section names** (Key Sentences,
-  Target Dialogue, Speaking Practice). Book 2's chapters have none of those headings, so the miner
-  may under-read Book 2. This is a prompt redesign, best done against Book 2's first chapter.
-- **`--lang` is still free text on three scripts** (`build-extras.mjs`, `final-review.mjs`,
-  `build-audio.mjs`). Four scripts also count the value after `--lang` as a positional argument,
-  so `build-audio.mjs --lang ja <dir> <n>` reads "ja" as the collection folder.
+  Target Dialogue, Speaking Practice). Corrected 2026-12-21: Book 2 does print Target Dialogue and
+  Speaking Practice, but as styled text the code does not see as headings, and it has no Key
+  Sentences section. Measured in `book-series-and-book-profile-2026-12.md`, which proposes the fix.
+- **`--lang` was free text on three scripts.** Fixed 2026-12-21: the build scripts read the language
+  from the collection, and a flag that disagrees is refused.
 - **A gate 1 hand-over script** to match `finalize-extras.mjs`. Gate 1 is still nine separate
   prose steps in SKILL.md, and Book 2 means about twenty hand-overs.
 - **The onboarding survey** only counts image names, so it will not suggest a heading-text marker
@@ -213,6 +213,9 @@ Found during the work and not fixed. None is urgent; the first four matter for B
   before the next reading collection.
 
 ## Owner decisions
+
+Answered on 2026-12-21: number 1, make a book series
+(`book-series-and-book-profile-2026-12.md`), and number 3, Book 2 uses kanji as the book prints it.
 
 None of these blocked the work above. The first four should be settled before Book 2's first
 chapter, and the heading marker for Book 2's exercises (above) is a sixth, smaller one.

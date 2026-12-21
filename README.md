@@ -903,6 +903,12 @@ What is built, newest last:
       them used to assume Japanese when it was missing, and the value after `--lang` was also
       counted as a positional argument, so `build-audio.mjs --lang ja <dir> <n>` read "ja" as the
       collection folder (`src/cli/scriptLanguage.js`).
+- [x] A book can follow another book (2026-12-21). `"series": { "follows": "<slug>" }` in a
+      collection's `book.json` makes everything the earlier volume teaches count as learned: in the
+      phase 2 authors' vocabulary, the backward and forward flags, the carried verb forms, and the
+      `untaught-words` and `carried-forms` checks. It runs one way, chains for a third volume, and is
+      refused when it cannot be followed (`src/cards/series.js`, the `series-marker` check). The
+      decks stay separate.
 - [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
       Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
       "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).

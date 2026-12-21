@@ -1384,6 +1384,16 @@ Lessons 17 and 18) was treated as later than Lessons 18 to 24. Every caller pass
 `chapterNumber`, because a unit on its first build has no `cards.json` to read it from, and the
 loader throws rather than fall back to the folder number.
 
+A book that declares a series (`series.follows` in its collection's `book.json`) has the earlier
+volumes put in front of its own units by these same two loaders, so every caller gets them without
+asking. `earlierVolumes` (`src/cards/series.js`) resolves the chain and throws on one it cannot
+follow. Cards from another volume carry `__series` and a label that names the book, because both
+books have a "Lesson 4". Two callers do not go through the loaders and are wired separately:
+`assemble`'s exact-repeat matcher gets the earlier volumes' base cards (`loadSeriesItems`), and the
+forward-flag prompt gets their taught indexes, so it stops calling an earlier volume's grammar
+premature. The cross-lesson note pass is told the learner finished the earlier book and must not
+cite it; it is not sent the cards.
+
 **The pre-filter is fuzzy on purpose.** Exact matching already finds what exact matching can find, so
 everything left is a near miss: `おかし` against `かし`, or two glosses that say the same thing in
 different words. Three signals propose a pair, and all three thresholds were set by running the

@@ -433,9 +433,7 @@ Three things make it a gate rather than a wall of text:
 
 - **One unit loader.** `src/audit/units.js` knows all three unit shapes: `chapter-<n>` /
   `lesson-<n>`, the `-extras` variant, and `templates/<name>/<lang>`, where the language folder IS
-  the unit. Four hand-copied regexes used to answer this question, each with a slightly different
-  idea of the answer; preflight's could not match a template unit at all, so a template deck was
-  skipped in silence and the run still printed "preflight clean".
+  the unit.
 - **Three scopes.** A check declares `unit`, `collection` or `workspace`. Every check that exists
   today is one of the first two, and that is a rule, not an accident: **collections are isolated**
   (see CLAUDE.md). Two decks built from two different sources are two separate products, and nothing
@@ -446,11 +444,8 @@ Three things make it a gate rather than a wall of text:
   acknowledged with `preflight --accept`, recorded in the collection's own tracked
   `.preflight-accepted.json`, and still reported afterwards as a standing count. The acceptance
   stores the finding's message, and a finding whose message has changed since (a rewritten card) is
-  unreviewed again, with what was accepted printed under it (2026-12-21). `INFO` never affects
-  the exit code. A number that has been non-zero on every run since it was written teaches the
-  operator to skim past it, which is what the ACK tier exists to stop. An INFO check's findings
-  are COUNTED in the default report and LISTED under `--verbose`: the list is the whole value of a
-  reporting check, and 400 lines of it by default is the wallpaper the tiers exist to prevent.
+  unreviewed again, with what was accepted printed under it. `INFO` never affects the exit code; its
+  findings are counted in the default report and listed under `--verbose`.
 
 One ACK check guards the rule that a card the deck wrote works for someone studying the book in
 order (QA rulings 5 and 6, 2026-10-18). `untaught-words` (`src/audit/checks/untaughtWords.js`) takes
@@ -460,11 +455,10 @@ cards), and names any content word left over that the card's note does not gloss
 in the note, a swap for a word the learner has met, or a cut when the grammar is untaught. A word the
 note does gloss is listed by the INFO check `untaught-words-glossed` instead. It is a containment
 test over kana, not a parser, so a finding can be a false match (an unmarked name, an inflection it
-cannot see), which is why it is ACK and not FAIL. Its first run on Busy People Book 1 found 8
-unglossed instances and 5 glossed ones. Verbs are also found a second way, by their endings
-(`src/cards/uncardedVerbs.js`): ます, てください, ないでください or まえに is walked back to the
-ます entry the deck would card, which catches a verb whose kana happen to sit inside an unrelated
-word (おきます inside おおきい, missed for weeks until 2026-10-30).
+cannot see), which is why it is ACK and not FAIL. Verbs are also found a second way, by their
+endings (`src/cards/uncardedVerbs.js`): ます, てください, ないでください or まえに is walked back to
+the ます entry the deck would card, which catches a verb whose kana sit inside an unrelated word
+(おきます inside おおきい).
 
 A second ACK check reads each Japanese card's kana against its own romaji. `small-kana`
 (`src/audit/checks/romanization.js`) is for books converted from page images, where the scan can
@@ -472,13 +466,12 @@ turn a small kana into a large one: しょくじ (`shokuji`, "meal") arrives as 
 made from the word that was meant, so the two disagree. A large や, ゆ or よ after an i-column kana
 is two syllables, and the check flags the card when the romaji does not spell both (`shiyo`,
 `kiya`). びよういん (`biyōin`) and おみやげ (`omiyage`) pass. It cannot see a wrong kana whose romaji
-agrees with it, or a lost small っ. On the live decks the pattern occurs 77 times and none is
-flagged; on Lesson 16 of Busy People as first built it flags the eight cards that had the damage.
+agrees with it, or a lost small っ.
 
 One FAIL check is about git and not about cards. `reviewed-untracked`
 (`src/audit/checks/tracked.js`) names any `cards.json` or `corpus.json` of a reviewed or done unit
 that git does not track. Git is the only backup the reviewed JSON has, and a new unit's files stay
-untracked until somebody adds them, which nothing used to notice. An unreviewed unit is not
+untracked until somebody adds them. An unreviewed unit is not
 reported, an ignored file is not reported, and a folder that is not inside a git work tree (or a
 machine with no git) gets a skip with the reason. It asks git once per collection, about that
 collection's own unit files only.
@@ -499,9 +492,7 @@ whose cards are already in Anki with real scheduling.
 One of those states blocks. A unit whose `epubHash` or `courseSlug` names a different source than
 the `book.json` or `course.json` of the collection it sits in is a FAIL of the `unit-marker` check.
 A chapter in that state dedups against another book's library and saves its reviewed corpus into
-it. It was a note until 2026-12, and no scanned collection has an instance. The retired
-`nihongo-101-course-n5` has one (`lesson-0`), which shows only when preflight is pointed at that
-folder directly.
+it.
 
 Four INFO checks come from the 2026-10 QA learner pass. They tell whoever fixes cards where to look,
 and never block:
@@ -531,28 +522,24 @@ node scripts/preflight.mjs <dir> --only <check-id> --accept --note "why this ins
 `--accept` records what the run reported, so the last form accepts one check's findings in one
 collection. `--all --accept` still works and accepts everything unreviewed everywhere, which is
 rarely what was judged. The report prints the scoped command under each unreviewed finding. An
-unknown flag, `--scope` or `--only` id exits 2 with the valid values (each used to run nothing and
-print `preflight clean`), and a run that selects no checks says so instead of saying clean. A long
-report piped to `tail` or `grep` now arrives whole; it used to be cut off before the verdict.
+unknown flag, `--scope` or `--only` id exits 2 with the valid values, and a run that selects no
+checks says so instead of saying clean.
 
 An acceptance is never removed, so one can outlive its finding: the card was fixed or cut and the
 entry in `.preflight-accepted.json` now matches nothing. Each collection's section ends with a note
 counting those (`N accepted finding(s) no longer match anything`), and `--verbose` lists them with
 the message that was accepted. It is a note and not a finding, it never blocks, and nothing edits
 the file. An acceptance is only judged when its check ran and looked, so `--only` and a skipped
-check leave it out (`src/audit/staleAccepted.js`). The first run counted 17 of 138.
+check leave it out (`src/audit/staleAccepted.js`).
 
 `npm run validate:decks` is now `preflight --schema-only` through the same loader, so the two
-commands can no longer disagree about which directories are units. Both schemas require `meta`,
-`items`, `meta.targetLanguage` and `meta.sourceType`. `cards.json` used to require none of them, so
-an empty object validated.
+commands cannot disagree about which directories are units. Both schemas require `meta`, `items`,
+`meta.targetLanguage` and `meta.sourceType`.
 
 `npm run check` is `ci && validate:decks && preflight`: the full gate over tracked code and on-disk
 deck state. Run it before handing over a review link and before a deliver. It is deliberately NOT in
-the `pre-push` hook, which stays `npm run ci` only. Preflight asserts on `output/`, whose bulk is
-gitignored and untracked, so wiring it into the hook would couple `git push` to unversioned deck
-state, be a no-op in CI and a fresh clone by construction, and block a README typo behind a deck
-rebuild.
+the `pre-push` hook, which stays `npm run ci` only, because preflight asserts on deck state git
+does not hold.
 
 ### The learner pass: `qa/`
 

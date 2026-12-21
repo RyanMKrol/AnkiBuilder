@@ -583,416 +583,271 @@ operator has to override on the day it lands is worse than no gate.
 
 ## Implementation status
 
-What is built, newest last:
+What is built, grouped by area of the tool. Each entry says what exists now, where it lives and what
+to watch for; how it got that way is in git. `[~]` marks an area still being built.
 
-- [x] Project scaffold, CI
-- [x] Pipeline data contracts + run-directory conventions
-- [x] Bundled template corpora (language-agnostic; `travel-essentials`, `numbers`)
-- [x] EPUB → candidate corpus extraction (with dedup + convention-awareness). The response is an
-      envelope, `{ items, coverage }`: the model reports which images it opened and which it dismissed
-      as decorative, diffed against the set the chapter really references, so a chapter it could not
-      read no longer looks like a chapter with nothing in it. The prompt carries `{{CARD_FACES}}` —
-      both card fronts and backs rendered from the real templates — so the rules about what a front
-      may reveal are checkable rather than imagined
-- [x] Coverage checks for what extraction can silently drop: `scripts/vocab-coverage.mjs` (the
-      chapter's own vocabulary headwords vs the built cards) and `scripts/paradigm-grid.mjs` (a
-      grammar paradigm audited cell by cell across the whole collection, in predicate position and
-      excluding the paradigm's own longer forms). A headword the book glosses as "(fictitious ...)"
-      is a name, not vocabulary, so neither the script nor `preflight`'s `vocab-coverage` lists it
-      as uncarded
-- [x] `preflight`'s `place-name-card` check (INFO) names a Japanese base-unit word card that is a
-      kana name plus a place noun (タワー, えき, どおり, デパート, ホテル, こうえん) and was not
-      authored by an agent: とうきょうタワー or えびすえき carded because the book's list carried it.
-      A named facility is a name even then, so the fix is to card the common noun. The shape is not
-      proof (ビジネスホテル is a common noun), so the verdict stays with the reviewer
-- [x] Cached whole-book artifacts carry provenance — `conventions.md.meta.json` /
-      `taught-index.json.meta.json` record the prompt (with a hash), model, effort and chapter count,
-      and a later `assemble` warns when the prompt has been edited since. Nothing regenerates
-      automatically: that is a paid pass and a judgement call
-- [x] Pedagogical sort — every assembled corpus is re-ordered (dependency-aware LLM pass) so a
-      learner meets vocabulary before the sentences built from it; on by default, `--no-sort` opts out
-- [x] Every model pass records its outcome on the unit (`meta.passes`: ok / failed / skipped, with a
-      reason) — written by `assemble`, `translate` AND `prepare`, so a hand-authored extras unit that
-      runs only the last of those still gets a ledger. A FAIL-tier preflight check refuses to let a
-      unit with an incomplete pass reach a review gate, and `anki-builder resume --run <dir>` reads that ledger back and re-runs exactly
-      what failed — `--dry` first for the plan. A refusal from the usage limit is recognised, never
-      retried, and trips a breaker so the passes queued behind it don't spawn at all. Any other
-      failed call is retried once, five seconds later (it used to be retried at once). The whole-book
-      taught index is its own command (`anki-builder epub taught-index <hash>`) rather than something
-      a lesson build fires unannounced
-- [x] Translation stage (Claude — one Sonnet-medium call per group, no batching)
-- [x] Every corpus item field has a recorded decision about whether `translate` copies it onto the
-      card (`test/model/corpusFieldCarry.test.js`). The test fails when the corpus schema gains a
-      field the table does not mention, when a field declared carried does not arrive, and when it
-      is not in the cards schema. `fillInBlank`, `alternateOf` and `repeatOf` are recorded as not
-      carried and undecided
-- [x] One pinned romanization spec per language (`src/translate/romajiStyle.js`): each rule is the
-      prose injected into all three romanizing prompts AND the detector `preflight`'s `romaji-style`
-      check runs, in the same object, so neither can drift from the other. Rules no regex can decide
-      are marked taught-but-not-linted and named in the report instead of reading as checked. The
-      inline `(roman)` spellings inside a note or hint are separately checked against that same
-      collection's own audited `pronunciation` field (`inline-romaji`)
-- [x] The three card-quality rules the authoring doc states in prose are now mechanically detected
-      (`src/cards/faceQuality.js`, reported by `preflight` at INFO): `answerable-alone` (English that
-      reads as a reply with no `scene` naming the question), `production-length` (a Production face at
-      or over 60 characters — split it, or ship it Recognition-only), and `near-siblings` (one
-      sentence frame drilled 3+ times with only a name or number swapped). All three detect a shape;
-      whether the shape is a defect stays the reviewer's call
-- [x] Four more INFO shapes from the 2026-10 QA learner pass (`src/audit/checks/cardQuality.js` and
-      `romanization.js`): `builder-note`, `cue-leak`, `polite-form-label` and `romaji-consistency`,
-      described under the preflight section above. The `counter-hyphen` lint now also catches a fused
-      minute counter (`gofun`, `yonpun`)
-- [x] Card-face fixes (a note-type SPEC change: reaching a live collection needs
-      `deliver --dry` then `--allow-model-change`). Both prompts are wrapped in `.prompt` at the
-      answer's 26px/600, so the string the learner has to decode is no longer 20px as a question and
-      26px bold as an answer; `.note-back` and the cue styles clear WCAG AA in light mode (they were
-      3.5:1 and 3.1:1, computed and asserted in `test/deck/cardStyles.test.js`); the category chip is
-      gone from the Recognition front, where it was an uncontrolled answer cue on 2,150 fronts, 86%
-      of which have no scene; scene and hint get distinct treatment instead of two identical
-      unlabelled grey lines. `Reading` is still rendered by nothing, deliberately
-- [x] Per-card direction control (`dirSuspended: [1]` = Recognition only), by suspending the unwanted
-      card ordinal at delivery — the only form of direction suppression in Anki that survives routine
-      housekeeping (an empty front is an EMPTY card, which Tools → Empty Cards deletes with its
-      review log; a build-side omission is inert on the AnkiConnect path and regenerated on the
-      `.apkg` one). Unconditional for notes the deliver creates (nothing studied, nothing to
-      disturb); a human unsuspend is respected forever via the per-ordinal `dir-suspended::<ord>`
-      tag. Applying it to already-delivered notes is opt-in AND **currently refused**, gated on two
-      unrun behaviour probes it names. Stated consequence: the `.apkg` keeps both card rows, so it no
-      longer reproduces the delivered deck card-for-card. The cards schema validates the field as a
-      list of whole numbers from 0 up; until 2026-12-20 it rejected every value, `[1]` included,
-      because the validator had no branch for an array on a card
-- [x] A notes truth-check at Gate 1 (`note-claims`): every note asserting a decomposition,
-      derivation, distinction or identity, with — for each target-script form the claim names —
-      whether this collection teaches a card for it. Deterministic list, human verdict. Every other
-      note check in the repo is structural, and a shipped note teaching a false morphological
-      analysis survived all of them
-- [x] A card-face preview at the review gate (`/faces/<type>/<id>[/<unit>]`, linked from the review
-      page): every card rendered through the note type's REAL `qfmt`/`afmt` and REAL CSS, both
-      directions, front and back, flippable per card or all at once. The three most valuable
-      authoring rules are claims about a rendered front that no surface used to show anyone. Strictly
-      read-only — it renders the note type, it never pushes it, so it is not behind
-      `--allow-model-change`
-- [x] Spoken-form `ttsText` field (renamed from `reading`, 2026-08) — the text TTS speaks instead of the
-      target whenever the written target would be misread, never rendered on any card face. Numbers stay
-      as digits in `target` (natural display, e.g. `2,000えん`) while a spelled-out `ttsText`
-      (`にせんえん`) drives BOTH the romaji pronunciation and the audio, since digits break the romanizer
-      and TTS
-- [x] Audio stage (ElevenLabs `eleven_v3`, cache segmented by model; speaks the per-card `ttsText` when set; default take only, other variants generated on demand in the dashboard; per-language TTS text normalization — Japanese strips editorial spaces so they aren't voiced as pauses)
-- [x] Every clip keeps its untouched original beside the auto-trimmed take (`<hash>.orig.mp3` next to
-      `<hash>.mp3`, and the same pair for Generate previews and Replace uploads). The trailing-silence
-      trim used to run inside the ElevenLabs fetch and throw the raw take away, which made its mistakes
-      permanent — it only ever cuts the end, so leading silence always survived and an over-eager cut
-      was unrecoverable. A card now carries `audioOriginal` / `audioAuto` / `audioManual`, and the
-      `audio` the deck embeds is derived from them
-- [x] Kanji-orthography TTS as a per-unit opt-in. ElevenLabs mis-parses all-kana Japanese, so a
-      kanji+kana form often voices more naturally — but kana→kanji is one-to-many, and a mis-pick
-      puts a different word in the audio of a card whose kana face gives the learner no way to
-      notice. So the conversion is stored on the card (`ttsKanji`, shown in the audio review, free to
-      read and correct) separately from whether the voice reads it (`translate --kanji-tts`, set at
-      unit creation because the value feeds the TTS cache key). Whether it is worth doing is still
-      unmeasured: `scripts/kanji-tts-ab.mjs` is the blind A/B that would settle it, written and not
-      run
-- [x] The "marker audible" flag follows the clip that actually ships. It used to describe the take
-      the audio stage produced and could only ever be cleared by a whole new recording — so a
-      reviewer who fixed the clip by hand, which is exactly what the badge asks for, left the card
-      asserting a fault it no longer had. Installing, re-cleaning or reverting a hand cut now re-asks
-      the question of the shipping take, and `scripts/audit-marker-stuck.mjs` re-checks the existing
-      ones. All seven live instances had already been hand-cut clear; none needed regenerating
-- [x] Every clip records what text it was generated from (`audioTextHash`), read off the take's own
-      content-addressed filename and never computed from the card. The audio stage's staleness check
-      exempted every hand-picked, uploaded or hand-trimmed clip — about 200 live cards — so editing a
-      card's text left it shipping a recording of the old words with nothing to say so. The audio
-      review now badges those cards **Text changed** and offers **Keep this clip**, which records that
-      a human vouched for the take (with a timestamp) rather than regenerating over their work.
-      Preflight counts the same three outcomes; nothing blocks. The `audio` stage names the same
-      cards when it runs, since it keeps their clips rather than regenerating them
-- [x] Manual trim editor in the audio review — the table shows **Original** (with Replace / Generate)
-      beside **In use** (the auto-trimmed take, or your hand cut), and **Trim…** opens a waveform with
-      draggable start/end handles, snap-to-speech, and selection playback. Every cut is made from the
-      original, so the handles drag freely in both directions — including back out past where the
-      automatic trim landed, and "revert to automatic" is always one click away. The same
-      waveform also sits inline under every In use player, the original with the cut shaded, so
-      a cut that lands inside speech (an audible end marker, a clipped word) shows without
-      opening anything; clicking it opens the editor. Strips decode lazily as rows scroll in
-- [x] Background-noise cleanup, on by default. ElevenLabs clips carry low-frequency rumble under the
-      voice (~94% of the noise energy sits below 80 Hz), which a steep low-cut removes without touching
-      speech. It runs BEFORE the trim, because the rumble is loud enough to defeat silence detection
-      and make the trim give up. Three chains (`standard` / `gentle` / `aggressive`) are selectable per
-      card in the trim modal for the occasional clip the default handles badly;
-      `ANKI_BUILDER_AUDIO_CLEANUP` sets the default or turns it off
-- [x] `.apkg` deck builder (two-template model; per-language `AnkiBuilder <lang>` note type that
-      auto-embeds the language's font, e.g. Japanese → Klee One). The note type carries night-mode
-      CSS, HTML-escapes text fields, stores the card's `ttsText` in a note field named `Reading` (deliberately never
-      rendered), and splits the front cue in two: `Scene` (the situation, e.g. "answering whose bag
-      this is", shown on the front of BOTH directions and never containing the answer) and `Hint` (an
-      English-side disambiguator like "the object you read", shown on the Production front only; on
-      the Recognition front it is part of the answer, so there it shows on the back)
-- [x] Per-language deck font — embeds a script-appropriate font (Japanese → Klee One, a Kyōkashō
-      textbook face) so kana/kanji render the same on every client; `restyle-font` applies it to any
-      existing `.apkg`, including third-party decks
-- [x] Two review gates in the dashboard — **corpus** (exclude / inline-edit target + pronunciation /
-      mark reviewed) and **audio** (audition + Generate variants, incl. Japanese kana+kanji) — with
-      write-back to the run's JSON. Replaces the old per-stage HTML artifacts + `review`/`render-review`
-      CLI commands
-- [x] `view-deck` — reads a built `.apkg` back and renders a read-only deck-browser artifact (cards
-      grouped by sub-deck, audio embedded inline per card; auto-splits large decks into parts)
-- [x] `serve` — local deck-dashboard web app (Node builtins only) with two views per deck: a
-      **Review** view (`/review/...`) — the guided, editable workflow across the gates (corpus →
-      audio, with exclude / edit / mark-reviewed / generate / rebuild write-back and
-      AI-suggested/uncertain badges) — and a read-only **Browse** view (`/deck/...`) that streams audio
-      over HTTP with no size cap. A multi-lesson deck's home-page heading links to the deck-level
-      review (every lesson's cards on one page, editable in place) for whole-book spot checks.
-      Pluggable per-format adapters (`src/server/adapters/`); `--read-only`
-      disables all editing
-- [x] Deliver commits what it shipped: the dashboard's Deliver to Anki commits and pushes the files
-      the dashboard wrote, and refuses (before touching Anki) when the checkout holds changes it did
-      not make, is off `main`, or has unpushed commits (`src/server/dashboardGit.js`). Of what
-      changes during the delivery itself, only the files the delivery reports writing are the
-      dashboard's; anything else is left uncommitted and named
-- [x] Deliver refuses from disk first: duplicate ids, a card with no audio, and a card to be added
-      or updated whose named clip file is missing are all refused before the sync, the backup and
-      any write, on the preview too (`assertDeliverableFromDisk` in `src/anki/deliver.js`)
-- [x] Deliver shows an advisory preflight line: the dashboard's preview and result name the
-      audit's blocking findings per collection, without the `.apkg` checks, and never block
-      (`src/anki/deliverPreflight.js`)
-- [x] Restore checks before it deletes: `scripts/restore-anki-backup.mjs` reads every backup file,
-      refuses a probe profile, and snapshots the live decks into `<now>-pre-restore/` before the
-      first delete; a failed import names the deleted deck and the file holding it
-      (`src/anki/restoreBackup.js`)
-- [x] `prepare` — translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson notes as
-      ONE stage, chained automatically from `assemble` (`--no-prepare` opts out), so a lesson has no
-      resting state between "assembled" and "reviewable". Idempotent and fail-open per step; keeps its
-      claim on failure so a crash shows as interrupted. A corpus-only run dir is `incomplete` — not a
-      review stage — and the dashboard files it under **Not finished**
-- [x] CLI orchestrator (resumable run directories)
-- [x] Build-aware dashboard — a lesson a CLI stage is currently writing renders read-only with a
-      badge naming the stage, and the server refuses writes to it (409) so a stale browser tab can't
-      clobber the run; a crashed build shows as interrupted and can be cleared. The audio stage merges
-      its results into the current file rather than overwriting, so edits made while it ran survive
-- [x] Safe deck rebuilds — the merged `.apkg` is published by atomic rename, so a reader never sees a
-      half-written package, and a rebuild reads the done-set and publishes in one event-loop turn, so
-      two dashboard-triggered rebuilds can't interleave
-- [x] Write-once chapter cache — an extracted chapter is published images-first, chapter-file-last and
-      then reused, so a re-run (or a later lesson of the same book) neither re-extracts the same 30-50
-      files nor hands the extractor a chapter whose images haven't landed yet
-- [x] Reserved run directories — a chapter/lesson folder is created and claimed the moment it is
-      allocated, so a crashed build's claim lets the retry reclaim its own folder instead of leaking a
-      fresh sequence number, and an accidental second run of the same chapter is refused outright
-      rather than quietly building it twice
-- [x] Review gates that check state, not history — a lesson is only offered for review once every
-      pre-review pass has recorded a complete run, and only mergeable into the deck once it has passed
-      that review. Enforced in the write-back, the render and the home-page bucketing from one shared
-      verdict, so however a lesson got here (a bare `translate`, an interrupted `prepare`, a lesson
-      built before a pass existed) it cannot present as finished when it isn't
-- [x] Build lessons in order — `assemble` warns when an earlier lesson of the same book hasn't been
-      marked reviewed, since the backward-dedup library is written by that sign-off; and `prepare`
-      leaves its enrichment markers unset when the earlier lessons it reads aren't built yet, so a
-      re-run repairs the result instead of freezing a thin one in. "Earlier" is the book's order:
-      the phase builds' prior art and taught vocabulary (`src/cards/earlierUnits.js`) order units by
-      `meta.chapterNumber` (spine index) with base before extras, not by folder number, so a
-      supplement built late is judged where the book puts it
-- [x] Atomic artifact writes — every file written while something else may be reading it (`cards.json`,
-      `corpus.json`, the TTS cache, the EPUB copies, the dedup library, the markers) is published by
-      writing a temp file beside it and renaming into place. The dashboard (`serve`) runs for the whole
-      of a build and `JSON.parse`s these files with no try/catch, so a torn read would be a hard
-      failure, not a glitch
-- [x] `build-anki-deck` conversational skill
-- [x] Absorbing one collection into another (2026-08-24). The Nihongo 101 course and two PDFs of
-      class notes were folded into the book's extras units and the course retired, so what was two
-      overlapping decks studied daily is one product. 133 cards moved keeping their card ids, which
-      is what lets `deliver-to-anki.mjs` find their live Anki notes by `abid:` tag and update them in
-      place with their review history rather than adding them fresh. Design, the full routing table
-      and the commands that re-derive its claims: `docs/designs/nihongo-absorption-2026-08.md`
-- [x] The corpus generation rewritten as scripted phases (2026-09, git tag `v2`). A chapter's base
-      vocabulary and its extras drills are each built by one script whose steps cannot be skipped,
-      and every semantic judgement inside them is a `claude -p` agent pinned to an explicit model and
-      effort rather than an inherited one. What that buys, in the order it was needed: three
-      specialists find vocabulary independently and are unioned rather than voted on, so a minority
-      report survives; every image gets a verdict recorded whatever it is, so "nobody looked" stops
-      reading like "nothing there", and the extras miners are handed those pictures' transcriptions
-      so a drill cued only by pictures is still answerable; a coverage adversary enumerates the chapter without seeing the
-      corpus, diffed in code, and a gap author turns what it found into cards rather than into a
-      report for a human, along with any form an earlier lesson taught that this chapter's verbs
-      lack (`src/cards/carriedForms.js`, checked on finished lessons by the `carried-forms` check:
-      the dictionary form, the て-form and the ない-form, the last two computed exactly from the
-      dictionary form so the gap filler cannot write the wrong one); two deduplicators decide which look-alikes are one card, one within the
-      unit being built and one against every unit the collection already shipped; and each unit keeps
-      an immutable as-generated snapshot, so `scripts/learning-pass.mjs` can attribute every
-      reviewer edit and exclusion back to the role that produced the item. Base units hold lexical
-      entries and extras hold sentences, enforced by a check rather than by convention. One shared
-      card-rules document is injected into every prompt that writes cards, asserted by a test,
-      because the rule that a paradigm's irregular forms are never sampled away used to live in one
-      prompt and be unknown to the next. Chapters 0-16 keep their v1 conventions and are not
-      rewritten; that is a stated non-goal. Design and acceptance criteria:
-      `docs/designs/v2-goals-2026-09.md`
-- [x] A phase that stopped early is never taken for a finished one. Phase 1 counts as finished only
-      when its run report is closed and verifies and `phase-corpus.json` is on disk, and both are
-      written after the last step. Re-running `assemble` on a unit where the phase threw runs the
-      whole phase again, after removing and naming the files the failed run left. It refuses to
-      remove anything from a unit that has cards or a reviewed corpus. Phase 2 follows the same rule:
-      an extras unit's `corpus.json` is written once, after both deduplicators, so a phase that
-      stopped early leaves none and `prepare` and `resume` refuse the unit. `build-extras.mjs`
-      refuses an extras unit that is already built before it spends anything, cleans up after a
-      failed run of its own, and only prints its closing "Next" line when `prepare` left the unit
-      reviewable. The gap filler's cards go through the reconciler's per-item repairs (category,
-      volunteered fields, unique id) like every other card. A coverage adversary that returns no
-      enumeration is asked once more and then stops the phase, and the counts of gaps left unfilled
-      and of dedup verdicts not returned are printed as notes.
-- [~] Books of page images (prototype). `node scripts/remaster-epub.mjs check <book.epub>` says
-  whether the pipeline can read a book (`native`, `remaster`, `glyphs` or `blocked`). A `remaster` book,
-  such as a PDF converted to EPUB, is rebuilt as a text EPUB: Apple Vision OCR, one outline
-  call that rebuilds the table of contents, an agent that recommends which units are worth
-  converting (the owner decides), one Claude vision call per page, an OCR cross-check, a second
-  reading settled against the first by Opus, figures cut out of the page images, and an end-to-end
-  `verify`, then an ordinary EPUB that onboards like any other. A PDF is a source too: its pages
-  are rendered and it joins the same path. Genki I is converted whole (14 chapters, 265 pages) and
-  its first chapter is built. A book can be converted for `speaking-listening`, `reading-writing` or
-  `everything`, and the speaking pipeline refuses a book converted for anything but the first; the
-  procedure is the `convert-book` skill and the results are in
-  `docs/designs/image-epub-remaster.md`. A book rebuilt after its collection exists (a new
-  selection renumbers its chapters) is moved onto with `scripts/rebase-collection.mjs`, which keeps
-  the slug, card ids, audio and review state.
-- [x] Text books whose words are pictures. The check says `glyphs` when an otherwise ordinary EPUB
-      prints hundreds of its kanji words as small pictures inside the text (Japanese for Busy People
-      Book 2, 4th edition: 1,650 distinct pictures). `scripts/glyph-images.mjs` reads each picture
-      twice with Sonnet and once with Apple Vision, sends any picture the three did not all agree on to
-      Opus with its sentence, and writes a copy of the book with every pictured word replaced in place
-      by ruby text. Nothing else in the book changes. Procedure: the `convert-book` skill, "Words
-      printed as pictures".
-- [x] Package freshness judged by content (2026-10-15). Every package build writes
-      `<package>.apkg.inputs.json`, a digest of each unit's cards as the build read them, and
-      preflight's `package-freshness` check, the gate 2 watcher and the `packaged` state all compare
-      against it through one function (`src/deck/packageInputs.js`). A checkout or branch switch that
-      only touches file times no longer fails preflight. A package built before the record existed is
-      judged by file times until its next rebuild.
-- [x] The collision check matches English more loosely (2026-10-18). Preflight's `collisions` check
-      and `scripts/extras-collision-audit.mjs` group Production fronts by an English key that drops
-      square brackets (keeping the word inside them) and a leading article, so "May I sit [here]?"
-      meets "May I sit here?" and "A watch" meets "Watch". Round-bracketed cues such as "(casual)"
-      still separate two cards. Target groups are compared exactly as before
-      (`englishCollisionKey`, `src/cards/extrasTools.js`)
-- [x] The exercise miner says when it did not run (2026-12-20). With no numbered blocks it makes no
-      model call, and that step is now recorded as `skipped` with the reason instead of `ok` with
-      nothing in and nothing out. If the chapter prints exercise headings the book config does not
-      describe, the reason is a `NOTE:` that counts them, in the run report and in the notes
-      `build-extras.mjs` prints. A book that heads its exercises with printed text can now describe
-      them: a `numberedBlockMarkers` entry takes `{ "headingText": "EXERCISE", "label": "EXERCISE" }`
-      as well as the image form (`parseNumberedBlocks`, `src/corpus/chapterOutline.js`).
-- [x] The extras miners match section and block names loosely (2026-12-20). The example-sentence
-      miner and the exercise miner compare the names in a reply on `sectionTitleKey`, so curly
-      quotes that came back straight or a furigana-gap space no longer refuse a finished reply, and
-      a heading the chapter repeats is listed once in the prompt and accounted for once
-      (`distinctTitles`, `src/corpus/chapterOutline.js`).
-- [x] A repeated table verdict no longer refuses the reply (2026-12-20). The table specialist
-      giving one table the same verdict twice is collapsed to one and listed under `repeated` in
-      `candidates/tables.json`. Two different verdicts for one table are still refused.
-- [x] `assemble --lang` is checked before anything is written (2026-12-20). It must be an ISO
-      639-1 code (`ja`, `es`); a language name is refused, where it used to build a unit that none
-      of the language rules applied to. For a book that already has a collection the language in
-      `book.json` is used when `--lang` is left out, a `--lang` that disagrees with it is refused,
-      and `book.json` is never rewritten with a null language.
-- [x] The build scripts take the language from the collection (2026-12-21). `--lang` is optional on
-      `build-base`, `build-extras`, `build-audio`, `final-review`, `learning-pass` and `shadow-run`,
-      and is refused when it is not a code or disagrees with what the collection declares. Two of
-      them used to assume Japanese when it was missing, and the value after `--lang` was also
-      counted as a positional argument, so `build-audio.mjs --lang ja <dir> <n>` read "ja" as the
-      collection folder (`src/cli/scriptLanguage.js`).
-- [x] Phase 1 is told what the learner already knows (2026-12-21). The chapter reader and the gap
-      filler get the list of words earlier lessons taught and leave them out unless the meaning is
-      new. Before, 296 of the 696 cards phase 1 made for Lessons 18 to 24 repeated an earlier card,
-      and the reviews cut 282 of them by hand (`src/agents/knownWords.js`). The coverage adversary
-      is not told, so its reading stays independent.
-- [x] A book can follow another book (2026-12-21). `"series": { "follows": "<slug>" }` in a
-      collection's `book.json` makes everything the earlier volume teaches count as learned: in the
-      phase 2 authors' vocabulary, the backward and forward flags, the carried verb forms, and the
-      `untaught-words` and `carried-forms` checks. It runs one way, chains for a third volume, and is
-      refused when it cannot be followed (`src/cards/series.js`, the `series-marker` check). The
-      decks stay separate. Busy People Book 2 follows Book 1 (declared 2026-12-21).
-- [x] A book can choose where its folder numbers start (2026-12-21). `"firstChapterFolder": 1` in
-      a collection's `book.json` puts its first unit in `chapter-1` instead of `chapter-0`, so a book
-      with no front-matter unit keeps Lesson N in `chapter-N` (`bookFirstChapterFolder`,
-      `src/cli/outputPaths.js`). It only applies before the first folder exists. Busy People Book 2
-      sets it.
-- [x] A book profile (2026-12-21). The library `book.json` can hold `profile`: what the book calls
-      each section and what it holds, its notation and its script (`src/corpus/bookProfile.js`).
-      Every chapter-reading role in phases 1 and 2 gets it as `{{BOOK_PROFILE}}`, and the prompts
-      that named Busy People Book 1's sections now speak in kinds. Sections a book prints as styled
-      text rather than headings are added to what a role must account for (`parseSections`), which
-      takes Book 2 from 669 section titles to 938. A heading with no text, such as a lesson's title
-      image, is not on that list, since a role has no title to report it by. `node scripts/book-profile.mjs <hash>` checks a
-      profile against its book, and the onboarding survey now counts printed titles, so it can
-      suggest a `headingText` marker. Both Busy People books have a drafted profile.
-- [x] Kanji as the book prints it (2026-12-21). `docs/card-rules-shared.md` tells every card-writing
-      pass to write the target as printed and put a printed reading in `ttsText`, with no furigana on
-      the card; before, only the v1 prompt said so. The taught-word check (`findUnteachable`,
-      `src/agents/extrasVocabulary.js`) also compares a card's `ttsText`, so 友だち is not reported
-      as untaught where ともだち was taught. Busy People Book 2 needs this from Lesson 2.
-- [x] Gate 1 is handed over by one command (2026-12-21). `node scripts/finalize-base.mjs <unit>`
-      runs the chapter outline, the image list, the vocabulary diff, the adversary learnings, the
-      base final review, validate and preflight in order, and prints the review link only if every
-      step ran and neither preflight nor the final review said no (`src/cards/finalizeBase.js`).
-- [x] Phase 1 no longer makes pattern cards (2026-12-21). The table specialist and the chapter
-      reader were told to keep a `〜` in a target, which the shared rules forbid and the
-      `placeholder-target` check fails; six such cards in chapters 18 to 20 were cut by hand. Both
-      prompts now card the bare word (`さん`) or a complete example the book prints, and the shared
-      card rules say so for every pass, after the gap filler carded `〜め` on a Lesson 19 test run.
-- [x] One gap-author sentence can close several gaps (2026-12-21). `fillsGap` may name them in one
-      string, split on `;` or `,` with a trailing note in brackets ignored, or as an array
-      (`namedHandles`, `src/agents/gapAuthor.js`). An exact match had failed Lesson 19's extras
-      phase over a gap the model had filled.
-- [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
-      Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
-      "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).
-- [x] The extras prompts no longer state what a book teaches (2026-12-20). The example-sentence
-      miner, the inventive author and the gap author said a noun-modifying verb clause "is not
-      taught in this book", which was true of Busy People Book 1 only. They now say a grammar frame
-      counts as taught when something the prompt gives them uses it, and name that clause as the one
-      most likely to slip in.
-- [~] Reading decks (in progress; design and build order in `docs/designs/reading-decks/`). A
-  second deck kind whose card shows the written form alone on a silent front, with the English, the
-  romaji and the audio on the back. Built so far: the `everything` conversion purpose, and the reading note
-  type (`AnkiBuilder <lang> Reading`, one template, its own id), which the `.apkg` builder writes
-  one card per note for, and collection identity: a collection is a book plus a deck kind, so one
-  book carries a speaking and a reading collection with separate folders, dedup corpora, Anki
-  parent decks and note types. The reading card rules (`docs/card-rules-reading.md`) and the
-  Japanese reading plugin (`src/reading/readingSchemes.js`: the kanji spelling is the card, single
-  kanji are carded without audio, kanji words carry a kana reading for the romaji and the voice is given the written form) are built. A word the
-  book prints with two readings (七人) lists both on its romaji line (`shichi-nin / nana-nin`) and is
-  voiced from the first. The
-  reading extraction is built (`scripts/build-reading.mjs`: three reading agents, a merge that
-  enforces the rules, a coverage adversary), and so are its preflight checks
-  (`src/audit/checks/reading.js`; a reading collection skips the speaking-only checks and says
-  which, and `reading-phrase` flags a front that reads as a sentence or a particle phrase, since
-  the deck cards words only; `reading-distinct-english` flags two different words or two kanji in
-  one collection that give the same English answer). A Japanese reading collection cards its kana words once, in one kana deck chosen from the
-  whole book (`--book-pass`; sound coverage first, then 150 hiragana and 150 katakana words), and its
-  chapters card kanji only. Every kanji a word uses gets its own silent card with its readings on the
-  romaji line, generated in the first chapter that uses it from a kanji dictionary
-  (`scripts/build-kanji-dictionary.mjs`, KANJIDIC2) and checked by a review agent, until the book's own
-  kanji table replaces the data. Every kanji card's readings are completed to the official school
-  list (常用漢字表, `scripts/build-joyo-readings.mjs`), and a kanji with exactly one reading is voiced.
-  The list's narrow-use readings are kept apart and are never added by default; one already on a card
-  (a deck word uses it) survives a rebuild.
-  A kanji an earlier chapter carded as a character and a later chapter teaches as a word becomes the
-  voiced word card, rewritten in place under the same id, both at the later chapter's merge and in the
-  book pass, and every drop is logged in `reading-report.json`. A kanji the book reads two ways as a
-  word (年, 後) stays silent with both senses, and the colour nouns 赤 青 白 黒 count as taught words.
-  Preflight's `reading-kanji-taught-as-word` (ACK) names a silent kanji card a chapter teaches as a
-  word, and `reading-uncarded-kanji` (ACK) names a kanji a shipping word uses that has no card
-  anywhere in the collection, which is what a word added outside the chapter build (an addition, the
-  vocabulary scan) leaves behind unless its kanji are carded with it. The existing Genki chapters were done before this rule and were fixed by a one-shot backfill,
-  since removed from `scripts/` (2026-10-18: 39 kanji cards became voiced words,
-  年 and 後 kept silent with both senses; 有 stays silent, since the reading a reader gave it was 有る's).
-  A chapter cards every word it puts in front of the learner, wherever it appears (dialogues,
-  exercises, Culture Notes too), except a word a later chapter's vocabulary list introduces, which the
-  merge holds back for that chapter (`src/reading/laterVocabulary.js`); English the book does not give
-  is flagged AI-suggested. `scripts/reading-vocab-scan.mjs <collectionDir> [--dry]` runs the chapter
-  reader with that rule over a collection built before it (one call per chapter) and writes the
-  candidate words to `qa/<slug>/<date>/vocab-scan.jsonl` for the owner to choose from; it changes no
-  deck data. A form the deck holds as an excluded card is reported as `excluded` with the reason,
-  not as a candidate, so a decision already made is not put to the owner a second time.
-  The operator procedure is the `build-reading-deck` skill.
-- [ ] End-to-end: build a real travel deck and verify it in Anki
+### Sources and corpus building
+
+- [x] **Bundled templates**: language-agnostic English vocabulary with categories
+      (`travel-essentials`, `numbers`); the language is chosen at build time.
+- [x] **Dictated lessons**: `assemble --words` builds a course lesson from a word list.
+- [x] **EPUB chapters, phase 1 (base vocabulary)**: one script whose steps cannot be skipped, every
+      semantic judgement a `claude -p` agent pinned to an explicit model and effort (design:
+      `docs/designs/v2-goals-2026-09.md`, git tag `v2`). Three specialists (tables, the whole
+      chapter, images) find vocabulary independently and are unioned rather than voted on. Every
+      image gets a recorded verdict and transcription. A coverage adversary enumerates the chapter
+      without seeing the corpus, diffed in code, and a gap author turns what it found into cards,
+      along with the dictionary, て- and ない-forms an earlier lesson taught that this chapter's verbs
+      lack (`src/cards/carriedForms.js`; the て- and ない-forms are computed, not written by a model).
+      Two deduplicators decide which look-alikes are one card, within the unit and against every
+      unit the collection already shipped. Each unit keeps an immutable `as-generated.json`
+      snapshot. Base units hold lexical entries, enforced by a check. Phase 1 never makes a pattern
+      (`〜`) card. The chapter reader and gap filler are given the words earlier lessons taught
+      (`src/agents/knownWords.js`) and leave them out unless the meaning is new; the adversary is
+      not, so its reading stays independent.
+- [x] **EPUB chapters, v1 extraction**: the older single pass, still selectable with
+      `assemble --extraction v1`. Chapters 0-16 of Busy People Book 1 were built with it and are
+      not rewritten. Its response reports which images the model opened or dismissed, diffed
+      against what the chapter references, and its prompt carries `{{CARD_FACES}}`.
+- [x] **Phase 2 (the extras unit)**: `scripts/build-extras.mjs`, built from the vocabulary gate 1
+      approved. Three miners take every complete sentence the chapter prints (drills, model
+      sentences, dialogue), handed the base unit's picture transcriptions so picture-cued drills
+      are answerable; a gap author fills computed gaps (one sentence may close several, `fillsGap`
+      split on `;` or `,`); an inventive author adds at most 20% on top. The exercise miner runs
+      only on blocks the book's `numberedBlockMarkers` describe (image markers, or
+      `{ "headingText": "EXERCISE", "label": "EXERCISE" }`) and records itself `skipped` with a
+      reason, plus a `NOTE:` counting exercise headings the config does not describe. The miners
+      match section names loosely (`sectionTitleKey`, `distinctTitles`). The prompts state no
+      book-specific grammar: a frame counts as taught when something in the prompt uses it.
+- [x] **One shared card-rules document** (`docs/card-rules-shared.md`) is injected into every
+      prompt that writes cards, asserted by a test. It includes writing the target as the book
+      prints it, with any printed reading in `ttsText` and no furigana.
+- [x] **Pedagogical sort**: every assembled corpus is reordered so vocabulary comes before the
+      sentences built from it; `--no-sort` opts out.
+- [x] **`prepare`**: translate → fill-in-the-blank enrichment → semantic de-dup → cross-lesson
+      notes → number readings as one stage, chained from `assemble` (`--no-prepare` opts out).
+      Idempotent; keeps its claim on failure so a crash shows as interrupted. The drill steps are
+      skipped on templates and on phase-built units.
+- [x] **Translation**: one Sonnet-medium call per group. Every corpus field has a recorded
+      decision about whether `translate` copies it onto the card
+      (`test/model/corpusFieldCarry.test.js`, which fails on a field it does not mention).
+- [x] **Book hints** (in the book's `book.json`), drafted by the `onboard-epub` skill; a hint that is a list of objects reaches the
+      agents as text (`renderBookHints`, `src/corpus/bookConfig.js`).
+- [x] **Book profile** (`profile` in the library `book.json`): what the book calls each section and what it holds, its notation and script
+      (`src/corpus/bookProfile.js`). Every chapter-reading role in phases 1 and 2 gets it as
+      `{{BOOK_PROFILE}}`. Sections printed as styled text rather than headings are added to what a
+      role must account for (`parseSections`); a heading with no text is not.
+      `node scripts/book-profile.mjs <hash>` checks a profile against its book. Both Busy People
+      books have one.
+- [x] **A book that follows another**: `series: { "follows": "<slug>" }` in the collection's
+      `book.json` means everything the earlier volume teaches counts as learned
+      (authors' vocabulary, backward and forward flags, carried verb forms, `untaught-words`,
+      `carried-forms`). One way only, chains for a third volume, decks stay separate
+      (`src/cards/series.js`, the `series-marker` check). Busy People Book 2 follows Book 1.
+- [x] **Where folder numbers start**: `firstChapterFolder: 1` in `book.json` puts the first unit in `chapter-1` so Lesson N lives in `chapter-N`
+      (`bookFirstChapterFolder`, `src/cli/outputPaths.js`); it applies only before the first
+      folder exists. Book 2 sets it.
+- [x] **Language checks**: `--lang` must be an ISO 639-1 code. For an existing collection it is
+      optional on `assemble`, `build-base`, `build-extras`, `build-audio`, `final-review`,
+      `learning-pass` and `shadow-run`, taken from the collection, and refused when it disagrees
+      (`src/cli/scriptLanguage.js`).
+- [x] **Whole-book artifacts** (`conventions.md`, `taught-index.json`) record the prompt hash,
+      model, effort and chapter count beside them, and `assemble` warns when the prompt has changed.
+      Nothing regenerates them automatically. The taught index is its own command,
+      `anki-builder epub taught-index <hash>`.
+
+### Build safety and recovery
+
+- [x] **Pass ledger and `resume`**: every model pass records ok / failed / skipped with a reason in
+      `meta.passes` (written by `assemble`, `translate` and `prepare`). A FAIL-tier preflight check
+      keeps a unit with an incomplete pass from a review gate, and `anki-builder resume --run <dir>`
+      re-runs exactly what failed (`--dry` first). A usage-limit refusal is never retried and stops
+      the passes queued behind it; any other failed call is retried once after five seconds.
+- [x] **A phase that stopped early is never taken for a finished one.** Phase 1 counts as finished
+      only when its run report is closed and `phase-corpus.json` exists; phase 2 writes
+      `corpus.json` once, after both deduplicators. Re-running removes and names the failed run's
+      files, and never touches a unit with cards or a reviewed corpus. `build-extras.mjs` refuses an
+      extras unit that is already built before spending anything. A coverage adversary that returns
+      nothing is asked once more and then stops the phase.
+- [x] **Reserved run directories**: a chapter or lesson folder is claimed when allocated, so a
+      crashed build's retry reclaims it and a second run of the same chapter is refused.
+- [x] **Write-once chapter cache**: images first, chapter file last, then reused.
+- [x] **Atomic writes**: `cards.json`, `corpus.json`, the TTS cache, EPUB copies, the dedup library
+      and the markers are written to a temp file and renamed into place, because the dashboard reads
+      them during builds.
+- [x] **Build lessons in order**: `assemble` warns when an earlier lesson is not yet reviewed, and
+      `prepare` leaves its markers unset when the lessons it reads are not built. "Earlier" is book
+      order (`meta.chapterNumber`, base before extras; `src/cards/earlierUnits.js`).
+- [x] **Gates check state, not history**: a lesson is offered for review only when every pre-review
+      pass recorded a complete run, and merged into the deck only once reviewed, from one shared
+      verdict used by the write-back, the render and the home page.
+
+### Card content and checks
+
+- [x] **Romanization**: one pinned spec per language (`src/translate/romajiStyle.js`) holds both the
+      prose injected into the three romanizing prompts and the detector preflight's `romaji-style`
+      runs. Rules no regex can decide are named as not linted. Inline `(roman)` spellings in notes are
+      checked against the collection's own `pronunciation` (`inline-romaji`), and `counter-hyphen`
+      catches fused minute counters (`gofun`).
+- [x] **`ttsText`**: the text TTS speaks instead of the target when the written form would be
+      misread (digits stay in `target`, `にせんえん` drives the romaji and the audio). Never rendered on
+      a face. The taught-word check (`findUnteachable`, `src/agents/extrasVocabulary.js`) compares it
+      too, so 友だち counts as taught where ともだち was.
+- [x] **Coverage scripts**: `scripts/vocab-coverage.mjs` (the chapter's vocabulary headwords against
+      the cards) and `scripts/paradigm-grid.mjs` (a paradigm cell by cell across the collection). A
+      headword the book glosses "(fictitious …)" is a name and is not reported.
+- [x] **Card-shape checks** (preflight INFO, `src/cards/faceQuality.js`,
+      `src/audit/checks/cardQuality.js`): `answerable-alone`, `production-length` (60+ characters),
+      `near-siblings`, `builder-note`, `cue-leak`, `polite-form-label`, `romaji-consistency`, and
+      `place-name-card` (a kana name plus a place noun, such as えびすえき). Each detects a shape and
+      leaves the verdict to the reviewer.
+- [x] **`note-claims`**: lists every note asserting a decomposition, derivation, distinction or
+      identity, and whether the collection cards each form it names. The truth of each is the
+      reviewer's call at gate 1.
+- [x] **Collision matching** ignores square brackets and a leading article in the English key, so
+      "May I sit [here]?" meets "May I sit here?"; round-bracketed cues still separate cards
+      (`englishCollisionKey`, `src/cards/extrasTools.js`).
+- [x] **Table verdicts**: a repeated identical verdict is collapsed and listed under `repeated` in
+      `candidates/tables.json`; two different verdicts for one table are refused.
+- [x] **Gate 1 handover**: `node scripts/finalize-base.mjs <unit>` runs the outline, image list,
+      vocabulary diff, adversary learnings, base final review, validate and preflight, and prints the
+      review link only if all ran and neither preflight nor the final review said no
+      (`src/cards/finalizeBase.js`).
+
+### Audio
+
+- [x] **Audio stage**: ElevenLabs `eleven_v3`, cache segmented by model, speaks `ttsText` when set.
+      One default take per card; other variants are generated on demand in the dashboard. Per-language
+      text normalisation (Japanese strips editorial spaces).
+- [x] **Originals are kept**: every clip keeps its untouched original beside the trimmed take
+      (`<hash>.orig.mp3`). A card carries `audioOriginal` / `audioAuto` / `audioManual`, and the
+      embedded `audio` is derived from them.
+- [x] **Noise cleanup**, on by default, runs before the trim: a steep low-cut for ElevenLabs' rumble.
+      Three chains (`standard` / `gentle` / `aggressive`) per card; `ANKI_BUILDER_AUDIO_CLEANUP` sets
+      the default or turns it off.
+- [x] **Manual trim editor**: **Original** beside **In use**, a waveform with draggable handles and
+      snap-to-speech, every cut made from the original. A waveform strip with the cut shaded sits
+      under every In use player.
+- [x] **"Marker audible" follows the shipping clip**: installing, re-cleaning or reverting a hand cut
+      re-checks the take that ships, and `scripts/audit-marker-stuck.mjs` re-checks existing flags.
+- [x] **Text-changed detection**: every clip records the text it was generated from
+      (`audioTextHash`, read from the take's filename). The audio review badges a mismatch **Text
+      changed** and offers **Keep this clip**; preflight counts the outcomes; nothing blocks.
+- [x] **Kanji-orthography TTS** as a per-unit opt-in (`translate --kanji-tts`): the conversion is
+      stored on the card (`ttsKanji`) for review. Whether it sounds better is unmeasured:
+      `scripts/kanji-tts-ab.mjs` is the blind A/B, written and not run.
+
+### Deck packages and the note type
+
+- [x] **`.apkg` builder**: two templates (Recognition and Production) on a per-language
+      `AnkiBuilder <lang>` note type with night-mode CSS, escaped fields, the language's embedded
+      font (Japanese → Klee One), and `ttsText` stored in a `Reading` field that is never rendered.
+      `Scene` shows on both fronts and never holds the answer; `Hint` shows on the Production front
+      only. Both prompts render at the answer's size, the cue styles meet WCAG AA in light mode
+      (`test/deck/cardStyles.test.js`), and the Recognition front carries no category chip. A change
+      to the note type reaches a live collection only through `deliver --dry` then
+      `--allow-model-change`.
+- [x] **Per-card direction**: `dirSuspended: [1]` makes a card Recognition-only by suspending that
+      card at delivery (an empty front would be deleted by Empty Cards with its review log). Applied
+      to notes the deliver creates; a human unsuspend is respected via a `dir-suspended::<ord>` tag;
+      applying it to already-delivered notes is refused until two behaviour probes are run. The
+      `.apkg` keeps both cards.
+- [x] **Safe rebuilds**: the merged `.apkg` is published by atomic rename, and a rebuild reads the
+      done-set and publishes in one event-loop turn.
+- [x] **Freshness by content**: every build writes `<package>.apkg.inputs.json`, a digest of each
+      unit's cards, compared by preflight's `package-freshness`, the gate 2 watcher and the
+      `packaged` state through `src/deck/packageInputs.js`.
+- [x] **`restyle-font`** embeds the language font into any `.apkg`, third-party decks included.
+- [x] **`view-deck`** renders a built `.apkg` as a read-only browser page, splitting large decks.
+- [x] **Real import test**: `npm run test:apkg-import` imports a built package into a throwaway
+      collection with the pinned `anki` Python package; it runs as its own GitHub CI job.
+
+### The dashboard (`serve`)
+
+- [x] **Review** view (`/review/...`): the editable gates (corpus: exclude, inline edits, Mark
+      reviewed; audio: audition, Generate variants including kana+kanji, Replace, trim, Mark done),
+      with AI-suggested and Uncertain badges. A deck-level review puts every lesson on one page.
+- [x] **Browse** view (`/deck/...`): read-only, audio streamed over HTTP with no size cap.
+- [x] **Card faces** (`/faces/...`): every card through the note type's real templates and CSS, both
+      directions, read-only.
+- [x] **Build-aware**: a lesson a CLI stage is writing renders read-only with a badge, and writes to
+      it get 409. The audio stage merges its results into the current file, so edits made while it
+      ran survive.
+- [x] Pluggable per-format adapters (`src/server/adapters/`); `--read-only` disables all editing.
+      Writes must come from localhost with the dashboard's own Origin.
+
+### Delivery to Anki
+
+- [x] **Deliver commits what it shipped**: the dashboard's Deliver commits and pushes the files it
+      wrote, and refuses before touching Anki when the checkout holds changes it did not make, is
+      off `main`, or has unpushed commits (`src/server/dashboardGit.js`).
+- [x] **Refuses from disk first**: duplicate ids, a card with no audio, or a missing clip file are
+      refused before the sync, the backup and any write, on the preview too
+      (`assertDeliverableFromDisk`, `src/anki/deliver.js`).
+- [x] **Advisory preflight line** in the preview and result, never blocking
+      (`src/anki/deliverPreflight.js`).
+- [x] **AnkiConnect calls time out** after 2 minutes (15 for `sync` and `exportPackage`).
+- [x] **Restore checks before it deletes**: `scripts/restore-anki-backup.mjs` reads every backup
+      file, refuses a probe profile, and snapshots the live decks into `<now>-pre-restore/` first
+      (`src/anki/restoreBackup.js`).
+- [x] **Absorbing one collection into another**: the Nihongo 101 course and two PDFs of class
+      notes were folded into Busy People Book 1's extras units, keeping card ids so delivery updated
+      the live notes in place (`docs/designs/nihongo-absorption-2026-08.md`).
+
+### Books the pipeline cannot read directly
+
+- [~] **Books of page images** (prototype). `node scripts/remaster-epub.mjs check <book>` says
+  `native`, `remaster`, `glyphs` or `blocked`. A `remaster` book (a PDF, or an EPUB of page
+  images) is rebuilt as a text EPUB: Apple Vision OCR, an outline call for the table of contents,
+  an agent recommending which units to convert (the owner decides), one Claude vision call per
+  page, an OCR cross-check, a second reading settled by Opus, figures cut from the pages, and an
+  end-to-end `verify`. A book is converted for `speaking-listening`, `reading-writing` or
+  `everything`, and the speaking pipeline refuses anything but the first. Genki I is converted
+  (14 chapters, 265 pages). A book rebuilt after its collection exists is moved onto with
+  `scripts/rebase-collection.mjs`, keeping slug, card ids, audio and review state. Procedure: the
+  `convert-book` skill; results in `docs/designs/image-epub-remaster.md`.
+- [x] **Words printed as pictures**: for a `glyphs` book (Busy People Book 2, 4th edition: 1,650
+      distinct pictures), `scripts/glyph-images.mjs` reads each picture twice with Sonnet and once
+      with Apple Vision, sends disagreements to Opus with their sentence, and writes a copy of the
+      book with each pictured word replaced by ruby text. Procedure: `convert-book`, "Words printed
+      as pictures".
+
+### Reading decks
+
+- [~] **Reading decks** (design and build order in `docs/designs/reading-decks/`): a second deck
+  kind whose card shows the written form on a silent front, with the English, romaji and audio
+  on the back. A collection is a book plus a deck kind, so one book has separate speaking and
+  reading folders, dedup corpora, parent decks and note types. Procedure: the
+  `build-reading-deck` skill. Built so far:
+- [x] Reading: the note type (`AnkiBuilder <lang> Reading`, one template, its own id, one card
+      per note in the `.apkg`) and the `everything` conversion purpose.
+- [x] Reading: the card rules (`docs/card-rules-reading.md`) and the Japanese plugin
+      (`src/reading/readingSchemes.js`): the kanji spelling is the card, kanji words carry a kana
+      reading for the romaji, and a word with two readings (七人) lists both and is voiced from the
+      first.
+- [x] Reading: extraction (`scripts/build-reading.mjs`: three reading agents, a merge that enforces the
+      rules, a coverage adversary). A chapter cards every word it shows the learner, except one a
+      later chapter's vocabulary list introduces (`src/reading/laterVocabulary.js`); English the
+      book does not give is flagged AI-suggested.
+- [x] Reading: kana words carded once per book in one kana deck (`--book-pass`: sound coverage first, then
+      150 hiragana and 150 katakana words), with chapters carding kanji only.
+- [x] Reading: a silent card for every kanji a word uses, made in the first chapter that uses it from
+      KANJIDIC2 (`scripts/build-kanji-dictionary.mjs`) and checked by a review agent, its readings
+      completed to the 常用漢字表 (`scripts/build-joyo-readings.mjs`; narrow-use readings kept apart).
+      A kanji with exactly one reading is voiced. A kanji an earlier chapter carded as a character
+      and a later chapter teaches as a word becomes the voiced word card under the same id; one the
+      book reads two ways as a word (年, 後) stays silent with both senses; drops are logged in
+      `reading-report.json`.
+- [x] Reading: preflight checks (`src/audit/checks/reading.js`): speaking-only checks are skipped and named;
+      `reading-phrase`, `reading-distinct-english`, `reading-kanji-taught-as-word` (ACK) and
+      `reading-uncarded-kanji` (ACK).
+- [x] Reading: `scripts/reading-vocab-scan.mjs <collectionDir> [--dry]`: runs the chapter reader over an
+      older collection and writes candidate words to `qa/<slug>/<date>/vocab-scan.jsonl` for the
+      owner to choose from, reporting forms the deck already excluded as `excluded`.
+
+### Not yet done
+
+- [ ] End-to-end: build a real travel deck and verify it in Anki.
 
 There is no limitations log: a correction goes where the thing is enforced, which is a prompt, a
 check, `SKILL.md`, or a comment at the code site (CLAUDE.md golden rule 5). A choice that is settled

@@ -26,6 +26,8 @@ const GUARDED = [
   "build-extras.mjs",
   "build-audio.mjs",
   "final-review.mjs",
+  "shadow-run.mjs",
+  "learning-pass.mjs",
   "build-reading.mjs",
   "clean-audio.mjs",
   "prune-baks.mjs",

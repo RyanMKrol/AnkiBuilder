@@ -2,7 +2,7 @@
 // Phase 2: an APPROVED base unit to a reviewable extras corpus, in one command.
 //
 // Usage:
-//   node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> --lang <code> [--dry] [--no-prepare]
+//   node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> [--lang <code>] [--dry] [--no-prepare]
 //
 // It chains into `prepare` when the phase succeeds, exactly as `assemble` does, so the unit arrives
 // reviewable rather than as a corpus somebody still has to finish.
@@ -27,23 +27,23 @@ import { assertSpeakingSourceHash } from "../src/remaster/speakingSource.js";
 import { assertCollectionKind } from "../src/cli/outputPaths.js";
 import { loadEarlierUnitItems, loadEarlierTaughtItems } from "../src/cards/earlierUnits.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import { settleScriptLanguage } from "../src/cli/scriptLanguage.js";
 
 const argv = process.argv.slice(2);
 // An unknown flag stops the run here. `--dry-run` used to match nothing and build for real.
-checkScriptArgs(argv, {
+const { positional } = checkScriptArgs(argv, {
   script: import.meta.url,
   flags: ["--dry", "--no-prepare"],
   valueFlags: ["--lang"],
 });
-const positional = argv.filter((a) => !a.startsWith("--"));
 const dry = argv.includes("--dry");
 const noPrepare = argv.includes("--no-prepare");
 const langAt = argv.indexOf("--lang");
-const targetLanguage = langAt === -1 ? null : argv[langAt + 1];
+const givenLang = langAt === -1 ? null : argv[langAt + 1];
 
-if (positional.length < 2 || !targetLanguage) {
+if (positional.length < 2) {
   console.error(
-    "usage: build-extras.mjs <baseUnitDir> <extrasUnitDir> --lang <code> [--dry] [--no-prepare]",
+    "usage: build-extras.mjs <baseUnitDir> <extrasUnitDir> [--lang <code>] [--dry] [--no-prepare]",
   );
   process.exit(1);
 }
@@ -58,6 +58,16 @@ if (!existsSync(cardsPath)) {
 
 const cards = JSON.parse(readFileSync(cardsPath, "utf-8"));
 const meta = cards.meta ?? {};
+let targetLanguage;
+try {
+  targetLanguage = settleScriptLanguage(givenLang, {
+    collectionDir: dirname(baseDir),
+    unitMeta: meta,
+  });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
 if (!meta.reviewed) {
   console.error(
     `${baseDir} is not reviewed. Phase 2 shows APPROVED vocabulary at work; running it now means ` +

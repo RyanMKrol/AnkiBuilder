@@ -42,6 +42,12 @@ language is refused, an omitted `--lang` takes the declared one, and an omitted 
 that declares none is refused. `materializeBookInOutput` never writes null over a language the
 marker already has. The other sources still require `--lang`.
 
+The scripts that work on an existing collection (`build-base`, `build-extras`, `build-audio`,
+`final-review`, `learning-pass`, `shadow-run`) do not need the flag at all. They read the language
+from the collection's `book.json` or `course.json`, or from the unit for a template
+(`settleScriptLanguage`, `src/cli/scriptLanguage.js`). A `--lang` that is given must be a code and
+must agree with that.
+
 Four sources:
 
 - `--template <name> --lang <language>`: bundled word lists (language-agnostic; `--lang` picks the
@@ -1776,7 +1782,7 @@ by human, cut by script, and edited, with the human cuts named alongside their r
 
 ### Phase 3: a chapter's audio, and the refetch audit that guards it
 
-`node scripts/build-audio.mjs <collectionDir> <n> --lang <code>` generates a chapter's audio for
+`node scripts/build-audio.mjs <collectionDir> <n>` generates a chapter's audio for
 **both** its units in one run, because they share one audio review. `--dry` runs the readiness check
 and the refetch audit and fetches nothing.
 
@@ -1848,7 +1854,7 @@ that cannot tell them apart will guess:
 
 ### Phase 2 as one ordered script
 
-`node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> --lang <code>` takes an **approved**
+`node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir>` takes an **approved**
 base unit to a reviewable extras corpus. `--dry` prints the twelve steps and says seven of them
 spend.
 
@@ -1990,7 +1996,7 @@ check.
 
 ### Phase 1 as one ordered script
 
-`node scripts/build-base.mjs <unitDir> <epubHash> <n> --lang <code>` runs phase 1 on its own and
+`node scripts/build-base.mjs <unitDir> <epubHash> <n>` runs phase 1 on its own and
 stops at `phase-corpus.json`. `--dry` prints the steps and what each would write, and spends nothing.
 
 It is a way to look at what the agents produce, not the way a lesson is built. `assemble` runs the

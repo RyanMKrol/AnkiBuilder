@@ -896,6 +896,15 @@ What is built, newest last:
       of the language rules applied to. For a book that already has a collection the language in
       `book.json` is used when `--lang` is left out, a `--lang` that disagrees with it is refused,
       and `book.json` is never rewritten with a null language.
+- [x] The build scripts take the language from the collection (2026-12-21). `--lang` is optional on
+      `build-base`, `build-extras`, `build-audio`, `final-review`, `learning-pass` and `shadow-run`,
+      and is refused when it is not a code or disagrees with what the collection declares. Two of
+      them used to assume Japanese when it was missing, and the value after `--lang` was also
+      counted as a positional argument, so `build-audio.mjs --lang ja <dir> <n>` read "ja" as the
+      collection folder (`src/cli/scriptLanguage.js`).
+- [x] A book hint that is a list of objects reaches the agents as text (2026-12-21). Busy People
+      Book 1's `numberedBlockMarkers` had been printed in the phase 1 prompts as
+      "[object Object],[object Object]" (`renderBookHints`, `src/corpus/bookConfig.js`).
 - [x] The extras prompts no longer state what a book teaches (2026-12-20). The example-sentence
       miner, the inventive author and the gap author said a noun-modifying verb clause "is not
       taught in this book", which was true of Busy People Book 1 only. They now say a grammar frame

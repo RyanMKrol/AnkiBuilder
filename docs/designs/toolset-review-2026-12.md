@@ -168,14 +168,12 @@ Found during the work and not fixed. None is urgent; the first four matter for B
   Sentences section. Measured in `book-series-and-book-profile-2026-12.md`, which proposes the fix.
 - **`--lang` was free text on three scripts.** Fixed 2026-12-21: the build scripts read the language
   from the collection, and a flag that disagrees is refused.
-- **A gate 1 hand-over script** to match `finalize-extras.mjs`. Gate 1 is still nine separate
-  prose steps in SKILL.md, and Book 2 means about twenty hand-overs.
-- **The onboarding survey** only counts image names, so it will not suggest a heading-text marker
-  for the next book that heads its exercises with text.
-- **An acceptance can hide a new finding.** Acceptances are keyed by check and card, not by
-  content. One live case: a trip phrase was accepted for one sentence, the card was rewritten, and
-  the new sentence's untaught words print as acknowledged. Seven acceptances match on key with a
-  changed message.
+- **A gate 1 hand-over script** to match `finalize-extras.mjs`. Fixed 2026-12-21:
+  `scripts/finalize-base.mjs`.
+- **The onboarding survey** only counted image names. Fixed 2026-12-21: it counts printed titles
+  too, so it can suggest a heading-text marker.
+- **An acceptance can hide a new finding.** Fixed 2026-12-21: an acceptance stores the finding's
+  message, and a changed message is unreviewed again. That re-opened the seven live cases.
 - **Three fields are dropped between corpus and cards without a decision**: `fillInBlank` (144
   items, so the drill badge never shows), `repeatOf` (a reviewer's "this repeat is deliberate" is
   lost if the card is rebuilt from the corpus) and `alternateOf` (nothing reads it).
@@ -214,8 +212,11 @@ Found during the work and not fixed. None is urgent; the first four matter for B
 
 ## Owner decisions
 
-Answered on 2026-12-21: number 1, make a book series
-(`book-series-and-book-profile-2026-12.md`), and number 3, Book 2 uses kanji as the book prints it.
+All five were answered on 2026-12-21, with the handover's nine decisions
+(`handover-2026-12-21.md`): 1, make a book series, and Book 2 follows Book 1; 2, stop making pattern
+cards (both prompts fixed); 3, Book 2 uses kanji as the book prints it (the rule is in
+`docs/card-rules-shared.md`); 4, Book 2 starts at `chapter-1` (`firstChapterFolder`); 5, move the
+four folders to the Trash.
 
 None of these blocked the work above. The first four should be settled before Book 2's first
 chapter, and the heading marker for Book 2's exercises (above) is a sixth, smaller one.

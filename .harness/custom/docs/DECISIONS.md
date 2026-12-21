@@ -776,3 +776,50 @@ per-source boolean should become an explicit per-source table.
   missing-headword check listed a fictitious name as uncarded vocabulary, which prompted the card.
 - **Where it lives:** `docs/card-rules-shared.md`, `src/audit/checks/vocab.js`, the missing-headword
   check (which skips names the book marks fictitious).
+
+## A book's folder numbers can start at 1
+
+- **What was decided (owner, 2026-12-21):** Busy People Book 2's first unit goes in `chapter-1`, so
+  Lesson N is `chapter-N` as in Book 1, where `chapter-0` was front matter. A collection's
+  `book.json` sets `firstChapterFolder`; it applies only while the book has no folder.
+- **Why:** every script and dashboard link takes the folder number. Free before the first unit,
+  a migration after.
+- **Where it lives:** `bookFirstChapterFolder` in `src/cli/outputPaths.js`, onboard-epub SKILL.md.
+
+## A card is never a pattern
+
+- **What was decided (owner, 2026-12-21):** phase 1 does not card a `〜` form. It cards the bare word
+  (さん, san) or a complete example the book prints, and keeps the `〜` form in the note.
+- **Why:** two prompts asked for the `〜`, while the shared rules and the `placeholder-target` check
+  forbid it; six such cards were cut by hand in chapters 18 to 20.
+- **Where it lives:** `docs/table-specialist-prompt.md`, `docs/chapter-reader-prompt.md`.
+
+## Kanji as the book prints it, reading in ttsText, no furigana
+
+- **What was decided (owner, 2026-12-21):** a book that prints kanji is carded with its kanji. The
+  printed reading goes in `ttsText` and is never shown. A word stays in the script the book used,
+  even where an earlier lesson or volume taught it the other way. Busy People Book 2 needs this from
+  Lesson 2.
+- **Why:** the deck should read as the book does. The taught-word check compares readings, so a
+  word in kanji is not reported as untaught when it was taught in kana.
+- **Where it lives:** `docs/card-rules-shared.md`, `findUnteachable` in
+  `src/agents/extrasVocabulary.js`.
+
+## An acceptance covers the finding as it read when accepted
+
+- **What was decided (owner, 2026-12-21):** a preflight acceptance stores the finding's message, and
+  a finding whose message has changed is unreviewed again, with what was accepted shown under it.
+- **Why:** acceptances were keyed by check and card, so a rewritten card kept its old acceptance.
+- **Where it lives:** `isAccepted` in `src/audit/accepted.js`.
+
+## Every book has a profile, and prompts speak in kinds of section
+
+- **What was decided (owner, 2026-12-21):** the library `book.json` holds a `profile`: section names
+  and what each holds, notation, and script policy. Onboarding drafts it and the owner confirms it.
+  Prompts name kinds of section, never one book's headings, and code finds a section by its printed
+  name as well as by its heading tag.
+- **Why:** the roles were written for Busy People Book 1. The framework should take any book, and
+  Book 2 prints a third of its section titles as styled text that no heading-based check could see.
+- **Where it lives:** `src/corpus/bookProfile.js`, `parseSections` in `src/corpus/chapterOutline.js`,
+  onboard-epub SKILL.md step 5, `scripts/book-profile.mjs`.
+

@@ -191,15 +191,35 @@ test("end-to-end: a real import of a package this repo built", { skip: skipReaso
   const dir = mkdtempSync(join(tmpdir(), "verify-e2e-"));
   try {
     const apkg = join(dir, "smoke.apkg");
+    // Every shipping card needs a clip (buildDeck refuses a silent card), so the smoke cards carry
+    // stand-in files. The importer only stores media, it never decodes it.
+    const audioDir = join(dir, "audio");
+    mkdirSync(audioDir);
+    writeFileSync(join(audioDir, "s1.mp3"), "stand-in clip one");
+    writeFileSync(join(audioDir, "s2.mp3"), "stand-in clip two");
     buildDeck(
       {
         meta: { targetLanguage: "ja", sourceType: "manual", chapterLabel: "Smoke" },
         items: [
-          { id: "s1", english: "One", category: "Numbers", target: "いち", pronunciation: "ichi" },
-          { id: "s2", english: "Two", category: "Numbers", target: "に", pronunciation: "ni" },
+          {
+            id: "s1",
+            english: "One",
+            category: "Numbers",
+            target: "いち",
+            pronunciation: "ichi",
+            audio: "s1.mp3",
+          },
+          {
+            id: "s2",
+            english: "Two",
+            category: "Numbers",
+            target: "に",
+            pronunciation: "ni",
+            audio: "s2.mp3",
+          },
         ],
       },
-      { outPath: apkg, deckName: "AnkiBuilder Smoke", getFont: () => undefined },
+      { outPath: apkg, audioDir, deckName: "AnkiBuilder Smoke", getFont: () => undefined },
     );
     assert.ok(existsSync(apkg));
 

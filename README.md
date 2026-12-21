@@ -570,7 +570,8 @@ Neither is part of any automatic gate, and both are documented in
 - `node scripts/verify-apkg-import.mjs --smoke` imports a package into a **throwaway collection**
   using the pinned `anki` Python package in a virtualenv it bootstraps. No running Anki, nothing on
   port 8765. Three shipped `.apkg` format bugs passed every synthetic check in this repo because
-  nothing ever ran a real import; this is the tool that can disagree with our own writer.
+  nothing ever ran a real import; this is the tool that can disagree with our own writer. A smoke
+  version of it (`npm run test:apkg-import`) now runs in CI as its own job, outside `npm run ci`.
 - `node scripts/anki-behaviour-probe.mjs --check` answers what AnkiConnect actually does to a live
   card (template regeneration, `changeDeck` and `suspend` on a card in a filtered deck) against a
   **separate throwaway profile**, behind a fail-closed interlock that is re-asserted before every

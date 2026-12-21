@@ -16,6 +16,7 @@
     "serve": "node ./src/cli/bin.js serve",
     "ci": "npm run format:check && npm run lint && npm test && npm run build",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "test:apkg-import": "ANKI_BUILDER_VERIFY_APKG=1 node --test test/deck/verifyImport.test.js",
     "validate:decks": "node scripts/validate-decks.mjs",
     "preflight": "node scripts/preflight.mjs --all",
     "check": "npm run ci && npm run validate:decks && npm run preflight"

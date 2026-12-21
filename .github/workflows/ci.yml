@@ -39,3 +39,31 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The one check that is in CI but deliberately NOT in `npm run ci` (or the pre-push hook): a real
+  # import of a package this repo built, into a throwaway collection, using the pinned `anki` Python
+  # package. It needs python3 and downloads a large wheel, so a fresh clone without Python stays green
+  # locally, but CI has both, and the .apkg format is a contract a live collection depends on. Run it
+  # by hand with `npm run test:apkg-import`.
+  apkg-import:
+    name: Real .apkg import
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: npm ci
+
+      - name: Import a built package into a real Anki collection
+        run: npm run test:apkg-import

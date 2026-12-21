@@ -293,6 +293,12 @@ owner's delivery. Golden rule 4a already says to commit as you go; this is one m
   anything fails — so "push every commit" stays safe. Do **not** bypass it with `git push --no-verify`
   except in a genuine, explained emergency. If you ever add a new check to CI, add it to the `ci` script
   too so the hook stays a faithful mirror.
+- One CI job is deliberately NOT in `npm run ci`: `npm run test:apkg-import`, a real import of a
+  built `.apkg` with the pinned `anki` Python package. It needs python3 and a large wheel download,
+  so it would make a fresh clone without Python fail the pre-push hook. CI runs it as its own job
+  because the package format is a contract and the test, skipped everywhere else, had silently
+  stopped passing (its fixture predated the rule that every shipping card has audio). Run it by
+  hand after touching `src/deck/`.
 - Two checks are deliberately NOT in CI, because CI has no deck data to check: `npm run
   validate:decks` (every deck's JSON against the schemas) and `npm run preflight` (the deterministic
   pre-review sweep). The hand-reviewed JSON *is* tracked (see "Generations" above), but the audio,

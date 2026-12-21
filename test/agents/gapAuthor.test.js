@@ -263,3 +263,34 @@ test("inline chapter text wins over a path, and an absent chapter degrades to em
   assert.equal(chapterTextFor({ chapterText: "直接", chapterFilePath: "/nope" }), "直接");
   assert.equal(chapterTextFor({ chapterFilePath: "/does/not/exist.xhtml" }), "");
 });
+
+test("one sentence may close several gaps, named in one string", () => {
+  // Book 1 Lesson 19's shadow run of 2026-12-21 failed the extras phase on exactly this label.
+  const gaps = {
+    neverUsed: [
+      { id: "houkoku-shimasu", target: "ほうこくします" },
+      { id: "ni-tsuite", target: "について" },
+      { id: "tomemasu", target: "とめます" },
+    ],
+    underExampled: [],
+  };
+  assert.deepEqual(
+    unaddressedGaps(gaps, {
+      items: [
+        {
+          fillsGap:
+            "houkoku-shimasu (neverUsed); ni-tsuite (neverUsed + underExampled example 1/3)",
+        },
+      ],
+      unfillable: [],
+    }),
+    ["とめます"],
+    "both named gaps count, and the unnamed one is still reported",
+  );
+  assert.deepEqual(
+    unaddressedGaps(gaps, {
+      items: [{ fillsGap: ["ほうこくします", "について"] }, { fillsGap: "とめます, について" }],
+    }),
+    [],
+  );
+});

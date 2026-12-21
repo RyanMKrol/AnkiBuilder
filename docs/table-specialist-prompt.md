@@ -108,6 +108,14 @@ say so in that table's `reason`.
 
 {{BOOK_HINTS}}
 
+## This book's sections and notation
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## The tables
 
 Every table in this chapter, in document order. `index` is what you must account for in `tables`.

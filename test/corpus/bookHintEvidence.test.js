@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  printedTitleEvidence,
   sampleSpine,
   tableClassEvidence,
   imageStemEvidence,
@@ -95,4 +96,21 @@ test("the description says an absent signal is an answer, not a reason to guess"
   assert.match(text, /class on <table>:\s+none/);
   assert.match(text, /counts, not conclusions/);
   assert.match(text, /leave the hint unset rather than guess/);
+});
+
+test("printed titles are counted, and a number after one marks a headingText candidate", () => {
+  // Busy People Book 2 prints "EXERCISE 1" as text, which the image-stem table cannot see.
+  const html =
+    "<h2>KEY SENTENCES</h2><p>EXERCISE 3</p><p>EXERCISE&#160;IV</p>" +
+    "<div><p>SPEAKING PRACTICE</p></div><p>exercise 3</p><p>I</p>";
+  const { numbered, titles } = printedTitleEvidence(html);
+  assert.deepEqual([...numbered], [["EXERCISE", 2]]);
+  assert.deepEqual(
+    [...titles],
+    [
+      ["KEY SENTENCES", 1],
+      ["EXERCISE", 2],
+      ["SPEAKING PRACTICE", 1],
+    ],
+  );
 });

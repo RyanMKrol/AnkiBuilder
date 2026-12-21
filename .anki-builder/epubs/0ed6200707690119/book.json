@@ -16,5 +16,70 @@
         "label": "EXERCISE"
       }
     ]
+  },
+  "profile": {
+    "script": "kanji as the book prints it: the reading from its ruby goes in ttsText, and no furigana is shown",
+    "sections": [
+      {
+        "name": "TARGET DIALOGUE",
+        "holds": "dialogue"
+      },
+      {
+        "name": "SAMPLE DIALOGUE",
+        "holds": "dialogue",
+        "numbered": true
+      },
+      {
+        "name": "VOCABULARY",
+        "holds": "vocabulary"
+      },
+      {
+        "name": "NOTES",
+        "holds": "explanation"
+      },
+      {
+        "name": "GRAMMAR",
+        "holds": "model-sentences",
+        "numbered": true
+      },
+      {
+        "name": "USAGE NOTE",
+        "holds": "explanation"
+      },
+      {
+        "name": "EXERCISE",
+        "holds": "drill",
+        "numbered": true
+      },
+      {
+        "name": "WORD POWER",
+        "holds": "vocabulary"
+      },
+      {
+        "name": "PHRASE POWER",
+        "holds": "vocabulary"
+      },
+      {
+        "name": "SPEAKING TASK",
+        "holds": "drill"
+      },
+      {
+        "name": "LISTENING TASK",
+        "holds": "listening"
+      },
+      {
+        "name": "READING TASK",
+        "holds": "reading"
+      },
+      {
+        "name": "SPEAKING PRACTICE",
+        "holds": "dialogue"
+      }
+    ],
+    "notation": [
+      "~ marks a slot in a pattern or where a word attaches",
+      "／ separates two alternatives in one pattern",
+      "(G1, 2) after a task names the grammar points it practises"
+    ]
   }
 }

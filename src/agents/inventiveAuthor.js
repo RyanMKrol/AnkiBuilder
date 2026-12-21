@@ -14,6 +14,7 @@
 // ignoring its brief, and it would make this module choose which cards to drop, which is a content
 // judgement it has no basis for.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { renderPromptTemplate, extractJsonObjectText } from "../util/promptTemplate.js";
@@ -69,10 +70,12 @@ export function renderInventiveAuthorPrompt({
   baseItems,
   earlierItems = [],
   targetLanguage,
+  profile = null,
 }) {
   const allowance = allowanceFor(existingItems.length);
   const earlier = vocabularyForPrompt(earlierItems);
   return renderPromptTemplate(INVENTIVE_AUTHOR_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     PRIOR_COUNT: String(existingItems.length),
     ALLOWANCE: String(allowance),
@@ -136,6 +139,7 @@ export function authorInventedPractice({
   earlierItems = [],
   targetLanguage,
   runClaude,
+  profile = null,
 } = {}) {
   const allowance = allowanceFor(existingItems.length);
   // Nothing to add to nothing: with no mined sentences the allowance is zero and there is no basis
@@ -145,6 +149,7 @@ export function authorInventedPractice({
   }
 
   const prompt = renderInventiveAuthorPrompt({
+    profile,
     existingItems,
     baseItems,
     earlierItems,

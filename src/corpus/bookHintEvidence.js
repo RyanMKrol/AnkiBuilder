@@ -111,6 +111,33 @@ export function imageStemEvidence(html) {
 }
 
 /**
+ * Section titles printed as text, as `{ numbered, titles }` maps of title -> count.
+ *
+ * `numbered` counts the words before a number in a whole text node ("EXERCISE 3" counts as
+ * "EXERCISE"), which is the shape of a `headingText` numbered-block marker. The image-stem table
+ * cannot see a book that numbers its blocks in print, and Busy People Book 2 is one: its exercises
+ * had no marker until someone read the book. `titles` counts every whole text node written in
+ * capitals, inside a heading element or not, which is where a book profile's section names come
+ * from. Both are counts; deciding which title is a section is the onboarding judgement.
+ */
+export function printedTitleEvidence(html) {
+  const numbered = new Map();
+  const titles = new Map();
+  const GAP = "(?:\\s|&#160;|&nbsp;)+";
+  const node = new RegExp(
+    `>\\s*([A-Z][A-Z'’&-]*(?:${GAP}[A-Z][A-Z'’&-]*){0,4}?)(?:${GAP}(\\d+|[IVXLCDM]+))?\\s*<`,
+    "g",
+  );
+  for (const m of String(html).matchAll(node)) {
+    const words = m[1].replace(/(?:\s|&#160;|&nbsp;)+/g, " ").trim();
+    if (words.length < 3) continue;
+    if (m[2]) bump(numbered, words);
+    bump(titles, words);
+  }
+  return { numbered, titles };
+}
+
+/**
  * The prefix every stem shares, or "" when they do not share one.
  *
  * Publishers put the ISBN on every asset, so the interesting half of a filename can sit forty
@@ -158,6 +185,8 @@ export function gatherHintEvidence(
   const onTables = new Map();
   const insideTables = new Map();
   const stems = new Map();
+  const numberedTitles = new Map();
+  const printedTitles = new Map();
   let tables = 0;
   const read_ok = [];
 
@@ -175,6 +204,9 @@ export function gatherHintEvidence(
     for (const [k, v] of t.onTables) bump(onTables, k, v);
     for (const [k, v] of t.insideTables) bump(insideTables, k, v);
     for (const [k, v] of imageStemEvidence(html)) bump(stems, k, v);
+    const printed = printedTitleEvidence(html);
+    for (const [k, v] of printed.numbered) bump(numberedTitles, k, v);
+    for (const [k, v] of printed.titles) bump(printedTitles, k, v);
   }
 
   return {
@@ -185,6 +217,8 @@ export function gatherHintEvidence(
     inTableClasses: ranked(insideTables),
     imageStemPrefix: commonStemPrefix(stems.keys()),
     imageStems: ranked(stems, 25),
+    numberedTitles: ranked(numberedTitles, 15),
+    printedTitles: ranked(printedTitles, 30),
     labelWords: ranked(labelWordEvidence(labels), 20),
   };
 }
@@ -217,6 +251,11 @@ export function describeHintEvidence(evidence) {
     : evidence.imageStems;
   if (prefix) lines.push(`image filenames all begin "${prefix}" (stripped below)`);
   lines.push(`image filename stems: ${list(stems)}`);
+  lines.push(`printed titles followed by a number: ${list(evidence.numberedTitles ?? [])}`);
+  lines.push("");
+  lines.push(
+    `titles printed in capitals (profile section candidates): ${list(evidence.printedTitles ?? [])}`,
+  );
   lines.push("");
   lines.push(`first word of each nav label: ${list(evidence.labelWords)}`);
   lines.push("");

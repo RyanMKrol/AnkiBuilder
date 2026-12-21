@@ -31,7 +31,7 @@ import { tmpdir } from "os";
 import {
   chapterCachePath,
   chapterRangeCachePath,
-  loadBookHints,
+  loadPhaseBookMeta,
 } from "../src/corpus/epubLibrary.js";
 import { runBasePhase, BASE_PHASE_STEPS } from "../src/agents/basePhase.js";
 import { runExtrasPhase, EXTRAS_PHASE_STEPS } from "../src/agents/extrasPhase.js";
@@ -169,7 +169,7 @@ if (reuseFrom) {
       chapterFilePath,
       chapterHtml: readFileSync(chapterFilePath, "utf-8"),
       targetLanguage,
-      meta: { hints: loadBookHints(meta.epubHash) },
+      meta: loadPhaseBookMeta(meta.epubHash),
       // Without this the backward judge runs against an empty prior set and reports 0 candidates,
       // which reads exactly like "nothing repeats" while actually meaning "nothing was compared".
       priorItems: loadEarlierUnitItems(BOOK, unitName, { chapterNumber: meta.chapterNumber }),
@@ -213,7 +213,7 @@ if (withExtras || reuseFrom) {
         chapterNumber: meta.chapterNumber,
       }),
       targetLanguage,
-      meta: { hints: loadBookHints(meta.epubHash) },
+      meta: loadPhaseBookMeta(meta.epubHash),
       // Phase 1's own output, so the miners get the figure transcriptions its image step recorded.
       baseUnitDir: reuseFrom ?? scratchUnit,
     });

@@ -390,6 +390,17 @@ spec-blessed tiers came up empty, so no book that resolves today changes behavio
   a model that is free to disagree. Nothing branches on them, so a wrong or missing hint costs
   recall and can never cost correctness.
 
+A third block, **`profile`**, says what the book calls its sections, what each one holds (a fixed
+set of kinds: model sentences, dialogue, drill, vocabulary, explanation, listening, reading,
+culture, other), its notation and its script policy (`src/corpus/bookProfile.js`). It is drafted at
+onboarding and confirmed by the owner. Every chapter-reading role gets it rendered into its prompt
+(`{{BOOK_PROFILE}}`), so a prompt speaks in kinds ("the sections that hold model sentences") and the
+profile supplies this book's names. Code uses it for one thing beyond prompts: `parseSections`
+(`src/corpus/chapterOutline.js`) adds every place a chapter prints a profile name as text outside a
+heading element to the list of sections a role must account for, in the base and extras phases.
+Headings alone see 68% of Busy People Book 2's section titles. Like a hint, it never decides what
+becomes a card.
+
 The separation is enforced rather than merely documented: a hint cannot become a code dependency by
 being read, only by being **promoted** into `INVARIANT_KEYS`, which is a reviewed change to code.
 `assertConfigSeparation` rejects a book that declares the same key as both.

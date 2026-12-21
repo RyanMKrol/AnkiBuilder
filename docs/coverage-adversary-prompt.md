@@ -5,6 +5,14 @@ Just the list. You are not judging anyone's work and you are not being asked wha
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## Why the task is shaped this way
 
 You are a check on other passes that read this same chapter, and you are deliberately **not shown
@@ -51,10 +59,15 @@ Respond with ONLY a single JSON object, no markdown fences and no prose around i
 ```json
 {
   "items": [
-    { "target": "ねこ", "english": "Cat", "foundIn": "VOCABULARY", "confidence": "certain" }
+    {
+      "target": "ねこ",
+      "english": "Cat",
+      "foundIn": "the section you found it in",
+      "confidence": "certain"
+    }
   ],
   "coverage": {
-    "sectionsRead": ["VOCABULARY", "EXERCISES I", "WORD POWER"],
+    "sectionsRead": ["every section title you read, as the chapter prints it"],
     "imagesOpened": ["images/p016.jpg"],
     "notes": "anything you could not read, and why"
   }

@@ -470,6 +470,19 @@ export function clearBookCache(
  * A book's hints, for a PROMPT. Never branch on one of these — see src/corpus/bookConfig.js for
  * why the two sections of book.json are not interchangeable.
  */
+/**
+ * What the phases need from a book's library `book.json`: its hints and its profile
+ * (src/corpus/bookProfile.js), as the `meta` runBasePhase and runExtrasPhase read. Every caller
+ * builds that meta through here, because a caller that passed `{ hints }` alone sent every agent
+ * "this book has no profile yet" for a book that had one, and nothing said so.
+ */
+export function loadPhaseBookMeta(epubHash, { libraryHomeDir } = {}) {
+  if (!epubHash) return { hints: {} };
+  const hints = loadBookHints(epubHash, { libraryHomeDir });
+  const profile = loadBookMeta(epubHash, { libraryHomeDir })?.profile;
+  return profile ? { hints, profile } : { hints };
+}
+
 export function loadBookHints(epubHash, { libraryHomeDir } = {}) {
   const meta = loadBookMeta(epubHash, { libraryHomeDir });
   if (!meta) return {};

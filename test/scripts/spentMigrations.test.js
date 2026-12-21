@@ -39,6 +39,7 @@ const STANDING = [
   "extras-duplicate-check.mjs",
   "extras-collision-audit.mjs",
   "extras-order.mjs",
+  "book-profile.mjs",
   "finalize-base.mjs",
   "finalize-extras.mjs",
   "check-done.mjs",

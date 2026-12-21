@@ -2,6 +2,14 @@
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 An independent reader enumerated everything this {{TARGET_LANGUAGE}} chapter teaches. A script diffed
 that list against the corpus the extraction produced. Below are the items the reader found and the
 corpus does not have.

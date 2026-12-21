@@ -11,6 +11,14 @@ and why you are bounded and it is not.
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## Restraint, because your output volume is a choice
 
 A six-filler table can produce six near-identical sentences, and ten sentences on one frame with only

@@ -15,6 +15,7 @@
 // card whose target still contains an underscore run or an empty full-width paren cannot be
 // studied by anyone, so there is nothing for a reviewer to weigh. It is refused at parse time.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { existsSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -52,9 +53,11 @@ export function renderFillInBlankMinerPrompt({
   earlierItems = [],
   targetLanguage,
   figures = [],
+  profile = null,
 }) {
   const earlier = vocabularyForPrompt(earlierItems);
   return renderPromptTemplate(FILL_IN_BLANK_MINER_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_FILE_PATH: chapterFilePath,
     CATEGORY_LIST: CATEGORIES.map((c) => `- ${c}`).join("\n"),
@@ -118,11 +121,13 @@ export function mineFillInBlanks({
   // only by illustrations" while the base unit held a transcription of every one of them.
   figures = [],
   runClaude,
+  profile = null,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`fill-in-the-blank miner needs a chapter file that exists: ${chapterFilePath}`);
   }
   const prompt = renderFillInBlankMinerPrompt({
+    profile,
     chapterFilePath,
     baseItems,
     earlierItems,

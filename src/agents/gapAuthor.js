@@ -12,6 +12,7 @@
 // outcome: a hole that cannot be closed without an untaught word must stay open, since filling it
 // with one would turn one gap into two.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { existsSync, readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -98,9 +99,11 @@ export function renderGapAuthorPrompt({
   baseItems,
   earlierItems = [],
   targetLanguage,
+  profile = null,
 }) {
   const earlier = vocabularyForPrompt(earlierItems);
   return renderPromptTemplate(GAP_AUTHOR_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_TEXT: chapterTextFor({ chapterText, chapterFilePath }),
     EXAMPLES_WANTED: String(EXAMPLES_WANTED),
@@ -131,11 +134,29 @@ export function renderGapAuthorPrompt({
  */
 export function unaddressedGaps(gaps, { items = [], unfillable = [] } = {}) {
   const named = new Set(
-    [...items.map((i) => i.fillsGap), ...unfillable.map((u) => u.gap)].filter(Boolean),
+    [...items.map((i) => i.fillsGap), ...unfillable.map((u) => u.gap)].flatMap(namedHandles),
   );
   return gapHandleGroups(gaps)
     .filter((handles) => !handles.some((handle) => named.has(handle)))
     .map((handles) => handles[0]);
+}
+
+/**
+ * The handles one `fillsGap` (or `unfillable[].gap`) names. One sentence can close two gaps, and the
+ * model says so in one string: Book 1 Lesson 19's run labelled a sentence
+ * `houkoku-shimasu (neverUsed); ni-tsuite (neverUsed + underExampled example 1/3)`, and an exact
+ * match counted ほうこくします as never filled and failed the whole extras phase. So the whole string
+ * counts, and so does each part split on `;`, `,` or a newline, with a trailing `(...)` note dropped.
+ * An array counts element by element.
+ */
+export function namedHandles(value) {
+  if (Array.isArray(value)) return value.flatMap(namedHandles);
+  if (typeof value !== "string" || !value.trim()) return [];
+  const parts = value
+    .split(/[;,、\n]/)
+    .map((part) => part.replace(/\s*[(（][^)）]*[)）]\s*$/, "").trim())
+    .filter(Boolean);
+  return [value.trim(), ...parts];
 }
 
 export function assertGapsAddressed(gaps, { items = [], unfillable = [] } = {}) {
@@ -158,6 +179,7 @@ export function authorGapFills({
   earlierItems = [],
   targetLanguage,
   runClaude,
+  profile = null,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`gap author needs a chapter file that exists: ${chapterFilePath}`);
@@ -169,6 +191,7 @@ export function authorGapFills({
   }
 
   const prompt = renderGapAuthorPrompt({
+    profile,
     chapterFilePath,
     gaps,
     baseItems,

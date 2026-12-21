@@ -79,7 +79,11 @@ as two words._
 **Never card a schematic pattern.** A frame with a slot in it, written with a placeholder or a
 bracketed part of speech rather than a real word, is not a card. Card a complete, concrete instance
 of the pattern instead. _A card carrying a bare placeholder reached a review gate in a chapter that
-printed three concrete instances of that same pattern._
+printed three concrete instances of that same pattern._ The same goes for a mark that only shows
+where a bound word attaches, such as a wave dash or a hyphen before a suffix: it never goes in
+`target`. Card the bare word when it stands on its own, or a complete example the chapter prints, and
+keep the book's form in `note`. _A Lesson 19 gap filler carded an ordinal suffix with its wave dash
+after the two readers had been told not to; the rule lived in their prompts and not here._
 
 ## The rest
 

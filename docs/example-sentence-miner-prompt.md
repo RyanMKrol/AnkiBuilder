@@ -1,18 +1,28 @@
 # Task: Card This Chapter's Own Sentences
 
-Return the sentences this {{TARGET_LANGUAGE}} chapter itself supplies as models: its Key Sentences,
-its grammar examples, and the small number of dialogue lines that earn a card.
+Return the sentences this {{TARGET_LANGUAGE}} chapter itself supplies as models: the sentences in
+the sections that hold model sentences, the examples inside its grammar explanations, and the small
+number of dialogue lines that earn a card.
 
 You write the chapter's **extras** unit. The base unit already holds the vocabulary, approved by a
 human. These are the sentences that show those words working together.
 
 {{CARD_RULES}}
 
+## This book
+
+What this book calls its sections, what each one holds, and how it writes its notation, confirmed by
+the owner. Where this prompt speaks of a kind of section ("the sections that hold model sentences"),
+these are this book's names for it.
+
+{{BOOK_PROFILE}}
+
 ## Two sources, two different rules
 
-### Key Sentences and grammar examples: take them all
+### Model sentences and grammar examples: take them all
 
-These are the chapter's curated core. The author chose them, numbered them, and the rest of the
+These are the chapter's curated core, wherever the book puts them: a section that holds model
+sentences, or the examples printed inside an explanation. The author chose them, and the rest of the
 chapter refers back to them. There is no cap and no sampling here: if the chapter presents a sentence
 as one of its models, it belongs in the deck.
 
@@ -27,19 +37,19 @@ So the door is narrow, and a line only comes through it by earning its way:
 - **It demonstrates something nothing else in the chapter demonstrates.** Name it in
   `demonstrates`. That can be a form, or it can be the chapter's only sentence putting one of its
   approved vocabulary words to work, or a taught word paired with a modifier no other sentence shows
-  (a degree word, an adverb). If a Key Sentence or a grammar example shows the same thing, use that
-  one instead and leave the dialogue line.
+  (a degree word, an adverb). If a model sentence or a grammar example shows the same thing, use
+  that one instead and leave the dialogue line.
 - **At most four lines per dialogue**, however good the rest are. If you are choosing between five,
   the chapter is telling you the dialogue is the wrong source.
 - **Never a reaction, a backchannel, or a recap.** `はい`, `そうですね`, and a line restating what was
   just said are exactly what this door is narrow for.
 
-**Every dialogue in the chapter comes through this door**, not only the one headed Target
-Dialogue. A Speaking Practice section, a numbered practice conversation and a short dialogue are
-dialogues too: account for each, and skip one only for what its lines hold, never for the heading it
-sits under. _Lesson 24's miner skipped its Speaking Practice as "not the Target Dialogue" and passed
-over the dialogue's only sentence using the lesson's word for "dream", so a later role invented a
-variant to cover the word and the book's own line never reached the deck._
+**Every dialogue in the chapter comes through this door**, not only the book's main one. Every
+section that holds dialogue, a numbered practice conversation and a short exchange printed inside
+another section are dialogues too: account for each, and skip one only for what its lines hold, never
+for the heading it sits under. _One lesson's miner skipped a practice conversation as "not the main
+dialogue" and passed over the chapter's only sentence using its word for "dream", so a later role
+invented a variant to cover the word and the book's own line never reached the deck._
 
 A dialogue that yields nothing is a normal outcome, and `mined: 0` with a reason is the right answer
 for one. Reaching for a fifth line is not.
@@ -47,7 +57,7 @@ for one. Reaching for a fifth line is not.
 ## The vocabulary rule, which is absolute
 
 **Every word must already be taught**, from the approved base vocabulary below or the earlier lessons
-after it. A Key Sentence needing an untaught word is skipped and recorded in `skipped`, not rewritten
+after it. A model sentence needing an untaught word is skipped and recorded in `skipped`, not rewritten
 into something the chapter did not say.
 
 "Untaught" means the WORD is missing, not its exact form. These lists hold each word in the form it
@@ -56,7 +66,7 @@ the lists show the polite past. Skipping a sentence because its inflected form i
 character for character in a list is the shared rule on inflections above, broken.
 
 Grammar follows the same rule as words: a sentence uses only grammar frames this chapter or an
-earlier one teaches. The book's own model sentences settle what that is. A frame a Key Sentence or a
+earlier one teaches. The book's own model sentences settle what that is. A frame a model sentence or a
 grammar example uses has been taught by the time the book prints it there, and so has one an entry
 in the lists below uses. A line the chapter prints in passing settles nothing. The frame that slips
 in most easily is a verb clause modifying a noun, as in ははがくれるおかし (haha ga kureru okashi,
@@ -104,24 +114,25 @@ Respond with ONLY a single JSON object, no markdown fences and no prose around i
       "english": "Its translation, in natural sentence-case English.",
       "category": "one of the categories below",
       "source": "key-sentence",
-      "fromSection": "KEY SENTENCES",
+      "fromSection": "the section title, as listed below",
       "demonstrates": "required for a dialogue line: the form it uniquely shows",
       "scene": "required for an answer card: the situation, without the answer in it"
     }
   ],
   "sections": [
-    { "section": "KEY SENTENCES", "mined": 4, "note": "all four, as the chapter presents them" },
+    { "section": "a section title", "mined": 4, "note": "all four, as the chapter presents them" },
     {
-      "section": "TARGET DIALOGUE",
+      "section": "a dialogue section",
       "mined": 1,
       "note": "only line showing のまえに in an utterance"
     }
   ],
-  "skipped": [{ "section": "SPEAKING PRACTICE 2", "reason": "every line needs でんわばんごう" }]
+  "skipped": [{ "section": "another section title", "reason": "every line needs でんわばんごう" }]
 }
 ```
 
-`source` is `key-sentence`, `grammar-example` or `dialogue`. **Every section listed below must appear
+`source` is `key-sentence` (a sentence from a section that holds model sentences),
+`grammar-example` (an example inside an explanation) or `dialogue`. **Every section listed below must appear
 exactly once**, in `sections` or in `skipped`. A section nobody read and a section that held nothing
 produce the same empty output otherwise. A heading the chapter prints more than once is listed once:
 its one entry accounts for every place it appears, so read them all before you write it.

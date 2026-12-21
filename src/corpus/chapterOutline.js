@@ -22,6 +22,8 @@
 // reported as a bonus and never as the backbone: an empty `groups` must read as "this book does not
 // number things", never as "there is nothing to read".
 
+import { findProfileSections } from "./bookProfile.js";
+
 /**
  * Tags stripped, entities folded, whitespace collapsed. Furigana (`<rt>`) is dropped with its tag,
  * the same rule the nav label decoder applies (epubArchive.js), so 日本<rt>にほん</rt> reads 日本
@@ -48,6 +50,9 @@ export function plainText(html) {
   );
 }
 
+/** The title a heading with no text gets. `parseSections` leaves such a heading out. */
+export const UNTITLED_HEADING = "(untitled — check the markup)";
+
 /**
  * Every `<h1>`-`<h6>` in document order, as `{ level, title, at }`.
  *
@@ -58,9 +63,35 @@ export function plainText(html) {
 export function parseHeadings(html) {
   return [...String(html).matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => ({
     level: Number(m[1]),
-    title: plainText(m[2]) || "(untitled — check the markup)",
+    title: plainText(m[2]) || UNTITLED_HEADING,
     at: m.index,
   }));
+}
+
+/**
+ * The sections a role must account for: every `<h1>`-`<h6>`, plus every place the chapter prints one
+ * of the book profile's section names as text that is not inside a heading (src/corpus/bookProfile.js).
+ * In document order, as `{ level, title, at }`, where a printed name has `level: null`.
+ *
+ * Headings alone see 68% of Busy People Book 2's section titles: every Speaking Practice and 27 of its
+ * exercises are styled paragraphs, so a role could skip them and the accounting would still pass.
+ * A name printed inside a heading is that heading, so it is not listed twice.
+ */
+export function parseSections(html, profile = null) {
+  const source = String(html);
+  const spans = [...source.matchAll(/<h([1-6])\b[^>]*>[\s\S]*?<\/h\1>/g)].map((m) => [
+    m.index,
+    m.index + m[0].length,
+  ]);
+  const printed = findProfileSections(source, profile)
+    .filter(({ at }) => !spans.some(([start, end]) => at >= start && at < end))
+    .map(({ title, at }) => ({ level: null, title, at }));
+  // A heading with no text (a lesson's title image, an empty <h2>) is left out. A role is asked to
+  // report each section by its title, and this one has none to report: the example-sentence miner
+  // dropped the placeholder on one of two identical Book 1 Lesson 19 runs, which refused the whole
+  // extras phase over a heading that held a picture.
+  const headings = parseHeadings(source).filter((h) => h.title !== UNTITLED_HEADING);
+  return [...headings, ...printed].sort((a, b) => a.at - b.at);
 }
 
 // The gap between two printed words, or between the words and their number: whitespace or a

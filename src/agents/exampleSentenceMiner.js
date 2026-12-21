@@ -18,6 +18,7 @@
 // refused. `assertDialogueEarnsItsPlace` enforces the first two, because a rule that only lives in a
 // prompt is a rule that holds until the day it does not.
 
+import { renderBookProfile } from "../corpus/bookProfile.js";
 import { existsSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
@@ -50,9 +51,11 @@ export function renderExampleSentenceMinerPrompt({
   earlierItems = [],
   targetLanguage,
   figures = [],
+  profile = null,
 }) {
   const earlier = vocabularyForPrompt(earlierItems);
   return renderPromptTemplate(EXAMPLE_SENTENCE_MINER_PROMPT_PATH, {
+    BOOK_PROFILE: renderBookProfile(profile),
     TARGET_LANGUAGE: targetLanguage,
     CHAPTER_FILE_PATH: chapterFilePath,
     CATEGORY_LIST: CATEGORIES.map((c) => `- ${c}`).join("\n"),
@@ -151,6 +154,7 @@ export function mineExampleSentences({
   // (src/agents/figureTranscriptions.js), for a model sentence whose cue is a picture.
   figures = [],
   runClaude,
+  profile = null,
 } = {}) {
   if (!chapterFilePath || !existsSync(chapterFilePath)) {
     throw new Error(`example-sentence miner needs a chapter file that exists: ${chapterFilePath}`);
@@ -161,6 +165,7 @@ export function mineExampleSentences({
   // section exactly once, and a list that repeats a title makes that unanswerable.
   const listed = distinctTitles(sections);
   const prompt = renderExampleSentenceMinerPrompt({
+    profile,
     chapterFilePath,
     sections: listed,
     baseItems,

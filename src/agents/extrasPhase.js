@@ -37,7 +37,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { writeFileAtomic } from "../util/atomicWrite.js";
 import { RECONCILED_FILE } from "./basePhase.js";
-import { parseNumberedBlocks, parseHeadings } from "../corpus/chapterOutline.js";
+import { parseNumberedBlocks, parseSections } from "../corpus/chapterOutline.js";
+import { bookProfile } from "../corpus/bookProfile.js";
 import { mineExercises, describeUnminedExercises } from "./exerciseMiner.js";
 import { mineFillInBlanks } from "./fillInBlankMiner.js";
 import { mineExampleSentences } from "./exampleSentenceMiner.js";
@@ -283,12 +284,15 @@ function runExtrasPhaseInner({
     return { value, durationMs: Date.now() - started };
   };
   const unteachable = [];
-  const shared = { baseItems, earlierItems, targetLanguage, runClaude: agents.runClaude };
+  // The book's own section names and notation (src/corpus/bookProfile.js), for every role's prompt.
+  const profile = bookProfile(meta);
+  const shared = { baseItems, earlierItems, targetLanguage, profile, runClaude: agents.runClaude };
 
   // --- deterministic: what the chapter offers ------------------------------------------------
   const markers = meta?.hints?.numberedBlockMarkers ?? [];
   const blocks = parseNumberedBlocks(chapterHtml, markers);
-  const sections = parseHeadings(chapterHtml).map((h) => h.title);
+  // Headings plus the section names the book profile says it prints as plain text.
+  const sections = parseSections(chapterHtml, profile).map((h) => h.title);
   recordStep(run, {
     step: "blocks",
     status: STEP_STATUS.OK,

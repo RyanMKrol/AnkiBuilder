@@ -259,8 +259,9 @@ npm run serve -- --read-only  # browse only, no editing
 ```
 
 (`npm run serve` is just `anki-builder serve`; pass a different port with `npm run serve -- --port 5000`.
-The server binds to `127.0.0.1` only and refuses writes whose Host header isn't localhost, since the
-dashboard can edit run files and push into a live Anki collection.)
+The server binds to `127.0.0.1` only, refuses writes whose Host header isn't localhost, and refuses
+writes whose Origin is another web page (so a site open in your browser cannot post to it), since the
+dashboard can edit run files, spend TTS credits and push into a live Anki collection.)
 
 Or render a single finished deck to a self-contained, shareable HTML page (audio embedded inline;
 auto-split into parts for a large deck):

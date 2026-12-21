@@ -1377,6 +1377,12 @@ every `candidates/backward.json`), so near misses and exact repeats of extras ca
 The build now logs how many earlier cards the judge reads, so a zero is visible. A base unit counts as earlier than its own extras sibling, because the extras unit is
 built from the base unit's approved vocabulary.
 
+The same list is used one step earlier. `renderKnownWords` (`src/agents/knownWords.js`) shows the
+chapter reader and the gap filler every word the earlier units teach, so a word the chapter merely
+uses again is not carded and then flagged. The coverage adversary is not shown it, because its value
+is an independent reading; the words it lists that are already known reach the gap filler as gaps and
+are declined there.
+
 "Earlier" means earlier in the book: units are ordered by `meta.chapterNumber` (the spine index),
 the same key the dedup library and the taught index use, never by the `<n>` in the folder name. Until
 2026-10-18 both loaders sorted by folder number, so `chapter-25` (built late, spine 40, between

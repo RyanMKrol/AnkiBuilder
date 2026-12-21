@@ -789,12 +789,9 @@ survived the gap filler, which is what this step reads.
 
 ### Known rough edges at this gate
 
-Recorded so the next session does not rediscover them. These are real and open, left on purpose
-because neither changes what reaches the deck.
+Recorded so the next session does not rediscover them. Real and open, left on purpose because it
+does not change what reaches the deck.
 
-- **The gap filler works without the taught index.** On Lesson 19 it proposed 34 words and 30 were
-  already taught, then correctly cut by backward dedup. Nothing ships wrong, but it spends a call
-  rediscovering old vocabulary every chapter.
 - **`drillCoverage` cannot tell homograph te-forms apart.** いって "go" and いって "say" share a
   spelling, so the count for either includes the other. Report such a count as unresolvable rather
   than trusting it.
@@ -906,6 +903,9 @@ uncued collisions, which preflight FAILs. Decide each one:
 
 On Lesson 20 that was 35 flags: 30 excluded and 5 kept as new senses. Doing it by hand is the design,
 because a word re-taught in a new role is a legitimate card and only someone reading both can tell.
+Expect far fewer now: since 2026-12-21 the chapter reader and the gap filler are shown the words the
+learner already knows and leave them out, so most of what is still flagged is a new sense, or a word
+the chapter prints again in its own vocabulary table.
 
 In a book that follows another, the earlier card may be in the other book, and the flag names it.
 Exclude a repeat the same way. For a new sense, put the scene on this book's card only: the earlier

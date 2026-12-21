@@ -117,6 +117,18 @@ inconsistent with itself. Where a hint disagrees with the page in front of you, 
 
 {{BOOK_HINTS}}
 
+## Words the learner already knows
+
+The learner has a card for every entry below, from earlier in their study. A chapter using one of
+them again is normal and does not teach it again, so do not return it, however prominent it is here
+and even when this chapter never glosses it. Two things are still yours to return:
+
+- **A meaning the list does not give.** The same word in a new sense, or a particle in a new role, is
+  new. Return it with the new meaning and name the known one in `reviewNote`.
+- **A form the list does not hold**, by the rules above.
+
+{{KNOWN_WORDS}}
+
 ## The sections you must account for
 
 These are the chapter's own headings, in document order.

@@ -150,8 +150,9 @@ function runBasePhaseInner({
   chapterHtml,
   targetLanguage,
   meta = null,
-  // Every earlier unit's shipping items, base and extras alike, for the backward judge. Separate
-  // from anything the miners see: this is prior ART, not permitted vocabulary.
+  // Every earlier unit's shipping items, base and extras alike. The backward judge compares against
+  // them, and the chapter reader and the gap filler are told which words they teach
+  // (src/agents/knownWords.js). The coverage adversary is told nothing.
   priorItems = [],
   agents = {},
   now,
@@ -254,6 +255,7 @@ function runBasePhaseInner({
       targetLanguage,
       meta,
       references,
+      priorItems,
       runClaude: agents.runClaude,
     }),
   );
@@ -351,6 +353,7 @@ function runBasePhaseInner({
       chapterFilePath,
       targetLanguage,
       references,
+      priorItems,
       runClaude: agents.runClaude,
     }),
   );

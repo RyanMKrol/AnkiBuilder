@@ -18,8 +18,10 @@ So the default is to FILL. Decline only for a concrete reason, not because a gap
 
 ## When to decline
 
-- **An earlier chapter already teaches it.** A later chapter re-using a word is normal and does not
-  earn a second card. Say which chapter if you can tell.
+- **The learner already knows it.** Those words are listed below, under "Words the learner already
+  knows". A later chapter re-using one is normal and does not earn a second card. The same word in a
+  meaning the list does not give is new, and is not a reason to decline. Nor is a `carriedForm` gap:
+  the verb may be known, and its form is still owed.
 - **It is a sentence, not an entry.** This unit holds lexical entries. A sentence belongs to the
   chapter's extras unit, which is built separately, so decline it here and it will be picked up
   there.
@@ -105,6 +107,10 @@ other. A row the page itself says belongs to a later volume or lesson is not tau
 Do not duplicate these. A gap that is a restatement of one of these should be declined.
 
 {{CORPUS_JSON}}
+
+## Words the learner already knows
+
+{{KNOWN_WORDS}}
 
 ## The gaps
 

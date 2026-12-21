@@ -903,6 +903,11 @@ What is built, newest last:
       them used to assume Japanese when it was missing, and the value after `--lang` was also
       counted as a positional argument, so `build-audio.mjs --lang ja <dir> <n>` read "ja" as the
       collection folder (`src/cli/scriptLanguage.js`).
+- [x] Phase 1 is told what the learner already knows (2026-12-21). The chapter reader and the gap
+      filler get the list of words earlier lessons taught and leave them out unless the meaning is
+      new. Before, 296 of the 696 cards phase 1 made for Lessons 18 to 24 repeated an earlier card,
+      and the reviews cut 282 of them by hand (`src/agents/knownWords.js`). The coverage adversary
+      is not told, so its reading stays independent.
 - [x] A book can follow another book (2026-12-21). `"series": { "follows": "<slug>" }` in a
       collection's `book.json` makes everything the earlier volume teaches count as learned: in the
       phase 2 authors' vocabulary, the backward and forward flags, the carried verb forms, and the

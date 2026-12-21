@@ -980,8 +980,8 @@ with phase 1: extras sentences are authored against vocabulary a human has alrea
 base card cut at gate 1 can never orphan a sentence built on it.
 
 ```sh
-node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> --lang <lang> --dry   # always --dry first
-node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> --lang <lang>
+node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir> --dry   # always --dry first
+node scripts/build-extras.mjs <baseUnitDir> <extrasUnitDir>
 ```
 
 It chains into `prepare` on success, exactly as `assemble` does, so the unit arrives reviewable
@@ -1061,8 +1061,8 @@ the one step that reads the CHAPTER against the built cards, which is the questi
 loops asks.
 
 ```sh
-node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang> --dry   # always first
-node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang>
+node scripts/final-review.mjs <collectionDir> <chapterNumber> --dry   # always first
+node scripts/final-review.mjs <collectionDir> <chapterNumber>
 ```
 
 `--dry` assembles everything, prints what it would send and what the deterministic side already
@@ -1130,8 +1130,8 @@ a visit for: v1 generated a base unit's clips months before its extras sibling's
 two audio reviews.
 
 ```sh
-node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <lang> --dry   # ALWAYS first
-node scripts/build-audio.mjs <collectionDir> <chapterNumber> --lang <lang>
+node scripts/build-audio.mjs <collectionDir> <chapterNumber> --dry   # ALWAYS first
+node scripts/build-audio.mjs <collectionDir> <chapterNumber>
 ```
 
 **`<chapterNumber>` here is the unit FOLDER number, not the spine number and not the book's lesson
@@ -1524,7 +1524,7 @@ failure this exists to make less likely rather than impossible.
 ### The final review of a built chapter
 
 ```sh
-node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <lang> [--dry]
+node scripts/final-review.mjs <collectionDir> <chapterNumber> [--dry]
 ```
 
 ⚠️ Spends one Opus call. Runs the deterministic checks, gathers the agent transcripts, and hands

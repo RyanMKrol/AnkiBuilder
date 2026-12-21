@@ -2,7 +2,8 @@
 // Phase 1: a chapter to a reviewable base-vocabulary corpus, in one command.
 //
 // Usage:
-//   node scripts/build-base.mjs <unitDir> <epubHash> <chapterNumber> --lang <code>
+//   node scripts/build-base.mjs <unitDir> <epubHash> <chapterNumber> [--lang <code>]
+//   --lang    only for a unit outside a collection that declares its language
 //   --dry     print the ordered steps and what each would write, and spend nothing
 //
 // The steps live in src/agents/basePhase.js as DATA, and this file only drives them. That split is
@@ -31,22 +32,35 @@ import { ROLES } from "../src/agents/roles.js";
 import { assertSpeakingSourceHash } from "../src/remaster/speakingSource.js";
 import { assertCollectionKind } from "../src/cli/outputPaths.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import { settleScriptLanguage } from "../src/cli/scriptLanguage.js";
 
 const argv = process.argv.slice(2);
 // An unknown flag stops the run here. `--dry-run` used to match nothing and build for real.
-checkScriptArgs(argv, { script: import.meta.url, flags: ["--dry"], valueFlags: ["--lang"] });
-const positional = argv.filter((a) => !a.startsWith("--"));
+const { positional } = checkScriptArgs(argv, {
+  script: import.meta.url,
+  flags: ["--dry"],
+  valueFlags: ["--lang"],
+});
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");
-const targetLanguage = langAt === -1 ? null : argv[langAt + 1];
+const givenLang = langAt === -1 ? null : argv[langAt + 1];
 
-if (positional.length < 3 || !targetLanguage) {
-  console.error("usage: build-base.mjs <unitDir> <epubHash> <chapterNumber> --lang <code> [--dry]");
+if (positional.length < 3) {
+  console.error(
+    "usage: build-base.mjs <unitDir> <epubHash> <chapterNumber> [--lang <code>] [--dry]",
+  );
   process.exit(1);
 }
 
 const [unitDirArg, epubHash, chapterArg] = positional;
 const unitDir = resolve(unitDirArg);
+let targetLanguage;
+try {
+  targetLanguage = settleScriptLanguage(givenLang, { collectionDir: dirname(unitDir) });
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
 const chapterNumber = Number(chapterArg);
 const lastArg = positional[3] ? Number(positional[3]) : null;
 const chapterFilePath =

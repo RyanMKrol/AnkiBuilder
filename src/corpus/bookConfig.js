@@ -72,8 +72,28 @@ export function renderBookHints(meta) {
   const hints = bookHints(meta);
   const keys = Object.keys(hints).sort();
   if (!keys.length) return null;
-  return keys.map((key) => `- **${key}**: ${hints[key]}`).join("\n");
+  return keys.map((key) => `- **${key}**: ${renderHintValue(hints[key])}`).join("\n");
 }
+
+/**
+ * One hint value as text a model can read.
+ *
+ * Interpolating the value directly printed a list of marker objects as
+ * "[object Object],[object Object]", so for as long as Busy People Book 1 has had
+ * `numberedBlockMarkers` its agents were told nothing about them and nothing said so.
+ */
+function renderHintValue(value) {
+  if (Array.isArray(value))
+    return value.map(renderHintValue).join(value.some(isObject) ? "; " : ", ");
+  if (isObject(value)) {
+    return Object.entries(value)
+      .map(([key, inner]) => `${key} "${renderHintValue(inner)}"`)
+      .join(", ");
+  }
+  return String(value);
+}
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /**
  * Throws when a book.json declares the same key as both an invariant and a hint.

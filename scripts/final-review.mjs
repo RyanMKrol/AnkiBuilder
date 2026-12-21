@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The last look at a chapter before its audio is paid for.
 //
-//   node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang ja --dry
-//   node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang ja
+//   node scripts/final-review.mjs <collectionDir> <chapterNumber> --dry
+//   node scripts/final-review.mjs <collectionDir> <chapterNumber> [--lang <code>]
 //
 // ⚠️ SPENDS. One Opus call per run. Always `--dry` first: it assembles everything, prints what would
 // be sent and what the deterministic side already knows, and calls no model.
@@ -34,24 +34,24 @@ import {
 } from "../src/cards/drillShape.js";
 import { chapterCachePath } from "../src/corpus/epubLibrary.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
+import { settleScriptLanguage } from "../src/cli/scriptLanguage.js";
 
 const argv = process.argv.slice(2);
 // An unknown flag stops the run here. Exit 2, like the usage error below: 1 means the review
 // found blockers.
-checkScriptArgs(argv, {
+const { positional } = checkScriptArgs(argv, {
   script: import.meta.url,
   flags: ["--dry"],
   valueFlags: ["--lang"],
   exitCode: 2,
 });
-const positional = argv.filter((a) => !a.startsWith("--"));
 const dry = argv.includes("--dry");
 const langAt = argv.indexOf("--lang");
-const targetLanguage = langAt === -1 ? null : argv[langAt + 1];
+const givenLang = langAt === -1 ? null : argv[langAt + 1];
 
 if (positional.length < 2) {
   console.error(
-    "usage: node scripts/final-review.mjs <collectionDir> <chapterNumber> --lang <code> [--dry]",
+    "usage: node scripts/final-review.mjs <collectionDir> <chapterNumber> [--lang <code>] [--dry]",
   );
   process.exit(2);
 }
@@ -76,6 +76,16 @@ const mode = hasExtras ? "chapter" : "base";
 
 const readCards = (dir) => JSON.parse(readFileSync(join(dir, "cards.json"), "utf-8"));
 const baseCards = readCards(baseDir);
+let targetLanguage;
+try {
+  targetLanguage = settleScriptLanguage(givenLang, {
+    collectionDir: collectionDir,
+    unitMeta: baseCards.meta,
+  });
+} catch (err) {
+  console.error(err.message);
+  process.exit(2);
+}
 const extrasCards = hasExtras ? readCards(extrasDir) : null;
 const shipped = (cards) => cards.items.filter((i) => !i.excluded);
 
@@ -117,7 +127,7 @@ function yieldFor(dir, cards) {
   if (!existsSync(snapshotPath)) return null;
   try {
     const snapshot = JSON.parse(readFileSync(snapshotPath, "utf-8"));
-    return roleYield(learnFromReview(snapshot, cards, { languageCode: targetLanguage ?? "ja" }));
+    return roleYield(learnFromReview(snapshot, cards, { languageCode: targetLanguage }));
   } catch {
     return null;
   }
@@ -190,7 +200,7 @@ const review = reviewChapter({
   deterministic,
   transcripts,
   mode,
-  targetLanguage: targetLanguage ?? baseCards.meta?.targetLanguage ?? "ja",
+  targetLanguage,
 });
 
 console.log(`\n${"═".repeat(78)}\nANSWERS\n${"═".repeat(78)}`);

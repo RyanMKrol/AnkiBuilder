@@ -53,3 +53,23 @@ test("a key declared as both is a hard error, not a precedence puzzle", () => {
     assertConfigSeparation({ invariants: { labelDecoding: 1 }, hints: { vocabularyTables: "x" } }),
   );
 });
+
+test("a hint that is a list of objects reaches the prompt as its contents", () => {
+  // It rendered as "[object Object],[object Object]" for the one book that had such a hint.
+  const rendered = renderBookHints({
+    hints: {
+      lessonLabelWords: ["Lesson", "Unit"],
+      numberedBlockMarkers: [
+        { filenamePrefix: "enum", label: "EXERCISES" },
+        { headingText: "EXERCISE", label: "DRILL" },
+      ],
+    },
+  });
+  assert.ok(!rendered.includes("[object"));
+  assert.equal(
+    rendered,
+    "- **lessonLabelWords**: Lesson, Unit\n" +
+      '- **numberedBlockMarkers**: filenamePrefix "enum", label "EXERCISES"; ' +
+      'headingText "EXERCISE", label "DRILL"',
+  );
+});

@@ -8,15 +8,20 @@
 // each section name that matches nothing in the book (a typo or a guess), and how many section titles
 // the chapters' headings see on their own against headings plus the profile's printed names. Run it
 // after drafting or editing a profile (.claude/skills/onboard-epub/SKILL.md).
+//
+// It also prints a real excerpt from the book under each section's label, so the label can be checked
+// against what the pages hold rather than what the heading is called, and says whether the owner has
+// confirmed the profile and what is still open.
 import { existsSync } from "fs";
 import { listChapters, readChapter } from "../src/corpus/epubArchive.js";
 import { libraryEpubPath, loadBookMeta } from "../src/corpus/epubLibrary.js";
 import {
   bookProfile,
   renderBookProfile,
+  unconfirmedProfileWarning,
   unmatchedSectionNames,
 } from "../src/corpus/bookProfile.js";
-import { parseHeadings, parseSections } from "../src/corpus/chapterOutline.js";
+import { parseHeadings, parseSections, sectionSamples } from "../src/corpus/chapterOutline.js";
 import { checkScriptArgs } from "../src/cli/scriptArgs.js";
 
 const { positional } = checkScriptArgs(process.argv.slice(2), { script: import.meta.url });
@@ -55,9 +60,17 @@ for (const name of unmatchedSectionNames(profile, htmls)) {
   console.log(`\n✗ "${name}" appears nowhere in the book as a heading or a printed title`);
   problems++;
 }
+console.log("\nWhat each section holds in the book (check the label against the excerpt):");
+for (const { name, holds, chapter, excerpt } of sectionSamples(htmls, profile)) {
+  console.log(`\n  ${name} → ${holds}`);
+  console.log(excerpt ? `    chapter ${chapter}: ${excerpt}` : "    (no excerpt found)");
+}
 const headings = htmls.reduce((n, html) => n + parseHeadings(html).length, 0);
 const sections = htmls.reduce((n, html) => n + parseSections(html, profile).length, 0);
 console.log(
   `\nsection titles across the book: ${headings} from headings alone, ${sections} with the profile's printed names`,
+);
+console.log(
+  `\n${unconfirmedProfileWarning(profile) ?? "✓ The owner has confirmed this profile against the book."}`,
 );
 process.exit(problems ? 1 : 0);

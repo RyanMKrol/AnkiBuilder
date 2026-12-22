@@ -80,6 +80,11 @@
       "~ marks a slot in a pattern or where a word attaches",
       "／ separates two alternatives in one pattern",
       "(G1, 2) after a task names the grammar points it practises"
+    ],
+    "confirmed": false,
+    "openQuestions": [
+      "PHRASE POWER is drafted as vocabulary, but its pages print a numbered set of ready-made sentences with English (Lesson 3: しぜんが おおいです), so it probably holds model-sentences: as a word list, the readers skip full sentences and the sentence miner is not pointed at it.",
+      "Check the rest against the physical book before Lesson 1 is built; the owner parked confirmation on 2026-12-22 until the book is to hand."
     ]
   }
 }

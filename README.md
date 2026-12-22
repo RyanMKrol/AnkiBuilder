@@ -637,8 +637,12 @@ to watch for; how it got that way is in git. `[~]` marks an area still being bui
       (`src/corpus/bookProfile.js`). Every chapter-reading role in phases 1 and 2 gets it as
       `{{BOOK_PROFILE}}`. Sections printed as styled text rather than headings are added to what a
       role must account for (`parseSections`); a heading with no text is not.
-      `node scripts/book-profile.mjs <hash>` checks a profile against its book. Both Busy People
-      books have one.
+      `node scripts/book-profile.mjs <hash>` checks a profile against its book and prints a real
+      excerpt under each label, since a label drafted from a heading's name can be wrong. A profile
+      stays `"confirmed": false`, with its doubts in `openQuestions`, until the owner confirms it
+      against the pages; until then that script and `build-base.mjs` print a warning. Both Busy
+      People books have a draft, neither confirmed: Book 2's was parked on 2026-12-22 until the
+      printed book is to hand, with PHRASE POWER likely model sentences rather than a word list.
 - [x] **A book that follows another**: `series: { "follows": "<slug>" }` in the collection's
       `book.json` means everything the earlier volume teaches counts as learned
       (authors' vocabulary, backward and forward flags, carried verb forms, `untaught-words`,

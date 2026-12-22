@@ -26,6 +26,7 @@ import {
   loadPhaseBookMeta,
 } from "../src/corpus/epubLibrary.js";
 import { BASE_PHASE_STEPS, runBasePhase } from "../src/agents/basePhase.js";
+import { bookProfile, unconfirmedProfileWarning } from "../src/corpus/bookProfile.js";
 import { basePhaseReentry, PHASE_CORPUS_FILE } from "../src/agents/basePhase.js";
 import { clearUnfinishedRun, reviewedWorkIn } from "../src/agents/runReport.js";
 import { loadEarlierUnitItems } from "../src/cards/earlierUnits.js";
@@ -142,6 +143,10 @@ if (reentry.action === "clean") {
   }
 }
 
+{
+  const warning = unconfirmedProfileWarning(bookProfile(loadPhaseBookMeta(epubHash)));
+  if (warning) console.log(warning);
+}
 mkdirSync(unitDir, { recursive: true });
 const result = runBasePhase({
   unitDir,

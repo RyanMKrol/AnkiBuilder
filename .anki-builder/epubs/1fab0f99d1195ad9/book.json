@@ -61,6 +61,7 @@
       "〜 marks where a word attaches (〜さん) or a slot in a pattern",
       "a part in brackets, such as (お), is optional",
       "／ between two words means two words with one gloss"
-    ]
+    ],
+    "confirmed": false
   }
 }

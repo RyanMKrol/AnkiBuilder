@@ -176,7 +176,9 @@ the same library `book.json`:
     { "name": "GRAMMAR", "holds": "model-sentences", "numbered": true },
     { "name": "EXERCISE", "holds": "drill", "numbered": true }
   ],
-  "notation": ["~ marks a slot in a pattern or where a word attaches"]
+  "notation": ["~ marks a slot in a pattern or where a word attaches"],
+  "confirmed": false,
+  "openQuestions": ["Does SPEAKING TASK hold drills or a dialogue? Its first excerpt has both."]
 }
 ```
 
@@ -192,8 +194,22 @@ node scripts/book-profile.mjs <epubHash>
 
 Free and read-only. It prints the profile as the agents will see it, names any entry that will not
 load and any name that appears nowhere in the book, and counts the section titles headings alone see
-against headings plus the profile. Busy People Book 2 goes from 669 to 938. **The owner confirms the
-profile before the first chapter is built**, like the rest of `book.json`.
+against headings plus the profile. Busy People Book 2 goes from 669 to 938. It also prints a real
+excerpt from the book under each label.
+
+**Check every label against its excerpt, not its name.** A label drafted from what a heading is called
+can be wrong: Busy People Book 2's "PHRASE POWER" reads like a word list, and its pages print a
+numbered set of ready-made sentences, which the readers would skip as sentences and the sentence miner
+would never be pointed at. The kind decides what happens to a section (model sentences are all
+carded, a dialogue gives at most four lines, a word list gives words), so a wrong one loses cards
+quietly. Where the excerpt leaves a label in doubt, read one more chapter's instance before deciding.
+
+**Then the owner confirms it, before the first chapter is built.** Show them the profile, and for
+every label you were unsure of, the real excerpt and what the other kind would change. Write what is
+still unsettled into `openQuestions` (a list of sentences), and leave `"confirmed": false` until they
+have said yes, ideally with the printed book to hand. Only then set `"confirmed": true`. Until it is,
+`book-profile.mjs` and `build-base.mjs` print a warning with the open questions; neither refuses, so a
+book already being built is not stopped.
 
 ## What onboarding is NOT
 

@@ -322,3 +322,31 @@ export function distinctTitles(titles) {
   }
   return out;
 }
+
+/**
+ * A real excerpt of each profile section, for a person checking the labels: the first place in the
+ * book the section's name appears (as a heading or a printed title) with at least `minChars` of text
+ * after it, and up to `chars` of that text. As `[{ name, holds, chapter, excerpt }]`, with
+ * `excerpt: null` when the name appears nowhere. A label is drafted from a heading's name, and only
+ * the pages show what the section holds.
+ */
+export function sectionSamples(htmls, profile, { chars = 240, minChars = 40 } = {}) {
+  return (profile?.sections ?? []).map(({ name, holds }) => {
+    const key = name.replace(/\s+/g, " ");
+    for (let chapter = 0; chapter < htmls.length; chapter++) {
+      const html = String(htmls[chapter] ?? "");
+      const sections = parseSections(html, profile);
+      for (let i = 0; i < sections.length; i++) {
+        if (!sections[i].title.startsWith(key)) continue;
+        const end = i + 1 < sections.length ? sections[i + 1].at : html.length;
+        // A printed title's position is the `>` before it, so cut after the title, wherever it is.
+        const whole = plainText(html.slice(sections[i].at, end));
+        const cut = whole.indexOf(sections[i].title);
+        const text = cut < 0 ? whole : whole.slice(cut + sections[i].title.length);
+        if (text.trim().length < minChars) continue;
+        return { name, holds, chapter, excerpt: text.trim().slice(0, chars) };
+      }
+    }
+    return { name, holds, chapter: null, excerpt: null };
+  });
+}

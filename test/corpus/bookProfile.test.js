@@ -5,9 +5,10 @@ import {
   findProfileSections,
   renderBookProfile,
   sectionNames,
+  unconfirmedProfileWarning,
   unmatchedSectionNames,
 } from "../../src/corpus/bookProfile.js";
-import { parseSections } from "../../src/corpus/chapterOutline.js";
+import { parseSections, sectionSamples } from "../../src/corpus/chapterOutline.js";
 
 const META = {
   profile: {
@@ -111,4 +112,48 @@ test("the phases' book meta carries the profile, not just the hints", async () =
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("a drafted profile is unconfirmed until the owner says so, and its open questions travel", () => {
+  const draft = bookProfile({
+    profile: { ...META.profile, openQuestions: ["Is PHRASE POWER sentences?", 3] },
+  });
+  assert.equal(draft.confirmed, false);
+  assert.deepEqual(draft.openQuestions, ["Is PHRASE POWER sentences?"]);
+  assert.match(unconfirmedProfileWarning(draft), /not confirmed.*Is PHRASE POWER sentences\?/);
+  assert.doesNotMatch(renderBookProfile(draft), /PHRASE POWER sentences/, "never reaches a prompt");
+
+  const confirmed = bookProfile({ profile: { ...META.profile, confirmed: true } });
+  assert.equal(unconfirmedProfileWarning(confirmed), null);
+  assert.equal(unconfirmedProfileWarning(null), null);
+});
+
+test("each section gets a real excerpt from the book, so its label can be checked", () => {
+  const profile = bookProfile({
+    profile: {
+      sections: [
+        { name: "PHRASE POWER", holds: "vocabulary" },
+        { name: "EXERCISE", holds: "drill" },
+        { name: "READING TASK", holds: "reading" },
+      ],
+    },
+  });
+  const chapters = [
+    "<h2>PHRASE POWER</h2><p>short</p><h2>VOCABULARY</h2>",
+    "<div><p>PHRASE POWER</p></div><p>1. しぜんが おおいです。 There is a lot of nature. 2. みどりが おおいです。</p>" +
+      "<h3>EXERCISE 1</h3><p>Answer the questions about the picture, as in the example given.</p>",
+  ];
+  assert.deepEqual(
+    sectionSamples(chapters, profile).map(({ name, chapter, excerpt }) => [
+      name,
+      chapter,
+      excerpt?.slice(0, 13) ?? null,
+    ]),
+    [
+      ["PHRASE POWER", 1, "1. しぜんが おおいです"],
+      ["EXERCISE", 1, "Answer the qu"],
+      ["READING TASK", null, null],
+    ],
+    "the first excerpt long enough to judge by, from a heading or a printed title",
+  );
 });

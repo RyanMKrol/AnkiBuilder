@@ -53,6 +53,15 @@ export function bookProfile(meta) {
     sections.push({ name, holds, numbered: entry.numbered === true });
   }
   return {
+    // `confirmed` is true only once the owner has checked the labels against real pages
+    // (.claude/skills/onboard-epub/SKILL.md, step 5). A drafted label comes from a heading's NAME,
+    // and a name can mislead: Busy People Book 2's "PHRASE POWER" was drafted as a word list and
+    // its pages turned out to print numbered ready-made sentences. `openQuestions` keeps what the
+    // drafter was unsure of, so whoever confirms the profile sees it. Neither reaches a prompt.
+    confirmed: raw.confirmed === true,
+    openQuestions: (Array.isArray(raw.openQuestions) ? raw.openQuestions : []).filter(
+      (q) => typeof q === "string" && q.trim(),
+    ),
     script: typeof raw.script === "string" && raw.script.trim() ? raw.script.trim() : null,
     sections,
     notation: (Array.isArray(raw.notation) ? raw.notation : []).filter(
@@ -146,4 +155,20 @@ export function unmatchedSectionNames(profile, chapterHtmls) {
       (name) =>
         !chapterHtmls.some((html) => findProfileSections(html, { sections: [{ name }] }).length),
     );
+}
+
+/**
+ * One line to print before a build when the profile is not confirmed, or null when it is (or the
+ * book has none). Printed, never fatal: a book mid-build keeps building, but nobody starts a book
+ * believing a drafted profile was checked.
+ */
+export function unconfirmedProfileWarning(profile) {
+  if (!profile || profile.confirmed) return null;
+  const open = profile.openQuestions.length
+    ? ` Open questions: ${profile.openQuestions.join(" ")}`
+    : "";
+  return (
+    "! This book's profile is a draft the owner has not confirmed against the book's pages " +
+    `(run node scripts/book-profile.mjs <hash>, onboard-epub step 5).${open}`
+  );
 }
